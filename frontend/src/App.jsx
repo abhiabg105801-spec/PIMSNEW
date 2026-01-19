@@ -28,7 +28,8 @@ import DMPlantPage from "./pages/UniversalPIMSPage";
 import ChemicalStockPage from "./pages/ChemicalStockPage";
 
 import AdminTotalizerConfigPage from './pages/AdminTotalizerConfigPage';
-import KPIOffsetManagementPage from './pages/KPIOffsetManagementPage';    
+import KPIOffsetManagementPage from './pages/KPIOffsetManagementPage';
+import InceptionOffsetManager from './pages/InceptionOffsetManager';    
 
 /* ================= JWT DECODE ================= */
 function decodeJWT(token) {
@@ -256,6 +257,7 @@ function Layout({ authHeader, onLogout }) {
             <NavItem to="/LogicDiagramPage" label="Logic Diagrams" />
             <NavItem to="/totalizerreset" label="Totalizer Reset" />
             <NavItem to="/kpi_offsets" label="KPI Offsets" />
+            <NavItem to="/inception_offsets" label="Inception" />
 
             {username === "admin" && <NavItem to="/admin" label="Admin Panel" />}
 
@@ -284,6 +286,7 @@ function Layout({ authHeader, onLogout }) {
           <Route path="/admin" element={<AdminPanel auth={authHeader} />} />
           <Route path="/totalizerreset" element={<AdminTotalizerConfigPage auth={authHeader} />} />
           <Route path="/kpi_offsets" element={<KPIOffsetManagementPage auth={authHeader} />} />
+          <Route path="/inception_offsets" element={<InceptionOffsetManager auth={authHeader} />} />
         </Routes>
       </main>
 

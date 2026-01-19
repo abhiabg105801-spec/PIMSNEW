@@ -373,3 +373,15 @@ class KPIOffsetDB(Base):
         ),
         Index("idx_kpi_offset_lookup", "period_type", "plant_name", "kpi_name"),
     )
+
+class DPRRemarksDB(Base):
+    """Stores DPR remarks separately"""
+    __tablename__ = "dpr_remarks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    report_date = Column(Date, nullable=False, unique=True, index=True)
+    remarks = Column(Text, nullable=False)
+    
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)

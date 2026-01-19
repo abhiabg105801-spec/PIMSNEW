@@ -354,3 +354,40 @@ async def delete_period_offsets(
         "message": f"Deleted {deleted_count} offsets",
         "count": deleted_count
     }
+
+# routers/kpi_offset_admin.py
+
+@router.get("/debug/check/{period_type}/{period_start}")
+async def debug_check_offsets(
+    period_type: str,
+    period_start: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: UserDB = Depends(get_current_user),
+):
+    """Debug endpoint to check if offsets exist"""
+    
+    try:
+        start_date = date.fromisoformat(period_start)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format")
+    
+    stmt = select(KPIOffsetDB).where(
+        KPIOffsetDB.period_type == period_type,
+        KPIOffsetDB.period_start_date == start_date
+    )
+    
+    result = await db.execute(stmt)
+    offsets = result.scalars().all()
+    
+    return {
+        "found": len(offsets),
+        "offsets": [
+            {
+                "plant": o.plant_name,
+                "kpi": o.kpi_name,
+                "value": o.offset_value,
+                "reason": o.reason,
+            }
+            for o in offsets
+        ]
+    }

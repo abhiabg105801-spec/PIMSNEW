@@ -10,11 +10,11 @@ from typing import Dict, Any
 import logging
 
 from database import get_db
-from models import UserDB, ShutdownRecordDB, UnitInceptionMetricsDB, TotalizerReadingDB
+from models import UserDB, ShutdownRecordDB, UnitInceptionMetricsDB, TotalizerReadingDB,KPIRecordDB,DPRRemarksDB 
 from auth import get_current_user
 from services.kpi_calculator import KPICalculator
 from services.kpi_persistence import load_kpis_from_db
-from sqlalchemy import select, and_, func
+from sqlalchemy import select, and_, func,delete
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/dpr")
@@ -270,6 +270,7 @@ async def dpr_kpi_preview(
     """
     Get DPR KPIs for preview
     ✅ Loads from database (day/month/year aggregations)
+    ✅ Applies historical offsets for month/year periods
     """
     
     report_date = parse_iso_date(date)
@@ -298,14 +299,22 @@ async def dpr_kpi_preview(
         "year": (fy_start(report_date), report_date),
     }
     
-    # Initialize result
+    # Initialize result with offset tracking
     result = {
         unit: {kpi: {} for kpi in ALL_KPIS}
         for unit in ["Unit-1", "Unit-2", "Station"]
     }
     
+    # ✅ Track offsets separately for transparency
+    offsets_applied = {
+        "month": {},
+        "year": {}
+    }
+    
     # Load and aggregate KPIs for each period
     for period, (start, end) in ranges.items():
+        logger.info(f"Processing {period}: {start} to {end}")
+        
         daily_kpis = []
         
         cur = start
@@ -314,8 +323,25 @@ async def dpr_kpi_preview(
             daily_kpis.append(kpis)
             cur += timedelta(days=1)
         
-        # ✅ Use simple aggregation
-        aggregated = aggregate_kpis_simple(daily_kpis, period)
+        # ✅ Use KPI Aggregator with offset support
+        from services.kpi_aggregator import KPIAggregator
+        
+        aggregator = KPIAggregator(db)
+        
+        # Aggregate with offsets
+        aggregated = await aggregator.aggregate_kpis_with_offsets(
+            daily_kpis, 
+            period,
+            start,  # period_start
+            end     # period_end (report date)
+        )
+        
+        # ✅ Load offset details for display (optional - for transparency)
+        if period != "day":
+            period_offsets = await aggregator._load_offsets(period, start)
+            if period_offsets:
+                offsets_applied[period] = period_offsets
+                logger.info(f"✅ Applied offsets for {period}: {len(period_offsets)} plants")
         
         # Store aggregated values
         for unit in ["Unit-1", "Unit-2", "Station"]:
@@ -334,9 +360,21 @@ async def dpr_kpi_preview(
     
     return {
         "kpis": result,
-        "shutdown_details": shutdown_details
+        "shutdown_details": shutdown_details,
+        "offsets_applied": offsets_applied,  # ✅ Include offset info for transparency
+        "metadata": {
+            "report_date": report_date.isoformat(),
+            "periods": {
+                "day": {"start": ranges["day"][0].isoformat(), "end": ranges["day"][1].isoformat()},
+                "month": {"start": ranges["month"][0].isoformat(), "end": ranges["month"][1].isoformat()},
+                "year": {"start": ranges["year"][0].isoformat(), "end": ranges["year"][1].isoformat()},
+            }
+        }
     }
 
+
+
+# routers/dpr_router.py
 
 @router.post("/kpi/save")
 async def save_dpr_kpis(
@@ -344,21 +382,40 @@ async def save_dpr_kpis(
     db: AsyncSession = Depends(get_db),
     current_user: UserDB = Depends(get_current_user),
 ):
-    """
-    Save DPR data (manual KPIs only - auto KPIs are saved by totalizer endpoint)
-    """
+    """Save DPR data including remarks"""
     
     try:
         report_date = date.fromisoformat(payload["date"])
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format")
     
-    logger.info(f"💾 Saving DPR manual data for {report_date}")
+    logger.info(f"💾 Saving DPR for {report_date}")
     
-    # This endpoint is for saving manual inputs only
-    # Auto-calculated KPIs are saved when totalizers are submitted
+    # ✅ Save remarks in dedicated table
+    remarks = payload.get("remarks", "")
+    if remarks:
+        # Check if remarks exist
+        stmt = select(DPRRemarksDB).where(DPRRemarksDB.report_date == report_date)
+        result = await db.execute(stmt)
+        existing = result.scalars().first()
+        
+        if existing:
+            # Update existing
+            existing.remarks = remarks
+            existing.updated_at = datetime.now()
+        else:
+            # Create new
+            remarks_record = DPRRemarksDB(
+                report_date=report_date,
+                remarks=remarks,
+                created_by=current_user.username or current_user.full_name,
+            )
+            db.add(remarks_record)
+    
+    await db.commit()
     
     return {
         "message": "DPR data saved successfully",
-        "date": payload["date"]
+        "date": payload["date"],
+        "remarks_saved": bool(remarks)
     }
