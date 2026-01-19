@@ -72,7 +72,59 @@ async def get_readings_for_unit_date(
         }
         for r in rows
     ]
+# routers/totalizers.py
 
+@router.get("/totalizers/baselines")
+async def get_totalizer_baselines(
+    date: str = Query(...),
+    totalizer_ids: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: UserDB = Depends(get_current_user),
+):
+    """
+    Get baseline values for totalizers on a specific date
+    Used when:
+    1. No previous day reading exists (go-live)
+    2. Meter was reset/replaced on this date
+    """
+    
+    from datetime import date as date_type
+    from models import TotalizerConfigDB
+    from sqlalchemy import select
+    
+    try:
+        report_date = date_type.fromisoformat(date)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format")
+    
+    # Parse totalizer IDs
+    try:
+        ids = [int(x.strip()) for x in totalizer_ids.split(',')]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid totalizer IDs")
+    
+    baselines = []
+    
+    for tid in ids:
+        # ✅ Check if there's a config for this date
+        stmt = select(TotalizerConfigDB).where(
+            TotalizerConfigDB.totalizer_id == tid,
+            TotalizerConfigDB.effective_date == report_date
+        ).order_by(TotalizerConfigDB.configured_at.desc())
+        
+        result = await db.execute(stmt)
+        config = result.scalars().first()
+        
+        if config:
+            baselines.append({
+                "totalizer_id": config.totalizer_id,
+                "baseline_value": config.baseline_value,
+                "config_type": config.config_type,
+                "reason": config.reason,
+                "has_config": True,  # ✅ Flag to indicate config exists
+            })
+    
+    return baselines
 
 @router.post("/totalizers/submit")
 async def submit_readings(

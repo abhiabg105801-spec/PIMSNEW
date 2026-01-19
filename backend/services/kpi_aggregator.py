@@ -7,6 +7,9 @@ Handles different aggregation methods based on KPI configuration
 from typing import Dict, List, Any
 from datetime import date
 import logging
+
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select 
 from models import KPIOffsetDB
 
 from constants.kpi_config import KPI_REGISTRY, AggregationType

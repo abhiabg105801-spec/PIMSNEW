@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from datetime import date, datetime
 from models import Base, KPIOffsetDB
 
-DATABASE_URL = "sqlite:///./pims.db"
+DATABASE_URL = "sqlite:///./pims1.db"
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine)
 

@@ -9,8 +9,9 @@ from datetime import date, datetime, timedelta, time as dt_time
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
-from models import TotalizerReadingDB, ShutdownRecordDB
-from constants.totalizer_master import TOTALIZER_MASTER  # ✅ Import from constants
+# ✅ Add TotalizerConfigDB to imports
+from models import TotalizerReadingDB, ShutdownRecordDB, TotalizerConfigDB
+from constants.totalizer_master import TOTALIZER_MASTER
 
 
 class KPICalculator:
@@ -133,9 +134,6 @@ class KPICalculator:
         3. Reset case: Baseline values from reset config
         """
         
-        from datetime import timedelta
-        from constants.totalizer_master import TOTALIZER_MASTER
-        
         yesterday = report_date - timedelta(days=1)
         prev_values = {}
         
@@ -157,6 +155,7 @@ class KPICalculator:
                 continue
             
             # No yesterday reading - check for baseline/reset config
+            # ✅ TotalizerConfigDB is now imported above
             config_stmt = select(TotalizerConfigDB).where(
                 TotalizerConfigDB.totalizer_id == totalizer_id,
                 TotalizerConfigDB.effective_date == report_date

@@ -91,6 +91,9 @@ from routers import totalizers
 app.include_router(totalizers.router)
 from routers import totalizer_admin
 app.include_router(totalizer_admin.router)
+from routers import kpi_offset_admin
+
+app.include_router(kpi_offset_admin.router)
 
 from routers import shutdowns
 app.include_router(shutdowns.router)

@@ -15,8 +15,6 @@ from auth import get_current_user
 from services.kpi_calculator import KPICalculator
 from services.kpi_persistence import load_kpis_from_db
 from sqlalchemy import select, and_, func
-from services.kpi_aggregator import KPIAggregator
-from constants.kpi_config import get_all_kpi_names
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/dpr")
@@ -41,6 +39,68 @@ def fy_start(d: date):
 def month_start(d: date):
     """Get month start"""
     return d.replace(day=1)
+
+
+# ============================================================================
+#  SIMPLE AGGREGATION (NO OFFSETS FOR NOW)
+# ============================================================================
+
+def aggregate_kpis_simple(
+    daily_data: list,
+    period: str
+) -> Dict[str, Dict[str, float]]:
+    """
+    Simple aggregation without configuration
+    SUM for most KPIs, AVERAGE for percentages
+    """
+    
+    result = {
+        "Unit-1": {},
+        "Unit-2": {},
+        "Station": {}
+    }
+    
+    # KPIs that should be averaged
+    AVG_KPIS = {
+        "plf_percent", "plant_availability_percent", "aux_power_percent",
+        "heat_rate", "gcv", "stack_emission", "planned_outage_percent",
+        "avg_raw_water_m3_per_hr", "sp_raw_water_l_per_kwh",
+        "clarifier_level", "coal_indonesian_percent", 
+        "coal_southafrica_percent", "coal_domestic_percent",
+        "specific_coal", "specific_oil", "specific_steam", "specific_dm_percent"
+    }
+    
+    # Get all KPI names
+    all_kpis = set()
+    for day in daily_data:
+        for unit_data in day.values():
+            if isinstance(unit_data, dict):
+                all_kpis.update(unit_data.keys())
+    
+    # Aggregate each KPI
+    for unit in ["Unit-1", "Unit-2", "Station"]:
+        for kpi_name in all_kpis:
+            
+            # Collect values
+            values = []
+            for day in daily_data:
+                unit_data = day.get(unit, {})
+                if not isinstance(unit_data, dict):
+                    continue
+                
+                value = unit_data.get(kpi_name)
+                if value is not None:
+                    values.append(float(value))
+            
+            # Aggregate
+            if not values:
+                result[unit][kpi_name] = None
+            elif kpi_name in AVG_KPIS:
+                result[unit][kpi_name] = sum(values) / len(values)
+            else:
+                result[unit][kpi_name] = sum(values)
+    
+    return result
 
 
 # ============================================================================
@@ -137,7 +197,7 @@ async def calculate_running_hours_since_inception(
 
 
 async def get_running_since_status(db: AsyncSession, unit: str):
-    """Get current running status - FIXED to avoid MultipleResultsFound error"""
+    """Get current running status"""
     
     # Check if currently in shutdown
     stmt = select(ShutdownRecordDB).where(
@@ -151,7 +211,7 @@ async def get_running_since_status(db: AsyncSession, unit: str):
     if current_shutdown:
         return {"status": "SHUTDOWN", "since": current_shutdown.datetime_from}
     
-    # Get last shutdown end time (last sync)
+    # Get last shutdown end time
     stmt = select(ShutdownRecordDB).where(
         ShutdownRecordDB.unit == unit,
         ShutdownRecordDB.datetime_to.isnot(None)
@@ -209,15 +269,27 @@ async def dpr_kpi_preview(
 ):
     """
     Get DPR KPIs for preview
-    ✅ Uses configurable aggregation rules
+    ✅ Loads from database (day/month/year aggregations)
     """
     
     report_date = parse_iso_date(date)
     
     logger.info(f"📊 DPR Preview Request: {report_date}")
     
-    # Get all registered KPI names
-    ALL_KPIS = list(get_all_kpi_names())
+    # All possible KPI names
+    ALL_KPIS = [
+        "generation", "plf_percent", "running_hour", "plant_availability_percent",
+        "planned_outage_hour", "planned_outage_percent", "strategic_outage_hour",
+        "coal_consumption", "specific_coal", "gcv", "heat_rate",
+        "oil_consumption", "specific_oil", "aux_power", "aux_power_percent",
+        "stack_emission", "steam_generation", "specific_steam",
+        "dm_water", "specific_dm_percent",
+        "total_raw_water_used_m3", "avg_raw_water_m3_per_hr", "sp_raw_water_l_per_kwh",
+        "total_dm_water_used_m3", "stn_net_export_mu",
+        "ro_running_hour", "ro_production_cum",
+        "clarifier_level", "coal_indonesian_percent", "coal_southafrica_percent",
+        "coal_domestic_percent"
+    ]
     
     # Date ranges
     ranges = {
@@ -242,9 +314,8 @@ async def dpr_kpi_preview(
             daily_kpis.append(kpis)
             cur += timedelta(days=1)
         
-        # ✅ Use smart aggregator
-        aggregator = KPIAggregator()
-        aggregated = aggregator.aggregate_kpis(daily_kpis, period)
+        # ✅ Use simple aggregation
+        aggregated = aggregate_kpis_simple(daily_kpis, period)
         
         # Store aggregated values
         for unit in ["Unit-1", "Unit-2", "Station"]:

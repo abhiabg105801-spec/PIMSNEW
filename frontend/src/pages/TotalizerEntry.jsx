@@ -142,24 +142,27 @@ export default function TotalizerEntryPage({ auth }) {
   const [dailyGeneration, setDailyGeneration] = useState({ unit1_generation: 0, unit2_generation: 0 });
   
   useEffect(() => {
-    const init = {};
-    Object.values(TOTALIZER_MASTER).flat().forEach(t => {
-      init[t.id] = {
-        today: "",
-        adjust: 0,
-        yesterday: "—",
-        difference: "—",
-        display_name: t.display_name,
-        name: t.name,
-        unit: t.unit || "",
-        totalizer_id: t.id,
-        _orig: { today: "", adjust: 0 },
-        lastUpdated: null,
-        updatedBy: null,
-      };
-    });
-    setReadingsForm(init);
-  }, []);
+  const init = {};
+  Object.values(TOTALIZER_MASTER).flat().forEach(t => {
+    init[t.id] = {
+      today: "",
+      adjust: 0,
+      yesterday: "—",
+      difference: "—",
+      display_name: t.display_name,
+      name: t.name,
+      unit: t.unit || "",
+      totalizer_id: t.id,
+      _orig: { today: "", adjust: 0 },
+      lastUpdated: null,
+      updatedBy: null,
+      isBaseline: false,
+      baselineReason: null,  // ✅ Add this
+      configType: null,      // ✅ Add this // ✅ Add this flag
+    };
+  });
+  setReadingsForm(init);
+}, []);
 
   const [lastUpdatedInfo, setLastUpdatedInfo] = useState(null);
   const [serverKPIs, setServerKPIs] = useState({ "Unit-1": null, "Unit-2": null, Station: null });
@@ -269,98 +272,172 @@ export default function TotalizerEntryPage({ auth }) {
   }, [api]);
 
   const loadTodayReadings = useCallback(async (forDate, unit, itemsParam = null) => {
-    try {
-      const res = await api.get(`/totalizers/${encodeURIComponent(unit)}/readings`, { params: { date: forDate } });
-      const rows = res.data || [];
-      const rowMap = {};
-      let lastUpdate = null;
-      
-      rows.forEach((r) => {
-        rowMap[r.totalizer_id] = {
-          today: Number(r.reading_value || 0),
-          adjust: Number(r.adjust_value || 0),
-          lastUpdated: r.updated_at,
-          updatedBy: r.username,
-        };
-        if (!lastUpdate && r.updated_at) lastUpdate = { at: r.updated_at, by: r.username || "Unknown" };
-      });
-      
-      setLastUpdatedInfo(lastUpdate);
+  try {
+    const res = await api.get(`/totalizers/${encodeURIComponent(unit)}/readings`, { params: { date: forDate } });
+    const rows = res.data || [];
+    const rowMap = {};
+    let lastUpdate = null;
+    
+    rows.forEach((r) => {
+      rowMap[r.totalizer_id] = {
+        today: Number(r.reading_value || 0),
+        adjust: Number(r.adjust_value || 0),
+        lastUpdated: r.updated_at,
+        updatedBy: r.username,
+      };
+      if (!lastUpdate && r.updated_at) lastUpdate = { at: r.updated_at, by: r.username || "Unknown" };
+    });
+    
+    setLastUpdatedInfo(lastUpdate);
 
-      setReadingsForm((prev) => {
-        const updated = { ...prev };
-        const items = itemsParam || (totalizersByUnit[unit] || []);
-        items.forEach((t) => {
-          const rec = updated[t.id] || {
-            today: "", adjust: 0, yesterday: "—", difference: "—", display_name: t.display_name, 
-            name: t.name, unit: t.unit || unit, totalizer_id: t.id, _orig: { today: "", adjust: 0 },
-            lastUpdated: null, updatedBy: null,
-          };
-          
-          if (rowMap[t.id] !== undefined) {
-            rec.today = rowMap[t.id].today;
-            rec.adjust = rowMap[t.id].adjust;
-            rec.lastUpdated = rowMap[t.id].lastUpdated;
-            rec.updatedBy = rowMap[t.id].updatedBy;
-            rec._orig = { today: rec.today, adjust: rec.adjust };
-          } else {
-            rec.today = "";
-            rec.adjust = 0;
-            rec.lastUpdated = null;
-            rec.updatedBy = null;
-            rec._orig = { today: "", adjust: 0 };
-          }
-          
-          if (rec.yesterday === "—" || rec.today === "" || rec.today === null) rec.difference = "—";
-          updated[t.id] = { ...rec };
-        });
-        return updated;
+    setReadingsForm((prev) => {
+      const updated = { ...prev };
+      const items = itemsParam || (totalizersByUnit[unit] || []);
+      items.forEach((t) => {
+        const rec = updated[t.id] || {
+          today: "", adjust: 0, yesterday: "—", difference: "—", display_name: t.display_name, 
+          name: t.name, unit: t.unit || unit, totalizer_id: t.id, _orig: { today: "", adjust: 0 },
+          lastUpdated: null, updatedBy: null, isBaseline: false,
+        };
+        
+        if (rowMap[t.id] !== undefined) {
+          rec.today = rowMap[t.id].today;
+          rec.adjust = rowMap[t.id].adjust;
+          rec.lastUpdated = rowMap[t.id].lastUpdated;
+          rec.updatedBy = rowMap[t.id].updatedBy;
+          rec._orig = { today: rec.today, adjust: rec.adjust };
+        } else {
+          rec.today = "";
+          rec.adjust = 0;
+          rec.lastUpdated = null;
+          rec.updatedBy = null;
+          rec._orig = { today: "", adjust: 0 };
+        }
+        
+        // ✅ DON'T modify isBaseline here - it's set by loadYesterdayReadings
+        // Just recalculate difference if needed
+        if (rec.yesterday === "—" || rec.today === "" || rec.today === null) {
+          rec.difference = "—";
+        } else {
+          const adj = canAdjust ? Number(rec.adjust || 0) : 0;
+          rec.difference = Number(rec.today - rec.yesterday + adj).toFixed(3);
+        }
+        
+        updated[t.id] = { ...rec };
       });
-    } catch (e) {
-      console.error("loadTodayReadings error:", e);
-    }
-  }, [api, totalizersByUnit]);
+      return updated;
+    });
+  } catch (e) {
+    console.error("loadTodayReadings error:", e);
+  }
+}, [api, totalizersByUnit, canAdjust]);
 
   const loadYesterdayReadings = useCallback(async (forDate, unit, itemsParam = null) => {
+  try {
+    const d = new Date(forDate);
+    d.setDate(d.getDate() - 1);
+    const y = d.toLocaleDateString("en-CA");
+    
+    const items = itemsParam || (totalizersByUnit[unit] || []);
+    const allIds = items.map(t => t.id);
+    
+    // ✅ STEP 1: Always check for baseline configs first (for TODAY's date, not yesterday)
+    let baselineMap = {};
     try {
-      const d = new Date(forDate);
-      d.setDate(d.getDate() - 1);
-      const y = d.toLocaleDateString("en-CA");
-      const res = await api.get(`/totalizers/${encodeURIComponent(unit)}/readings`, { params: { date: y } });
-      const rows = res.data || [];
-      const rowMap = {};
-      rows.forEach((r) => { rowMap[r.totalizer_id] = Number(r.reading_value || 0); });
-
-      setReadingsForm((prev) => {
-        const updated = { ...prev };
-        const items = itemsParam || (totalizersByUnit[unit] || []);
-        items.forEach((t) => {
-          const rec = updated[t.id];
-          if (!rec) return;
-          rec.yesterday = rowMap[t.id] !== undefined ? rowMap[t.id] : "—";
-          if (rec.yesterday === "—" || rec.today === "" || rec.today === null) rec.difference = "—";
-          else {
-            const adj = canAdjust ? Number(rec.adjust || 0) : 0;
-            rec.difference = Number(rec.today - rec.yesterday + adj).toFixed(3);
-          }
-          updated[t.id] = { ...rec };
-        });
-        return updated;
+      const baselineRes = await api.get('/totalizers/baselines', {
+        params: { 
+          date: forDate,  // ← Check for configs on report date
+          totalizer_ids: allIds.join(',')
+        }
+      });
+      
+      (baselineRes.data || []).forEach(b => {
+        baselineMap[b.totalizer_id] = {
+          value: Number(b.baseline_value || 0),
+          hasConfig: true,
+          configType: b.config_type,
+          reason: b.reason,
+        };
       });
     } catch (e) {
-      setReadingsForm((prev) => {
-        const updated = { ...prev };
-        const items = itemsParam || (totalizersByUnit[unit] || []);
-        items.forEach((t) => {
-          if (!updated[t.id]) return;
-          updated[t.id].yesterday = "—";
-          updated[t.id].difference = "—";
-        });
-        return updated;
-      });
+      console.log("No baseline configs found (this is normal)");
     }
-  }, [api, totalizersByUnit, canAdjust]);
+    
+    // ✅ STEP 2: Get yesterday's readings
+    let yesterdayMap = {};
+    try {
+      const res = await api.get(`/totalizers/${encodeURIComponent(unit)}/readings`, { 
+        params: { date: y } 
+      });
+      const rows = res.data || [];
+      rows.forEach((r) => { 
+        yesterdayMap[r.totalizer_id] = Number(r.reading_value || 0); 
+      });
+    } catch (e) {
+      console.log("No yesterday readings found");
+    }
 
+    // ✅ STEP 3: Apply logic - Baseline config takes priority
+    setReadingsForm((prev) => {
+      const updated = { ...prev };
+      
+      items.forEach((t) => {
+        const rec = updated[t.id];
+        if (!rec) return;
+        
+        // Reset baseline flag
+        rec.isBaseline = false;
+        rec.baselineReason = null;
+        
+        // ✅ PRIORITY 1: If baseline config exists for TODAY, use it
+        if (baselineMap[t.id]?.hasConfig) {
+          rec.yesterday = baselineMap[t.id].value;
+          rec.isBaseline = true;
+          rec.baselineReason = baselineMap[t.id].reason;
+          rec.configType = baselineMap[t.id].configType;
+        }
+        // ✅ PRIORITY 2: Otherwise use yesterday's reading
+        else if (yesterdayMap[t.id] !== undefined) {
+          rec.yesterday = yesterdayMap[t.id];
+          rec.isBaseline = false;
+        }
+        // ✅ PRIORITY 3: No data at all
+        else {
+          rec.yesterday = "—";
+          rec.isBaseline = false;
+        }
+        
+        // Recalculate difference
+        if (rec.yesterday === "—" || rec.today === "" || rec.today === null) {
+          rec.difference = "—";
+        } else {
+          const adj = canAdjust ? Number(rec.adjust || 0) : 0;
+          rec.difference = Number(rec.today - rec.yesterday + adj).toFixed(3);
+        }
+        
+        updated[t.id] = { ...rec };
+      });
+      
+      return updated;
+    });
+    
+  } catch (e) {
+    console.error("loadYesterdayReadings error:", e);
+    
+    // Fallback
+    setReadingsForm((prev) => {
+      const updated = { ...prev };
+      const items = itemsParam || (totalizersByUnit[unit] || []);
+      items.forEach((t) => {
+        if (!updated[t.id]) return;
+        updated[t.id].yesterday = "—";
+        updated[t.id].difference = "—";
+        updated[t.id].isBaseline = false;
+      });
+      return updated;
+    });
+  }
+}, [api, totalizersByUnit, canAdjust]);
   const loadEnergyCacheForDate = useCallback(async (dateStr) => {
     if (energyCache[dateStr]) return energyCache[dateStr];
     try {
@@ -907,112 +984,126 @@ return null;
 /* ================= TABLE RENDER ================= */
 const currentTotalizers = totalizersByUnit[activeTab] || [];
 const renderTotalizerTable = () => (
-<div className="max-h-[195vh] overflow-auto relative bg-white border border-slate-300 rounded-lg shadow-sm font-['Inter',sans-serif]">
-<table className="min-w-full table-fixed border-collapse">
-<thead className="sticky top-0 z-20">
-<tr className="bg-gradient-to-r from-slate-100 to-slate-200 text-slate-800 text-[11px] uppercase tracking-wider font-bold">
-<th className="px-4 py-3 text-left w-[200px] border-r border-slate-300">Totalizer</th>
-<th className="px-3 py-3 text-left w-[110px] border-r border-slate-300">Yesterday</th>
-<th className="px-3 py-3 text-left w-[150px] border-r border-slate-300">Today</th>
-<th className="px-3 py-3 text-left w-[80px]">Difference</th>
-</tr>
-<tr className="h-[2px] bg-gradient-to-r from-amber-500 to-orange-500" />
-</thead>
-<tbody className="text-[13px] text-slate-800">
-      {currentTotalizers.filter(t => canView(t.name)).map((t) => {
-        const rec = readingsForm[t.id];
-        if (!rec) return null;
+  <div className="max-h-[195vh] overflow-auto relative bg-white border border-slate-300 rounded-lg shadow-sm font-['Inter',sans-serif]">
+    <table className="min-w-full table-fixed border-collapse">
+      <thead className="sticky top-0 z-20">
+        <tr className="bg-gradient-to-r from-slate-100 to-slate-200 text-slate-800 text-[11px] uppercase tracking-wider font-bold">
+          <th className="px-4 py-3 text-left w-[200px] border-r border-slate-300">Totalizer</th>
+          <th className="px-3 py-3 text-left w-[110px] border-r border-slate-300">Yesterday</th>
+          <th className="px-3 py-3 text-left w-[150px] border-r border-slate-300">Today</th>
+          <th className="px-3 py-3 text-left w-[80px]">Difference</th>
+        </tr>
+        <tr className="h-[2px] bg-gradient-to-r from-amber-500 to-orange-500" />
+      </thead>
+      <tbody className="text-[13px] text-slate-800">
+        {currentTotalizers.filter(t => canView(t.name)).map((t) => {
+          const rec = readingsForm[t.id];
+          if (!rec) return null;
 
-        const isEditable = canEditTotalizer(t.id);
-        const adjustVal = Number(rec.adjust);
-        const hasAdjustment = !isNaN(adjustVal) && adjustVal !== 0;
+          const isEditable = canEditTotalizer(t.id);
+          const adjustVal = Number(rec.adjust);
+          const hasAdjustment = !isNaN(adjustVal) && adjustVal !== 0;
+          const isBaseline = rec.isBaseline || false; // ✅ Check if using baseline
 
-        return (
-          <tr key={t.id} className="group border-b border-slate-200 hover:bg-amber-50/40 transition-colors">
-            <td 
-              className="px-3 py-1 font-semibold text-slate-900 truncate border-r border-slate-200 relative cursor-pointer"
-              onDoubleClick={() => canAdjust && handleAdjustClick({ 
-                id: t.id, 
-                adjust: rec.adjust || 0,
-                lastUpdated: rec.lastUpdated,
-                updatedBy: rec.updatedBy,
-                displayName: rec.display_name
-              })}
-            >
-              <span className="absolute left-0 top-0 h-full w-1 bg-transparent group-hover:bg-amber-500 transition-colors" />
-              {t.display_name}
-            </td>
+          return (
+            <tr key={t.id} className="group border-b border-slate-200 hover:bg-amber-50/40 transition-colors">
+              <td 
+                className="px-3 py-1 font-semibold text-slate-900 truncate border-r border-slate-200 relative cursor-pointer"
+                onDoubleClick={() => canAdjust && handleAdjustClick({ 
+                  id: t.id, 
+                  adjust: rec.adjust || 0,
+                  lastUpdated: rec.lastUpdated,
+                  updatedBy: rec.updatedBy,
+                  displayName: rec.display_name
+                })}
+              >
+                <span className="absolute left-0 top-0 h-full w-1 bg-transparent group-hover:bg-amber-500 transition-colors" />
+                {t.display_name}
+              </td>
 
-            <td className="px-3 py-2 text-left font-mono text-[12px] text-slate-600 border-r border-slate-200 bg-slate-50/50">
-              {rec.yesterday}
-            </td>
-
-           <td className="px-2 py-1.5 text-left border-r border-slate-200">
-  <input
-    type="number"
-    step="1"
-    value={rec.today === "" ? "" : rec.today}
-    onChange={(e) => updateField(t.id, "today", e.target.value)}
-    readOnly={!isEditable}
-    placeholder="—"
-    className={`
-      w-full h-7 px-2 text-left font-mono text-[12px] font-semibold outline-none transition-all rounded
-      ${
-        isEditable
-          ? `bg-white text-slate-900 border border-slate-300 shadow-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200`
-          : `bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300`
-      }
-    `}
-  />
-</td>
-
-            <td className="px-3 py-2.5 text-left">
-  <div className="flex items-center justify-start gap-1.5">
-    <span
-      className={`font-mono text-[13px] font-bold ${
-        Number(rec.difference) < 0 ? "text-red-700" : "text-slate-900"
-      }`}
-    >
-      {rec.difference}
+              {/* ✅ Yesterday column with baseline indicator */}
+              <td className="px-3 py-2 text-left font-mono text-[12px] border-r border-slate-200 bg-slate-50/50">
+  <div className="flex items-center gap-2">
+    <span className={isBaseline ? "text-blue-700 font-bold" : "text-slate-600"}>
+      {rec.yesterday}
     </span>
-
-    {hasAdjustment && (
-      <span
-        title={`Adjustment: ${adjustVal}`}
-        className="w-4 h-4 flex items-center justify-center bg-amber-200 text-amber-900 text-[9px] font-black border border-amber-400 rounded"
+    {isBaseline && (
+      <span 
+        title={`Baseline: ${rec.baselineReason || 'Configured baseline'}\nType: ${rec.configType || 'reset'}`}
+        className="px-1.5 py-0.5 bg-blue-100 text-blue-800 text-[9px] font-black rounded border border-blue-300 cursor-help"
       >
-        *
+        B
       </span>
     )}
   </div>
 </td>
-          </tr>
-        );
-      })}
-    </tbody>
 
-    <tfoot>
-      <tr className="bg-slate-100 border-t border-slate-300">
-        <td colSpan="4" className="px-4 py-2.5 text-right text-[10px] text-slate-600 font-medium">
-          {lastUpdatedInfo ? (
-            <>
-              Last Updated:
-              <span className="font-bold ml-1.5 text-slate-800">
-                {new Date(lastUpdatedInfo.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-              </span>
-              {" by "}
-              <span className="text-amber-700 font-bold uppercase">
-                {lastUpdatedInfo.by}
-              </span>
-            </>
-          ) : (
-            "No data available"
-          )}
-        </td>
-      </tr>
-    </tfoot>
-  </table>
-</div>
+              <td className="px-2 py-1.5 text-left border-r border-slate-200">
+                <input
+                  type="number"
+                  step="1"
+                  value={rec.today === "" ? "" : rec.today}
+                  onChange={(e) => updateField(t.id, "today", e.target.value)}
+                  readOnly={!isEditable}
+                  placeholder="—"
+                  className={`
+                    w-full h-7 px-2 text-left font-mono text-[12px] font-semibold outline-none transition-all rounded
+                    ${
+                      isEditable
+                        ? `bg-white text-slate-900 border border-slate-300 shadow-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200`
+                        : `bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300`
+                    }
+                  `}
+                />
+              </td>
+
+              <td className="px-3 py-2.5 text-left">
+                <div className="flex items-center justify-start gap-1.5">
+                  <span
+                    className={`font-mono text-[13px] font-bold ${
+                      Number(rec.difference) < 0 ? "text-red-700" : "text-slate-900"
+                    }`}
+                  >
+                    {rec.difference}
+                  </span>
+
+                  {hasAdjustment && (
+                    <span
+                      title={`Adjustment: ${adjustVal}`}
+                      className="w-4 h-4 flex items-center justify-center bg-amber-200 text-amber-900 text-[9px] font-black border border-amber-400 rounded"
+                    >
+                      *
+                    </span>
+                  )}
+                </div>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+
+      <tfoot>
+        <tr className="bg-slate-100 border-t border-slate-300">
+          <td colSpan="4" className="px-4 py-2.5 text-right text-[10px] text-slate-600 font-medium">
+            {lastUpdatedInfo ? (
+              <>
+                Last Updated:
+                <span className="font-bold ml-1.5 text-slate-800">
+                  {new Date(lastUpdatedInfo.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                </span>
+                {" by "}
+                <span className="text-amber-700 font-bold uppercase">
+                  {lastUpdatedInfo.by}
+                </span>
+              </>
+            ) : (
+              "No data available"
+            )}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
 );
 /* ================= POPUPS ================= */
 const previewChangedKPIs = async () => {

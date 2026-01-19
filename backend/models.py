@@ -1,5 +1,5 @@
 from pydantic import BaseModel, field_validator
-from datetime import date, datetime, time 
+from datetime import date, datetime, time , timezone
 from typing import Optional,List
 import enum
 

@@ -6,7 +6,7 @@ Run this ONCE when system goes live
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from models import Base, TotalizerConfigDB, TotalizerMetadataDB
 from constants.totalizer_master import TOTALIZER_MASTER
 
