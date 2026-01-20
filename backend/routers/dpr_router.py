@@ -102,7 +102,49 @@ def aggregate_kpis_simple(
     
     return result
 
+async def compute_shutdown_kpis(db: AsyncSession, unit: str, start_date: date, end_date: date):
+    """Calculate shutdown-related KPIs"""
+    start_dt = datetime.combine(start_date, dt_time.min)
+    end_dt = datetime.combine(end_date, dt_time.max)
+    
+    total_days = (end_date - start_date).days + 1
+    total_hours = total_days * 24.0
 
+    stmt = select(ShutdownRecordDB).where(
+        ShutdownRecordDB.unit == unit,
+        ShutdownRecordDB.datetime_from <= end_dt,
+        func.coalesce(ShutdownRecordDB.datetime_to, end_dt) >= start_dt,
+    )
+    
+    rows = (await db.execute(stmt)).scalars().all()
+
+    planned = 0.0
+    strategic = 0.0
+    total_shutdown = 0.0
+
+    for r in rows:
+        shutdown_start = max(r.datetime_from, start_dt)
+        shutdown_end = min(r.datetime_to or end_dt, end_dt)
+        
+        hrs = (shutdown_end - shutdown_start).total_seconds() / 3600.0
+        
+        if hrs > 0:
+            total_shutdown += hrs
+            
+            if r.shutdown_type == "Planned Outage":
+                planned += hrs
+            elif r.shutdown_type == "Strategic Outage":
+                strategic += hrs
+
+    running = max(0.0, total_hours - total_shutdown)
+
+    return {
+        "running_hour": round(running, 2),
+        "plant_availability_percent": round((running / total_hours) * 100, 2) if total_hours > 0 else 0.0,
+        "planned_outage_hour": round(planned, 2),
+        "planned_outage_percent": round((planned / total_hours) * 100, 2) if total_hours > 0 else 0.0,
+        "strategic_outage_hour": round(strategic, 2),
+    }
 # ============================================================================
 #  INCEPTION METRICS HELPERS
 # ============================================================================
@@ -271,11 +313,15 @@ async def dpr_kpi_preview(
     Get DPR KPIs for preview
     ✅ Loads from database (day/month/year aggregations)
     ✅ Applies historical offsets for month/year periods
+    ✅ Enriches with shutdown KPIs
+    ✅ Enriches with GCV and heat rate from dm_entries
     """
     
     report_date = parse_iso_date(date)
     
-    logger.info(f"📊 DPR Preview Request: {report_date}")
+    logger.info("=" * 80)
+    logger.info(f"📊 DPR PREVIEW REQUEST: {report_date}")
+    logger.info("=" * 80)
     
     # All possible KPI names
     ALL_KPIS = [
@@ -311,9 +357,15 @@ async def dpr_kpi_preview(
         "year": {}
     }
     
-    # Load and aggregate KPIs for each period
+    # ============================================================================
+    # STEP 1: LOAD AND AGGREGATE BASE KPIs (Generation, Coal, etc.)
+    # ============================================================================
+    logger.info("\n" + "=" * 80)
+    logger.info("⚡ STEP 1: LOADING BASE KPIs FROM DATABASE")
+    logger.info("=" * 80)
+    
     for period, (start, end) in ranges.items():
-        logger.info(f"Processing {period}: {start} to {end}")
+        logger.info(f"\n📅 Processing {period.upper()}: {start} to {end}")
         
         daily_kpis = []
         
@@ -341,22 +393,147 @@ async def dpr_kpi_preview(
             period_offsets = await aggregator._load_offsets(period, start)
             if period_offsets:
                 offsets_applied[period] = period_offsets
-                logger.info(f"✅ Applied offsets for {period}: {len(period_offsets)} plants")
+                logger.info(f"   ✅ Applied offsets for {period}: {len(period_offsets)} plants")
         
         # Store aggregated values
         for unit in ["Unit-1", "Unit-2", "Station"]:
             for kpi in ALL_KPIS:
                 result[unit][kpi][period] = aggregated[unit].get(kpi)
+        
+        logger.info(f"   ✅ {period.upper()} aggregation complete")
     
-    # Get inception metrics
+    # ============================================================================
+    # STEP 2: COMPUTE AND ADD SHUTDOWN KPIs
+    # ============================================================================
+    logger.info("\n" + "=" * 80)
+    logger.info("🔧 STEP 2: COMPUTING SHUTDOWN KPIs")
+    logger.info("=" * 80)
+    
     for unit in ["Unit-1", "Unit-2"]:
+        logger.info(f"\n📊 Processing {unit}:")
+        
+        for period, (start, end) in ranges.items():
+            logger.info(f"   {period.upper()}: {start} to {end}")
+            
+            # Call the existing compute_shutdown_kpis function
+            shutdown_kpis = await compute_shutdown_kpis(db, unit, start, end)
+            
+            # Add shutdown KPIs to result
+            for kpi_name, value in shutdown_kpis.items():
+                if kpi_name not in result[unit]:
+                    result[unit][kpi_name] = {}
+                result[unit][kpi_name][period] = value
+            
+            logger.info(f"      ✓ Running Hours: {shutdown_kpis['running_hour']:.2f}")
+            logger.info(f"      ✓ Plant Availability: {shutdown_kpis['plant_availability_percent']:.2f}%")
+            logger.info(f"      ✓ Planned Outage: {shutdown_kpis['planned_outage_hour']:.2f} hrs")
+            logger.info(f"      ✓ Strategic Outage: {shutdown_kpis['strategic_outage_hour']:.2f} hrs")
+    
+    # Calculate Station totals for shutdown KPIs
+    logger.info(f"\n📊 Processing Station (combined):")
+    
+    for period in ["day", "month", "year"]:
+        station_kpis = {}
+        
+        # For running hours and outage hours: SUM of both units
+        for kpi_name in ["running_hour", "planned_outage_hour", "strategic_outage_hour"]:
+            unit1_val = result["Unit-1"].get(kpi_name, {}).get(period, 0) or 0
+            unit2_val = result["Unit-2"].get(kpi_name, {}).get(period, 0) or 0
+            station_kpis[kpi_name] = round(unit1_val + unit2_val, 2)
+        
+        # For percentages: AVERAGE of both units
+        for kpi_name in ["plant_availability_percent", "planned_outage_percent"]:
+            unit1_val = result["Unit-1"].get(kpi_name, {}).get(period, 0) or 0
+            unit2_val = result["Unit-2"].get(kpi_name, {}).get(period, 0) or 0
+            station_kpis[kpi_name] = round((unit1_val + unit2_val) / 2, 2)
+        
+        # Add to result
+        for kpi_name, value in station_kpis.items():
+            if kpi_name not in result["Station"]:
+                result["Station"][kpi_name] = {}
+            result["Station"][kpi_name][period] = value
+        
+        logger.info(f"   {period.upper()}: Running={station_kpis.get('running_hour', 0):.2f}h, "
+                   f"Avail={station_kpis.get('plant_availability_percent', 0):.2f}%")
+    
+    logger.info("   ✅ Station shutdown KPIs complete")
+    
+    # ============================================================================
+    # STEP 3: ENRICH WITH GCV AND HEAT RATE FROM dm_entries
+    # ============================================================================
+    logger.info("\n" + "=" * 80)
+    logger.info("🔬 STEP 3: ENRICHING WITH GCV & HEAT RATE")
+    logger.info("=" * 80)
+    
+    try:
+        # Import the GCV enrichment helper
+        from services.dpr_gcv_helper import enrich_kpis_with_period_gcv
+        
+        # Initialize GCV and heat_rate structures if not present
+        for unit in ["Unit-1", "Unit-2", "Station"]:
+            if "gcv" not in result[unit]:
+                result[unit]["gcv"] = {}
+            if "heat_rate" not in result[unit]:
+                result[unit]["heat_rate"] = {}
+        
+        # Call the enrichment function
+        result = await enrich_kpis_with_period_gcv(
+            db=db,
+            report_date=report_date,
+            kpi_data=result,
+            date_ranges=ranges
+        )
+        
+        logger.info("   ✅ GCV & Heat Rate enrichment complete")
+        
+        # Log GCV values for verification
+        for unit in ["Unit-1", "Unit-2", "Station"]:
+            day_gcv = result[unit].get("gcv", {}).get("day")
+            day_hr = result[unit].get("heat_rate", {}).get("day")
+            if day_gcv:
+                logger.info(f"   {unit} - Day GCV: {day_gcv:.2f} kcal/kg, Heat Rate: {day_hr:.2f if day_hr else 'N/A'} kcal/kWh")
+    
+    except ImportError as e:
+        logger.error(f"❌ Failed to import GCV helper: {e}")
+        logger.warning("⚠️ Continuing without GCV/Heat Rate enrichment")
+    except Exception as e:
+        logger.error(f"❌ Error during GCV enrichment: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+        logger.warning("⚠️ Continuing without GCV/Heat Rate enrichment")
+    
+    # ============================================================================
+    # STEP 4: GET INCEPTION METRICS
+    # ============================================================================
+    logger.info("\n" + "=" * 80)
+    logger.info("📈 STEP 4: CALCULATING INCEPTION METRICS")
+    logger.info("=" * 80)
+    
+    for unit in ["Unit-1", "Unit-2"]:
+        logger.info(f"\n   {unit}:")
         inception_data = await calculate_inception_kpis(db, unit, report_date)
         result[unit]["inception"] = inception_data
+        
+        logger.info(f"      ✓ Total Generation: {inception_data['gen_mu_since_inception']:.3f} MU")
+        logger.info(f"      ✓ Total Running Hours: {inception_data['running_hours_since_inception']:.2f} hrs")
+        logger.info(f"      ✓ Status: {inception_data['running_since_status']}")
     
-    # Get shutdown details
+    # ============================================================================
+    # STEP 5: GET SHUTDOWN DETAILS FOR THE DAY
+    # ============================================================================
+    logger.info("\n" + "=" * 80)
+    logger.info("📋 STEP 5: FETCHING SHUTDOWN DETAILS")
+    logger.info("=" * 80)
+    
     shutdown_details = await get_shutdown_details_for_date(db, report_date)
+    logger.info(f"   ✓ Found {len(shutdown_details)} shutdown records for {report_date}")
     
-    logger.info("✅ DPR Preview Complete")
+    # ============================================================================
+    # FINAL RESPONSE
+    # ============================================================================
+    logger.info("\n" + "=" * 80)
+    logger.info("✅ DPR PREVIEW COMPLETE")
+    logger.info("=" * 80 + "\n")
     
     return {
         "kpis": result,
@@ -371,7 +548,6 @@ async def dpr_kpi_preview(
             }
         }
     }
-
 
 
 # routers/dpr_router.py

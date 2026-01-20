@@ -1,69 +1,63 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Select from 'react-select';
-// Import Bar from Chart.js
 import { Bar } from 'react-chartjs-2';
-// Import ECharts
 import ReactECharts from 'echarts-for-react';
 import {
-  Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, TimeScale
+  Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend
 } from 'chart.js';
-import 'chartjs-adapter-date-fns'; // Import date adapter
 import { format, subDays, parseISO, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
+import {
+  TrendingUp,
+  TrendingDown,
+  Zap,
+  Award,
+  Activity,
+  BarChart3,
+  LineChart,
+  Calendar,
+  Filter,
+  Sparkles,
+  Target,
+  Flame,
+  ArrowUpCircle,
+  ArrowDownCircle
+} from 'lucide-react';
 
-// Register Chart.js components (only for Bar chart)
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, TimeScale);
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 // --- KPI Options ---
 const kpiOptions = [
-    { value: 'generation_mu', label: 'Generation (MU)' },
-    { value: 'plf_percent', label: 'PLF (%)' },
-    { value: 'running_hour', label: 'Running Hour' },
-    { value: 'plant_availability_percent', label: 'Plant Availability (%)' },
-    { value: 'coal_consumption_t', label: 'Coal Consumption (T)' },
-    { value: 'sp_coal_consumption_kg_kwh', label: 'Sp. Coal (kg/kWh)' },
-    { value: 'heat_rate', label: 'Heat Rate (kcal/kWh)' },
-    { value: 'aux_power_percent', label: '% Aux. Power' },
-    { value: 'planned_outage_hour', label: 'Planned Outage (Hr)' },
-    { value: 'planned_outage_percent', label: 'Planned Outage (%)' },
-    { value: 'forced_outage_hour', label: 'Forced Outage (Hr)' },
-    { value: 'forced_outage_percent', label: 'Forced Outage (%)' },
-    { value: 'strategic_outage_hour', label: 'Strategic Outage (Hr)' },
-    { value: 'avg_gcv_coal_kcal_kg', label: 'Avg. GCV Coal (kcal/kg)' },
-    { value: 'ldo_hsd_consumption_kl', label: 'LDO/HSD (KL)' },
-    { value: 'sp_oil_consumption_ml_kwh', label: 'Sp. Oil (ml/kWh)' },
-    { value: 'aux_power_consumption_mu', label: 'Aux. Power (MU)' },
-    { value: 'dm_water_consumption_cu_m', label: 'DM Water (Cu. M)' },
-    { value: 'sp_dm_water_consumption_percent', label: 'Sp. DM Water (%)' },
-    { value: 'steam_gen_t', label: 'Steam Gen (T)' },
-    { value: 'sp_steam_consumption_kg_kwh', label: 'Sp. Steam (kg/kWh)' },
-    { value: 'stack_emission_spm_mg_nm3', label: 'Stack Emission (mg/Nm3)' },
+    { value: 'generation_mu', label: 'Generation (MU)', icon: '⚡', color: 'blue' },
+    { value: 'plf_percent', label: 'PLF (%)', icon: '📊', color: 'green' },
+    { value: 'running_hour', label: 'Running Hour', icon: '⏱️', color: 'purple' },
+    { value: 'plant_availability_percent', label: 'Plant Availability (%)', icon: '✅', color: 'emerald' },
+    { value: 'coal_consumption_t', label: 'Coal Consumption (T)', icon: '🔥', color: 'orange' },
+    { value: 'sp_coal_consumption_kg_kwh', label: 'Sp. Coal (kg/kWh)', icon: '⚖️', color: 'amber' },
+    { value: 'heat_rate', label: 'Heat Rate (kcal/kWh)', icon: '🌡️', color: 'red' },
+    { value: 'aux_power_percent', label: 'Aux. Power (%)', icon: '🔌', color: 'indigo' },
+    { value: 'planned_outage_hour', label: 'Planned Outage (Hr)', icon: '📅', color: 'gray' },
+    { value: 'avg_gcv_coal_kcal_kg', label: 'Avg. GCV Coal', icon: '💎', color: 'cyan' },
 ];
 
-// Options for the chart type dropdown
 const chartTypeOptions = [
-    { value: 'bar', label: 'Day-wise Bar Chart' },
-    { value: 'trend', label: 'Daily Trend Line' }
+    { value: 'bar', label: 'Bar Chart', icon: BarChart3 },
+    { value: 'trend', label: 'Trend Line', icon: LineChart }
 ];
 
-// Chart Colors
 const chartColors = ['#3b82f6', '#ef4444', '#22c55e', '#f97316', '#a855f7', '#f59e0b', '#14b8a6', '#6b7280'];
 
-// Helper to format numbers
 const formatNum = (num, places = 2, defaultVal = "-") => {
   if (num === null || num === undefined || isNaN(num)) return defaultVal;
-  const factor = Math.pow(10, places);
-  const rounded = Math.round(num * factor) / factor;
-  return rounded.toFixed(places);
+  return Number(num).toFixed(places);
 };
 
-// Define default KPIs
 const defaultKpis = [
     kpiOptions.find(kpi => kpi.value === 'plf_percent'),
     kpiOptions.find(kpi => kpi.value === 'aux_power_percent')
 ].filter(Boolean);
 
-// Helper function to find min/max stats
+// FIX: Updated to handle ISO date strings properly
 const findStat = (reports, kpi, findType) => {
     let bestVal = (findType === 'min') ? Infinity : -Infinity;
     let bestDate = null;
@@ -81,33 +75,103 @@ const findStat = (reports, kpi, findType) => {
     
     return {
         value: (bestVal === Infinity || bestVal === -Infinity) ? null : bestVal,
-        date: bestDate ? format(parseISO(bestDate.split('T')[0]), 'MMM d') : null
+        date: bestDate ? format(parseISO(bestDate), 'MMM d') : null
     };
 };
 
+// ==================================================================
+// MODERN STAT CARD COMPONENT
+// ==================================================================
+const ModernStatCard = ({ label, value, date, unit, type = 'max', color = 'orange' }) => {
+    const Icon = type === 'max' ? ArrowUpCircle : ArrowDownCircle;
+    const colorClasses = {
+        blue: 'from-blue-500 to-blue-600',
+        green: 'from-green-500 to-green-600',
+        red: 'from-red-500 to-red-600',
+        orange: 'from-orange-500 to-orange-600',
+        purple: 'from-purple-500 to-purple-600',
+        emerald: 'from-emerald-500 to-emerald-600',
+    };
 
-// ##################################################################
-// ### 🚀 SUMMARY BOX COMPONENT (FOR HIGHLIGHTS TAB) ###
-// ##################################################################
-
-const StatDisplay = ({ label, emoji, data, unit }) => {
-    const { value, date } = data || {};
     return (
-        // ✅ Use themed border
-        <div className="flex-1 min-w-[150px] p-3 bg-white rounded shadow-sm border border-orange-200">
-            <div className="text-xs font-semibold text-gray-500">{label}</div>
-            <div className="flex items-baseline space-x-2 mt-1">
-                {/* ✅ Use themed text color for value */}
-                <span className="text-2xl font-bold text-orange-700">{formatNum(value, 2, '-')}</span>
-                <span className="text-sm text-gray-600">{unit}</span>
+        <div className="group relative overflow-hidden bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-all duration-300">
+            <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${colorClasses[color] || colorClasses.orange}`} />
+            
+            <div className="p-4">
+                <div className="flex items-start justify-between mb-2">
+                    <div className="flex-1">
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">{label}</p>
+                    </div>
+                    <Icon size={20} className={`${type === 'max' ? 'text-green-600' : 'text-blue-600'} opacity-70`} />
+                </div>
+                
+                <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-bold text-gray-900">{formatNum(value, 2, '-')}</span>
+                    <span className="text-sm font-semibold text-gray-500">{unit}</span>
+                </div>
+                
+                {date && (
+                    <div className="mt-2 flex items-center gap-1 text-xs text-gray-600">
+                        <Calendar size={12} />
+                        <span>{date}</span>
+                    </div>
+                )}
             </div>
-            <div className="text-xs text-gray-500 mt-1">
-                {emoji} {date || 'N/A'}
+            
+            <div className={`absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r ${colorClasses[color] || colorClasses.orange} transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300`} />
+        </div>
+    );
+};
+
+// ==================================================================
+// UNIT PERFORMANCE SECTION
+// ==================================================================
+const UnitPerformanceSection = ({ unitName, data, colorScheme }) => {
+    const borderColor = unitName === 'Unit-1' ? 'border-blue-200 bg-blue-50' : 'border-red-200 bg-red-50';
+    const titleColor = unitName === 'Unit-1' ? 'text-blue-800' : 'text-red-800';
+    
+    return (
+        <div className={`rounded-lg border-2 ${borderColor} p-4 transition-all hover:shadow-lg`}>
+            <div className="flex items-center gap-2 mb-4">
+                <div className={`p-2 rounded-lg ${unitName === 'Unit-1' ? 'bg-blue-100' : 'bg-red-100'}`}>
+                    <Zap size={20} className={unitName === 'Unit-1' ? 'text-blue-600' : 'text-red-600'} />
+                </div>
+                <h3 className={`text-lg font-bold ${titleColor}`}>{unitName}</h3>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <ModernStatCard 
+                    label="Highest PLF" 
+                    value={data.plf.value} 
+                    date={data.plf.date}
+                    unit="%" 
+                    type="max"
+                    color="green"
+                />
+                <ModernStatCard 
+                    label="Lowest Aux Power" 
+                    value={data.aux.value} 
+                    date={data.aux.date}
+                    unit="%" 
+                    type="min"
+                    color="blue"
+                />
+                <ModernStatCard 
+                    label="Best Heat Rate" 
+                    value={data.heatRate.value} 
+                    date={data.heatRate.date}
+                    unit="kcal/kWh" 
+                    type="min"
+                    color="orange"
+                />
             </div>
         </div>
     );
 };
 
+// ==================================================================
+// PERFORMANCE HIGHLIGHTS COMPONENT
+// ==================================================================
 const processUnitSummary = (reports, unit) => {
     const unitReports = reports.filter(r => r.unit === unit);
     return {
@@ -117,10 +181,12 @@ const processUnitSummary = (reports, unit) => {
     };
 };
 
-const KpiSummaryBox = ({ auth }) => {
+const PerformanceHighlights = ({ auth }) => {
     const [summaryData, setSummaryData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [activeView, setActiveView] = useState('month');
+    
     const API_URL = "http://localhost:8080/api";
 
     useEffect(() => {
@@ -140,6 +206,10 @@ const KpiSummaryBox = ({ auth }) => {
             const headers = { Authorization: auth };
 
             try {
+                console.log('Fetching highlights data...');
+                console.log('Month:', monthStart, 'to', monthEnd);
+                console.log('Year:', yearStart, 'to', yearEnd);
+
                 const [monthRes, yearRes] = await Promise.all([
                     axios.get(`${API_URL}/reports/range`, { 
                         headers, 
@@ -151,6 +221,9 @@ const KpiSummaryBox = ({ auth }) => {
                     })
                 ]);
                 
+                console.log('Month data:', monthRes.data);
+                console.log('Year data:', yearRes.data);
+
                 const monthReports = monthRes.data || [];
                 const yearReports = yearRes.data || [];
 
@@ -167,7 +240,8 @@ const KpiSummaryBox = ({ auth }) => {
 
             } catch (err) {
                 console.error("Failed to fetch summary data:", err);
-                setError("Failed to load summary stats.");
+                console.error("Error details:", err.response?.data);
+                setError("Failed to load performance data. " + (err.response?.data?.detail || err.message));
             } finally {
                 setLoading(false);
             }
@@ -177,184 +251,116 @@ const KpiSummaryBox = ({ auth }) => {
     }, [auth]); 
 
     if (loading) {
-        // ✅ Use themed loading text
-        return <div className="text-center p-4 text-orange-600">Loading Summary Stats...</div>;
+        return (
+            <div className="flex items-center justify-center p-12">
+                <div className="text-center">
+                    <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-orange-500 border-t-transparent"></div>
+                    <p className="mt-4 text-sm font-semibold text-gray-600">Loading Performance Data...</p>
+                </div>
+            </div>
+        );
     }
 
     if (error) {
-        return <div className="p-3 text-sm text-center rounded-md bg-red-50 border border-red-200 text-red-700 shadow-sm"><p>{error}</p></div>;
+        return (
+            <div className="p-6 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-red-700 font-semibold">{error}</p>
+            </div>
+        );
     }
     
-    if (!summaryData) {
-        return null; 
-    }
+    if (!summaryData) return null;
 
-    const SummaryCard = ({ title, data }) => (
-        // ✅ Use themed border
-        <div className="flex-1 p-4 bg-white rounded-lg shadow-sm border border-orange-200 min-w-[320px]">
-            <h4 className="text-lg font-semibold text-gray-700 mb-3">{title}</h4>
-            <div className="space-y-4">
-                <div>
-                    <h5 className="font-semibold text-sky-800 mb-2">Unit-1</h5>
-                    <div className="flex flex-wrap gap-3">
-                        <StatDisplay label="Highest PLF" emoji="📈" data={data.unit1.plf} unit="%" />
-                        <StatDisplay label="Lowest Aux Power" emoji="⚡️" data={data.unit1.aux} unit="%" />
-                        <StatDisplay label="Lowest Heat Rate" emoji="🔥" data={data.unit1.heatRate} unit="kcal/kWh" />
-                    </div>
-                </div>
-                <div>
-                    <h5 className="font-semibold text-red-800 mb-2">Unit-2</h5>
-                    <div className="flex flex-wrap gap-3">
-                        <StatDisplay label="Highest PLF" emoji="📈" data={data.unit2.plf} unit="%" />
-                        <StatDisplay label="Lowest Aux Power" emoji="⚡️" data={data.unit2.aux} unit="%" />
-                        <StatDisplay label="Lowest Heat Rate" emoji="🔥" data={data.unit2.heatRate} unit="kcal/kWh" />
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
+    const currentData = activeView === 'month' ? summaryData.month : summaryData.year;
 
     return (
-        // ✅ Use themed background, border, and title text
-        <div className="p-4 bg-orange-50 rounded-lg border border-orange-200 shadow-inner">
-            
-            <div className="flex flex-col md:flex-row gap-6">
-                <SummaryCard title="This Month" data={summaryData.month} />
-                <SummaryCard title="This Year" data={summaryData.year} />
-            </div>
-        </div>
-    );
-};
-// ##################################################################
-// ### END OF SUMMARY BOX COMPONENT ###
-// ##################################################################
-
-
-// ##################################################################
-// ### 🌟 DYNAMIC RANGE SUMMARY COMPONENT (RE-DESIGNED) ###
-// ##################################################################
-
-// Map to decide whether to find the min or max for a KPI
-const kpiFindTypeMap = {
-  'aux_power_percent': 'min',
-  'heat_rate': 'min',
-  'sp_coal_consumption_kg_kwh': 'min',
-  'sp_oil_consumption_ml_kwh': 'min',
-  'sp_dm_water_consumption_percent': 'min',
-  'sp_steam_consumption_kg_kwh': 'min',
-  'stack_emission_spm_mg_nm3': 'min',
-  // All other KPIs will default to 'max'
-};
-
-// This function processes stats for one unit
-const processUnitStats = (reports, selectedKPIs) => {
-    return selectedKPIs.map(kpi => {
-        const findType = kpiFindTypeMap[kpi.value] || 'max'; // Default to max
-        const stat = findStat(reports, kpi.value, findType);
-        const label = findType === 'min' ? 'Lowest' : 'Highest';
-        const emoji = findType === 'min' ? '📉' : '📈';
-        
-        return {
-            key: kpi.value,
-            label: `${label} ${kpi.label}`,
-            value: formatNum(stat.value, 2, '-'),
-            date: stat.date ? `(${emoji} ${stat.date})` : '',
-        };
-    });
-};
-
-// This is the new, compact summary component
-const DynamicKpiSummary = ({ reports, selectedKPIs, startDate, endDate }) => {
-    if (!reports || reports.length === 0 || !selectedKPIs || selectedKPIs.length === 0) {
-        return null; // Don't render if there's no data
-    }
-
-    const unit1Reports = reports.filter(r => r.unit === 'Unit-1');
-    const unit2Reports = reports.filter(r => r.unit === 'Unit-2');
-
-    const unit1Stats = processUnitStats(unit1Reports, selectedKPIs);
-    const unit2Stats = processUnitStats(unit2Reports, selectedKPIs);
-
-    return (
-        // ✅ Use themed background, border, and title
-        <div className="p-2 bg-orange-100 border-orange-200 rounded-lg border shadow-inner space-y-2">
-            <h4 className="text-sm font-semibold text-center text-orange-800">
-                Range Summary ({format(parseISO(startDate), 'MMM d')} - {format(parseISO(endDate), 'MMM d')})
-            </h4>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* --- Unit 1 Stats --- */}
-                {/* ✅ Use themed border */}
-                <div className="p-2 bg-white rounded border border-orange-200">
-                    <h5 className="text-base font-semibold text-sky-800 mb-2 pb-1 border-b border-sky-100">Unit-1</h5>
-                    <ul className="space-y-1">
-                        {unit1Stats.map(stat => (
-                            <li key={stat.key} className="text-xs flex justify-between">
-                                <span className="text-gray-600">{stat.label}:</span>
-                                <span className="font-bold text-gray-800">
-                                    {stat.value} <span className="text-gray-500 font-normal ml-1">{stat.date}</span>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+        <div className="space-y-6">
+            {/* Header with Toggle */}
+            <div className="flex items-center justify-between bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+                <div className="flex items-center gap-3">
+                    <div className="p-3 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg shadow-md">
+                        <Sparkles size={24} className="text-white" />
+                    </div>
+                    <div>
+                        <h2 className="text-xl font-bold text-gray-900">Performance Highlights</h2>
+                        <p className="text-sm text-gray-500">Best achievements across units</p>
+                    </div>
                 </div>
                 
-                {/* --- Unit 2 Stats --- */}
-                {/* ✅ Use themed border */}
-                <div className="p-2 bg-white rounded border border-orange-200">
-                    <h5 className="text-base font-semibold text-red-800 mb-2 pb-1 border-b border-red-100">Unit-2</h5>
-                    <ul className="space-y-1">
-                        {unit2Stats.map(stat => (
-                             <li key={stat.key} className="text-xs flex justify-between">
-                                <span className="text-gray-600">{stat.label}:</span>
-                                <span className="font-bold text-gray-800">
-                                    {stat.value} <span className="text-gray-500 font-normal ml-1">{stat.date}</span>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+                {/* Toggle Switch */}
+                <div className="flex gap-2 bg-gray-100 p-1 rounded-lg">
+                    <button
+                        onClick={() => setActiveView('month')}
+                        className={`px-4 py-2 text-sm font-semibold rounded-md transition-all ${
+                            activeView === 'month'
+                                ? 'bg-white text-orange-600 shadow'
+                                : 'text-gray-600 hover:text-gray-900'
+                        }`}
+                    >
+                        This Month
+                    </button>
+                    <button
+                        onClick={() => setActiveView('year')}
+                        className={`px-4 py-2 text-sm font-semibold rounded-md transition-all ${
+                            activeView === 'year'
+                                ? 'bg-white text-orange-600 shadow'
+                                : 'text-gray-600 hover:text-gray-900'
+                        }`}
+                    >
+                        This Year
+                    </button>
+                </div>
+            </div>
+
+            {/* Performance Cards */}
+            <div className="space-y-4">
+                <UnitPerformanceSection 
+                    unitName="Unit-1" 
+                    data={currentData.unit1}
+                    colorScheme="blue"
+                />
+                <UnitPerformanceSection 
+                    unitName="Unit-2" 
+                    data={currentData.unit2}
+                    colorScheme="red"
+                />
+            </div>
+
+            {/* Quick Stats Summary */}
+            <div className="bg-gradient-to-r from-orange-50 to-amber-50 border border-orange-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-3">
+                    <Target size={18} className="text-orange-600" />
+                    <h3 className="text-sm font-bold text-orange-800 uppercase tracking-wide">Quick Summary</h3>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div className="flex justify-between items-center">
+                        <span className="text-gray-700">Best Combined PLF:</span>
+                        <span className="font-bold text-gray-900">
+                            {Math.max(currentData.unit1.plf.value || 0, currentData.unit2.plf.value || 0).toFixed(2)}%
+                        </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                        <span className="text-gray-700">Best Heat Rate:</span>
+                        <span className="font-bold text-gray-900">
+                            {Math.min(currentData.unit1.heatRate.value || Infinity, currentData.unit2.heatRate.value || Infinity).toFixed(2)} kcal/kWh
+                        </span>
+                    </div>
                 </div>
             </div>
         </div>
     );
 };
-// ##################################################################
-// ### END OF DYNAMIC SUMMARY COMPONENT ###
-// ##################################################################
 
-
-// ##################################################################
-// ### 📊 MAIN PAGE COMPONENT WITH TABS ###
-// ##################################################################
-
-// Styles to make react-select component smaller
+// ==================================================================
+// MAIN COMPONENT
+// ==================================================================
 const compactSelectStyles = {
-    control: (base) => ({ 
-      ...base, 
-      minHeight: '34px', 
-      height: '34px' 
-    }),
-    valueContainer: (base) => ({ 
-      ...base, 
-      padding: '0 6px' 
-    }),
-    input: (base) => ({ 
-      ...base, 
-      margin: '0', 
-      padding: '0' 
-    }),
-    indicatorsContainer: (base) => ({ 
-      ...base, 
-      height: '34px' 
-    }),
-    dropdownIndicator: (base) => ({ 
-        ...base, 
-        padding: '4px' 
-    }),
-  };
+    control: (base) => ({ ...base, minHeight: '36px', borderColor: '#d1d5db' }),
+    valueContainer: (base) => ({ ...base, padding: '0 8px' }),
+    input: (base) => ({ ...base, margin: '0', padding: '0' }),
+};
 
 export default function KpiChartsPage({ auth }) {
-    // --- State ---
     const today = new Date();
     const [startDate, setStartDate] = useState(format(subDays(today, 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState(format(today, 'yyyy-MM-dd'));
@@ -364,22 +370,17 @@ export default function KpiChartsPage({ auth }) {
 
     const [activeTab, setActiveTab] = useState('highlights'); 
 
-    // State to hold the raw reports for the dynamic summary
     const [chartReports, setChartReports] = useState([]);
-
-    // Chart Data States
     const [trendChartData, setTrendChartData] = useState({ labels: [], datasets: [] });
     const [barChartDataUnit1, setBarChartDataUnit1] = useState({ labels: [], datasets: [] });
     const [barChartDataUnit2, setBarChartDataUnit2] = useState({ labels: [], datasets: [] });
 
-    // Loading/Error States
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
     const API_URL = "http://localhost:8080/api";
     const headers = { Authorization: auth };
 
-    // --- Fetch Data ---
     const fetchChartData = async (start, end, kpis) => {
         if (!start || !end || kpis.length === 0) {
             setBarChartDataUnit1({ labels: [], datasets: [] });
@@ -395,7 +396,9 @@ export default function KpiChartsPage({ auth }) {
         const units = 'Unit-1,Unit-2';
 
         try {
-            console.log(`Fetching data: ${start} to ${end}, KPIs: ${kpiValues}`);
+            console.log('Fetching chart data:', start, 'to', end);
+            console.log('KPIs:', kpiValues);
+
             const response = await axios.get(`${API_URL}/reports/range`, {
                 headers,
                 params: { 
@@ -406,6 +409,10 @@ export default function KpiChartsPage({ auth }) {
                 }
             });
             const reports = response.data;
+            
+            console.log('Received reports:', reports);
+            console.log('Reports count:', reports?.length);
+
             setChartReports(reports || []); 
 
             if (!reports || reports.length === 0) {
@@ -421,26 +428,35 @@ export default function KpiChartsPage({ auth }) {
             const unit1Reports = reports.filter(r => r.unit === 'Unit-1');
             const unit2Reports = reports.filter(r => r.unit === 'Unit-2');
 
+            console.log('Unit-1 reports:', unit1Reports.length);
+            console.log('Unit-2 reports:', unit2Reports.length);
+
             const datasetsUnit1Bar = [];
             const datasetsUnit2Bar = [];
             const datasetsTrend = [];
             
-            const allDates = [...new Set(reports.map(r => r.report_date.split('T')[0]))];
+            // FIX: Handle date properly
+            const allDates = [...new Set(reports.map(r => r.report_date))];
             allDates.sort(); 
             const sortedLabels = allDates.map(dateStr => format(parseISO(dateStr), 'MMM d'));
+
+            console.log('Dates:', sortedLabels);
 
             kpis.forEach((kpi, index) => {
                 const colorIndex = index % chartColors.length;
                 const color = chartColors[colorIndex];
                 
-                const dataPoints1 = sortedLabels.map(labelDate => {
-                    const report = unit1Reports.find(r => format(parseISO(r.report_date.split('T')[0]), 'MMM d') === labelDate);
+                const dataPoints1 = allDates.map(date => {
+                    const report = unit1Reports.find(r => r.report_date === date);
                     return report ? report[kpi.value] : null;
                 });
-                const dataPoints2 = sortedLabels.map(labelDate => {
-                    const report = unit2Reports.find(r => format(parseISO(r.report_date.split('T')[0]), 'MMM d') === labelDate);
+                const dataPoints2 = allDates.map(date => {
+                    const report = unit2Reports.find(r => r.report_date === date);
                     return report ? report[kpi.value] : null;
                 });
+
+                console.log(`${kpi.label} - Unit1:`, dataPoints1);
+                console.log(`${kpi.label} - Unit2:`, dataPoints2);
 
                 datasetsUnit1Bar.push({
                     label: kpi.label, data: dataPoints1, backgroundColor: `${color}B3`, borderColor: color, borderWidth: 1,
@@ -450,10 +466,10 @@ export default function KpiChartsPage({ auth }) {
                 });
 
                 datasetsTrend.push({
-                    label: `Unit-1 - ${kpi.label}`, data: dataPoints1, borderColor: color, backgroundColor: `${color}80`, borderDash: false,
+                    label: `Unit-1 - ${kpi.label}`, data: dataPoints1, borderColor: color, backgroundColor: `${color}80`,
                 });
                 datasetsTrend.push({
-                    label: `Unit-2 - ${kpi.label}`, data: dataPoints2, borderColor: color, backgroundColor: `${color}80`, borderDash: true, 
+                    label: `Unit-2 - ${kpi.label}`, data: dataPoints2, borderColor: color, backgroundColor: `${color}80`, borderDash: [5, 5], 
                 });
             });
 
@@ -463,6 +479,7 @@ export default function KpiChartsPage({ auth }) {
 
         } catch (err) {
             console.error("Error fetching chart data:", err);
+            console.error("Error response:", err.response?.data);
             setError(`Failed to fetch chart data. ${err.response?.data?.detail || err.message}`);
             setBarChartDataUnit1({ labels: [], datasets: [] });
             setBarChartDataUnit2({ labels: [], datasets: [] });
@@ -473,302 +490,188 @@ export default function KpiChartsPage({ auth }) {
         }
     };
 
-    // --- Effect to trigger fetches ---
     useEffect(() => {
-        if (!startDate || !endDate || selectedKPIs.length === 0) {
-            setBarChartDataUnit1({ labels: [], datasets: [] });
-            setBarChartDataUnit2({ labels: [], datasets: [] });
-            setTrendChartData({ labels: [], datasets: [] });
-            setChartReports([]); 
-            setError("");
-            return;
+        if (activeTab === 'charts' && startDate && endDate && selectedKPIs.length > 0) {
+            fetchChartData(startDate, endDate, selectedKPIs);
         }
-        fetchChartData(startDate, endDate, selectedKPIs);
-    }, [startDate, endDate, selectedKPIs]);
+    }, [activeTab, startDate, endDate, selectedKPIs]);
 
-    
-    // --- Chart Options ---
+    const getEChartsTrendOption = (chartData) => {
+        if (!chartData || chartData.labels.length === 0) return {};
 
-    // ECharts Trend Option Builder
-    const getEChartsTrendOption = (chartData, start, end) => {
-        if (!chartData || chartData.labels.length === 0) {
-          return {};
-        }
-  
         const series = chartData.datasets.map(dataset => ({
           name: dataset.label,
           type: 'line',
-          smooth: 0.1, 
+          smooth: 0.3, 
           connectNulls: true, 
           data: dataset.data,
-          lineStyle: {
-            type: dataset.borderDash ? 'dashed' : 'solid',
-          },
+          lineStyle: { type: dataset.borderDash ? 'dashed' : 'solid' },
           color: dataset.borderColor, 
-          emphasis: {
-            focus: 'series'
-          },
         }));
-  
+
         return {
-          title: {
-            text: `Daily Trends (${start} to ${end})`,
-            left: 'center',
-          },
-          tooltip: {
-            trigger: 'axis',
-            axisPointer: {
-              type: 'cross'
-            },
-            formatter: (params) => {
-                let tooltip = `${params[0].axisValue}<br />`;
-                params.forEach(param => {
-                    const value = formatNum(param.value, 2, 'N/A');
-                    tooltip += `${param.marker} ${param.seriesName}: ${value}<br />`;
-                });
-                return tooltip;
-            }
-          },
-          legend: {
-            top: 'bottom',
-            data: chartData.datasets.map(d => d.label)
-          },
-          grid: {
-            left: '3%',
-            right: '4%',
-            bottom: '10%', 
-            containLabel: true
-          },
-          xAxis: {
-            type: 'category',
-            boundaryGap: false,
-            data: chartData.labels,
-          },
-          yAxis: {
-            type: 'value',
-            name: 'Value',
-            axisLabel: {
-              formatter: '{value}'
-            },
-            min: 0, 
-            max: null 
-          },
+          tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+          legend: { bottom: 0, data: chartData.datasets.map(d => d.label) },
+          grid: { left: '3%', right: '4%', bottom: '12%', containLabel: true },
+          xAxis: { type: 'category', boundaryGap: false, data: chartData.labels },
+          yAxis: { type: 'value', name: 'Value' },
           series: series,
-          dataZoom: [
-            {
-              type: 'inside',
-              start: 0,
-              end: 100
-            },
-            {
-              start: 0,
-              end: 100,
-            }
-          ],
+          dataZoom: [{ type: 'inside' }, { start: 0, end: 100 }],
         };
-      };
+    };
      
-    // Chart.js Bar Chart Options
     const barOptions = (unitName) => ({
         responsive: true, maintainAspectRatio: false,
         plugins: {
             legend: { position: 'top' },
-            title: { display: true, text: `${unitName} Daily Values (${startDate} to ${endDate})` },
-            tooltip: {
-                mode: 'index', intersect: false,
-                callbacks: {
-                    label: function(context) {
-                        let label = context.dataset.label || '';
-                        if (label) { label += ': '; }
-                        if (context.parsed.y !== null) { label += formatNum(context.parsed.y, 2); }
-                        return label;
-                    }
-                }
-            }
+            title: { display: true, text: `${unitName} Performance` },
         },
         scales: {
             x: { title: { display: true, text: 'Date' } }, 
             y: { beginAtZero: true, title: { display: true, text: 'Value' } }
         },
     });
-    
-    // --- Tab Button Styling ---
-    // ✅ Use themed colors
-    const getTabClass = (tabName) => {
-        return `py-1.5 px-3 font-medium text-sm rounded-t-lg cursor-pointer ${
-            activeTab === tabName 
-                ? 'bg-white border-b-0 border border-orange-200 text-orange-700' 
-                : 'bg-orange-50 text-gray-600 hover:bg-orange-100'
-        }`;
-    };
-
 
     return (
-        // ✅ Use themed background and border
-        <div className="p-1 ">
-            {/* ✅ Use themed title */}
-            
-
-            {/* --- TABS --- */}
-            {/* ✅ Use themed border */}
-            <div className="flex border-b border-orange-200">
-                <div 
-                    className={getTabClass('highlights')}
-                    onClick={() => setActiveTab('highlights')}
-                >
-                    🚀 Performance Highlights
-                </div>
-                <div 
-                    className={getTabClass('charts')}
-                    onClick={() => setActiveTab('charts')}
-                >
-                    📊 Charts Analysis
+        <div className="p-4 bg-gray-100 min-h-screen">
+            {/* Header */}
+            <div className="flex items-center justify-between bg-white p-3 rounded-lg border border-gray-300 shadow-sm mb-4">
+                <div className="flex items-center gap-2">
+                    <div className="bg-gradient-to-br from-orange-500 to-orange-600 p-2 rounded text-white shadow">
+                        <Activity size={20} />
+                    </div>
+                    <div>
+                        <h1 className="text-sm font-bold text-gray-900">KPI Analytics Dashboard</h1>
+                        <p className="text-[10px] text-gray-500 font-semibold uppercase tracking-wide">Performance Monitoring System</p>
+                    </div>
                 </div>
             </div>
 
-            {/* --- TAB CONTENT --- */}
-            <div className="pt-2">
-                {/* --- Highlights Tab --- */}
-                {activeTab === 'highlights' && (
-                    <KpiSummaryBox auth={auth} />
-                )}
+            {/* Tabs */}
+            <div className="flex gap-2 mb-4">
+                <button
+                    onClick={() => setActiveTab('highlights')}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
+                        activeTab === 'highlights'
+                            ? 'bg-white text-orange-600 shadow border border-orange-200'
+                            : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-300'
+                    }`}
+                >
+                    <Sparkles size={16} />
+                    Performance Highlights
+                </button>
+                <button
+                    onClick={() => setActiveTab('charts')}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
+                        activeTab === 'charts'
+                            ? 'bg-white text-orange-600 shadow border border-orange-200'
+                            : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-300'
+                    }`}
+                >
+                    <BarChart3 size={16} />
+                    Charts Analysis
+                </button>
+            </div>
 
-                {/* --- Charts Tab --- */}
+            {/* Content */}
+            <div>
+                {activeTab === 'highlights' && <PerformanceHighlights auth={auth} />}
+
                 {activeTab === 'charts' && (
                     <div className="space-y-4">
-                        {/* --- Controls Area (COMPACT) --- */}
-                        {/* ✅ Use themed border */}
-                        <div className="grid grid-cols-1 md:grid-cols-5 gap-2 p-2 border rounded bg-white items-end shadow-sm border-orange-200">
-                            {/* Date Pickers */}
-                            <div>
-                                <label htmlFor="startDatePicker" className="block text-xs font-medium text-gray-700">Start Date</label>
-                                <input 
-                                    type="date"
-                                    id="startDatePicker"
-                                    value={startDate}
-                                    onChange={e => setStartDate(e.target.value)}
-                                    className="w-full border rounded p-1.5 text-sm"
-                                />
-                            </div>
-                            <div>
-                                <label htmlFor="endDatePicker" className="block text-xs font-medium text-gray-700">End Date</label>
-                                <input 
-                                    type="date"
-                                    id="endDatePicker"
-                                    value={endDate}
-                                    onChange={e => setEndDate(e.target.value)}
-                                    className="w-full border rounded p-1.5 text-sm"
-                                />
-                            </div>
-
-                            {/* KPI Selector */}
-                            <div className="md:col-span-2">
-                                <label htmlFor="kpiSelect" className="block text-xs font-medium text-gray-700">Select KPIs</label>
-                                <Select
-                                    id="kpiSelect"
-                                    options={kpiOptions}
-                                    value={selectedKPIs}
-                                    onChange={setSelectedKPIs}
-                                    isMulti
-                                    closeMenuOnSelect={false}
-                                    className="text-sm"
-                                    placeholder="Select KPIs to plot..."
-                                    styles={compactSelectStyles}
-                                />
-                            </div>
-
-                            {/* Chart Type Dropdown */}
-                            <div>
-                                <label htmlFor="chartTypeSelect" className="block text-xs font-medium text-gray-700">Chart Type</label>
-                                <Select
-                                    id="chartTypeSelect"
-                                    options={chartTypeOptions}
-                                    value={chartType}
-                                    onChange={setChartType}
-                                    className="text-sm"
-                                    styles={compactSelectStyles}
-                                />
+                        {/* Controls */}
+                        <div className="bg-white border border-gray-300 rounded-lg shadow-sm p-4">
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Start Date</label>
+                                    <input 
+                                        type="date"
+                                        value={startDate}
+                                        onChange={e => setStartDate(e.target.value)}
+                                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-xs focus:ring-1 focus:ring-orange-400 outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-600 uppercase mb-1">End Date</label>
+                                    <input 
+                                        type="date"
+                                        value={endDate}
+                                        onChange={e => setEndDate(e.target.value)}
+                                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-xs focus:ring-1 focus:ring-orange-400 outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Select KPIs</label>
+                                    <Select
+                                        options={kpiOptions}
+                                        value={selectedKPIs}
+                                        onChange={setSelectedKPIs}
+                                        isMulti
+                                        className="text-xs"
+                                        styles={compactSelectStyles}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Chart Type</label>
+                                    <Select
+                                        options={chartTypeOptions}
+                                        value={chartType}
+                                        onChange={setChartType}
+                                        className="text-xs"
+                                        styles={compactSelectStyles}
+                                    />
+                                </div>
                             </div>
                         </div>
 
-                        {/* ✅ Use themed loading text */}
-                        {loading && <div className="text-center p-4 text-orange-600"><p>Loading Chart Data...</p></div>}
-                        {error && <div className="p-3 text-sm text-center rounded-md bg-red-50 border border-red-200 text-red-700 shadow-sm"><p>{error}</p></div>}
+                        {loading && <div className="text-center p-8 text-orange-600 font-semibold">Loading data...</div>}
+                        {error && <div className="p-4 bg-red-50 border border-red-200 rounded text-red-700 text-sm">{error}</div>}
 
-                        {/* --- Dynamic Summary & Charts Section --- */}
-                        {!loading && selectedKPIs.length > 0 && !error && (
+                        {!loading && !error && selectedKPIs.length > 0 && (
                             <div className="space-y-4">
-                                
-                                {/* --- Charts --- */}
                                 {chartType.value === 'bar' ? (
-                                    // --- BAR CHARTS (Chart.js) ---
-                                    <div className="space-y-8">
-                                        <div>
-                                            {/* ✅ Use themed title */}
-                                            <h3 className="text-lg font-semibold mb-2 text-orange-800">Unit-1 Daily Values</h3>
-                                            {/* ✅ Use themed border */}
-                                            <div className="h-96 relative border border-orange-200 rounded p-2 bg-white shadow-sm">
-                                                {barChartDataUnit1.datasets.length > 0 && barChartDataUnit1.datasets.some(ds => ds.data.some(d => d !== null)) ? (
+                                    <>
+                                        <div className="bg-white border border-gray-300 rounded-lg shadow-sm p-4">
+                                            <h3 className="text-sm font-bold text-gray-800 mb-3">Unit-1 Performance</h3>
+                                            <div className="h-96">
+                                                {barChartDataUnit1.datasets.length > 0 ? (
                                                     <Bar options={barOptions('Unit-1')} data={barChartDataUnit1} />
                                                 ) : (
-                                                    // ✅ Use themed placeholder text
-                                                    <div className="absolute inset-0 flex items-center justify-center"><p className="text-orange-600">No data to display for Unit-1.</p></div>
+                                                    <div className="flex items-center justify-center h-full text-gray-400">No data</div>
                                                 )}
                                             </div>
                                         </div>
-                                        <div>
-                                            {/* ✅ Use themed title */}
-                                            <h3 className="text-lg font-semibold mb-2 text-orange-800">Unit-2 Daily Values</h3>
-                                            {/* ✅ Use themed border */}
-                                            <div className="h-96 relative border border-orange-200 rounded p-2 bg-white shadow-sm">
-                                                {barChartDataUnit2.datasets.length > 0 && barChartDataUnit2.datasets.some(ds => ds.data.some(d => d !== null)) ? (
+                                        <div className="bg-white border border-gray-300 rounded-lg shadow-sm p-4">
+                                            <h3 className="text-sm font-bold text-gray-800 mb-3">Unit-2 Performance</h3>
+                                            <div className="h-96">
+                                                {barChartDataUnit2.datasets.length > 0 ? (
                                                     <Bar options={barOptions('Unit-2')} data={barChartDataUnit2} />
                                                 ) : (
-                                                    // ✅ Use themed placeholder text
-                                                    <div className="absolute inset-0 flex items-center justify-center"><p className="text-orange-600">No data to display for Unit-2.</p></div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    // --- TREND CHART (ECharts) ---
-                                    <div>
-                                        {/* ✅ Use themed title */}
-                                        <h3 className="text-lg font-semibold mb-2 text-orange-800">Daily Trends (Unit-1 vs Unit-2)</h3>
-                                        {/* ✅ Use themed border */}
-                                        <div className="h-[500px] relative border border-orange-200 rounded p-2 bg-white shadow-sm">
-                                            {trendChartData.datasets.length > 0 && trendChartData.datasets.some(ds => ds.data.some(d => d !== null)) ? (
-                                                <ReactECharts
-                                                    option={getEChartsTrendOption(trendChartData, startDate, endDate)}
-                                                    style={{ height: '100%', width: '100%' }}
-                                                    notMerge={true}
-                                                    lazyUpdate={true}
-                                                />
-                                            ) : (
-                                                // ✅ Use themed placeholder text
-                                                <div className="absolute inset-0 flex items-center justify-center"><p className="text-orange-600">No trend data to display.</p></div>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-
-                                <DynamicKpiSummary 
-                                    reports={chartReports} 
-                                    selectedKPIs={selectedKPIs}
-                                    startDate={startDate}
-                                    endDate={endDate}
-                                />
-
-                            </div>
-                        )}
-
-                        {/* ✅ Use themed placeholder text */}
-                        {selectedKPIs.length === 0 && !error && (
-                            <div className="text-center p-4 text-orange-600">Select a date range and KPIs to view charts.</div>
-                        )}
-                    </div>
-                )}
-            </div>
-        </div>
-    );
+<div className="flex items-center justify-center h-full text-gray-400">No data</div>
+)}
+</div>
+</div>
+</>
+) : (
+<div className="bg-white border border-gray-300 rounded-lg shadow-sm p-4">
+<h3 className="text-sm font-bold text-gray-800 mb-3">Trend Analysis</h3>
+<div className="h-[500px]">
+{trendChartData.datasets.length > 0 ? (
+<ReactECharts
+option={getEChartsTrendOption(trendChartData)}
+style={{ height: '100%', width: '100%' }}
+/>
+) : (
+<div className="flex items-center justify-center h-full text-gray-400">No data</div>
+)}
+</div>
+</div>
+)}
+</div>
+)}
+</div>
+)}
+</div>
+</div>
+);
 }

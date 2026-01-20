@@ -29,7 +29,8 @@ import ChemicalStockPage from "./pages/ChemicalStockPage";
 
 import AdminTotalizerConfigPage from './pages/AdminTotalizerConfigPage';
 import KPIOffsetManagementPage from './pages/KPIOffsetManagementPage';
-import InceptionOffsetManager from './pages/InceptionOffsetManager';    
+import InceptionOffsetManager from './pages/InceptionOffsetManager';
+   
 
 /* ================= JWT DECODE ================= */
 function decodeJWT(token) {
@@ -258,6 +259,7 @@ function Layout({ authHeader, onLogout }) {
             <NavItem to="/totalizerreset" label="Totalizer Reset" />
             <NavItem to="/kpi_offsets" label="KPI Offsets" />
             <NavItem to="/inception_offsets" label="Inception" />
+           
 
             {username === "admin" && <NavItem to="/admin" label="Admin Panel" />}
 

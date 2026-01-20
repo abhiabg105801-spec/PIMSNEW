@@ -1,5 +1,5 @@
 // ======================================================================
-// UNIVERSAL PIMS PAGE — IMPROVED STYLING & FIXED Z-INDEX LAYERS
+// UNIVERSAL PIMS PAGE — COMPACT TOTALIZER-STYLE THEME
 // ======================================================================
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -16,7 +16,6 @@ import {
   Clock,
   MapPin,
   Database,
-  Settings,
   Download,
   ChevronRight,
   Menu,
@@ -26,7 +25,7 @@ import {
   EyeOff,
 } from "lucide-react";
 
-/* ================= STYLISH TABLE ROW INPUT ================= */
+/* ================= COMPACT TABLE INPUT ================= */
 const PimsTableInput = ({
   label,
   type = "text",
@@ -35,42 +34,31 @@ const PimsTableInput = ({
   options = [],
   isLast,
 }) => (
-  <div
-    className={`flex group items-stretch ${
-      !isLast ? "border-b border-gray-200" : ""
-    }`}
-  >
-    {/* Left Label Side */}
-    <div className="w-[160px] shrink-0 bg-gradient-to-r from-gray-50 to-gray-100 border-r border-gray-200 px-4 py-3 flex items-center">
-      <span className="text-xs font-semibold text-gray-700 leading-tight">
-        {label}
-      </span>
+  <div className={`flex items-stretch ${!isLast ? "border-b border-gray-200" : ""}`}>
+    {/* Left Label */}
+    <div className="w-[140px] shrink-0 bg-gray-50 border-r border-gray-200 px-3 py-2 flex items-center">
+      <span className="text-[11px] font-semibold text-gray-700">{label}</span>
     </div>
 
-    {/* Right Input Side */}
-    <div className="flex-1 bg-white relative">
+    {/* Right Input */}
+    <div className="flex-1">
       {type === "select" ? (
         <select
           value={value ?? ""}
           onChange={onChange}
-          className="w-full h-full px-4 py-3 text-sm text-gray-800 bg-transparent outline-none
-                      focus:bg-orange-50 focus:ring-2 focus:ring-inset focus:ring-orange-400 transition-all"
+          className="w-full h-full px-3 py-2 text-xs text-gray-800 outline-none focus:bg-orange-50 focus:ring-1 focus:ring-inset focus:ring-orange-400"
         >
           <option value="">-- Select --</option>
           {options.map((op) => (
-            <option key={op} value={op}>
-              {op}
-            </option>
+            <option key={op} value={op}>{op}</option>
           ))}
         </select>
       ) : type === "textarea" ? (
         <textarea
           value={value ?? ""}
           onChange={onChange}
-          rows={3}
-          className="w-full h-full px-4 py-3 text-sm text-gray-800 bg-transparent outline-none resize-none
-                      focus:bg-orange-50 focus:ring-2 focus:ring-inset focus:ring-orange-400 transition-all
-                      placeholder-gray-400"
+          rows={2}
+          className="w-full h-full px-3 py-2 text-xs text-gray-800 outline-none resize-none focus:bg-orange-50 focus:ring-1 focus:ring-inset focus:ring-orange-400"
           placeholder="Enter remarks..."
         />
       ) : (
@@ -78,9 +66,7 @@ const PimsTableInput = ({
           type={type}
           value={value ?? ""}
           onChange={onChange}
-          className="w-full h-full px-4 py-3 text-sm text-gray-800 bg-transparent outline-none
-                      focus:bg-orange-50 focus:ring-2 focus:ring-inset focus:ring-orange-400 transition-all
-                      placeholder-gray-400"
+          className="w-full h-full px-3 py-2 text-xs text-gray-800 outline-none focus:bg-orange-50 focus:ring-1 focus:ring-inset focus:ring-orange-400"
           placeholder="..."
         />
       )}
@@ -88,16 +74,12 @@ const PimsTableInput = ({
   </div>
 );
 
-/* ================= SECTION HEADER ================= */
+/* ================= COMPACT SECTION HEADER ================= */
 const SectionHeader = ({ title, icon: Icon, right }) => (
-  <div className="flex items-center justify-between px-5 py-3 bg-gradient-to-r from-gray-800 to-gray-700 border-b-2 border-orange-500">
-    <div className="flex items-center gap-3">
-      <div className="p-2 bg-orange-500 text-white rounded-lg shadow-md">
-        <Icon size={16} strokeWidth={2.5} />
-      </div>
-      <h3 className="text-sm font-bold text-white uppercase tracking-wide">
-        {title}
-      </h3>
+  <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-orange-500 to-orange-600 border-b border-orange-700">
+    <div className="flex items-center gap-2">
+      <Icon size={14} className="text-white" strokeWidth={2.5} />
+      <h3 className="text-xs font-bold text-white uppercase">{title}</h3>
     </div>
     {right}
   </div>
@@ -274,18 +256,13 @@ export default function UniversalPIMSPage({ auth }) {
   const saveEntry = async () => {
     setSaving(true);
     try {
-      const dateValue =
-        formData.sampling_date ?? formData.entry_date ?? formData.date;
+      const dateValue = formData.sampling_date ?? formData.entry_date ?? formData.date;
       if (!dateValue) {
         alert("Date is required");
         setSaving(false);
         return;
       }
-      const timeValue =
-        formData.sampling_time ??
-        formData.entry_time ??
-        formData.time ??
-        "00:00";
+      const timeValue = formData.sampling_time ?? formData.entry_time ?? formData.time ?? "00:00";
 
       const payload = {
         module,
@@ -295,8 +272,7 @@ export default function UniversalPIMSPage({ auth }) {
         broad_area: formData.broad_area || null,
         main_area: formData.main_area || null,
         main_collection_area: formData.main_collection_area || null,
-        exact_collection_area:
-          formData.exact_area || formData.exact_collection_area || null,
+        exact_collection_area: formData.exact_area || formData.exact_collection_area || null,
         location: formData.location || null,
         sample_no: editMode ? sampleNo : undefined,
         entries: [],
@@ -429,83 +405,73 @@ export default function UniversalPIMSPage({ auth }) {
 
   /* ================= RENDER ================= */
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-800">
+    <div className="min-h-screen bg-gray-100">
       
-      {/* SIDEBAR - Fixed with proper z-index (below nav dropdowns) */}
+      {/* COMPACT SIDEBAR */}
       <div
-        className={`fixed top-10 left-0 h-screen bg-white border-r border-gray-200 flex flex-col shadow-xl transition-all duration-300 ${
-          sidebarOpen ? "w-64" : "w-0"
+        className={`fixed top-0 left-0 h-screen bg-white border-r border-gray-300 flex flex-col shadow-lg transition-all duration-300 ${
+          sidebarOpen ? "w-56" : "w-0"
         } z-30 overflow-hidden`}
-        style={{ marginTop: '64px' }} // Adjust based on your navbar height
+        style={{ marginTop: '90px' }}
       >
-        <div className="p-4 border-b border-gray-200 bg-gradient-to-r from-orange-50 to-white flex items-center justify-between flex-shrink-0">
+        <div className="p-3 border-b border-gray-300 bg-orange-50 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Menu className="text-orange-600" size={20} />
-            <h2 className="text-sm font-black text-gray-800 uppercase tracking-wider">
-              Modules
-            </h2>
+            <Menu className="text-orange-600" size={16} />
+            <h2 className="text-xs font-bold text-gray-800 uppercase">Modules</h2>
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="p-1 hover:bg-gray-100 rounded-md transition-colors lg:hidden"
+            className="p-1 hover:bg-gray-200 rounded lg:hidden"
           >
-            <X size={18} className="text-gray-600" />
+            <X size={16} className="text-gray-600" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+        <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {MODULE_KEYS.map((m) => (
             <button
               key={m}
               onClick={() => {
                 setModule(m);
-                // Auto-close sidebar on mobile after selection
                 if (window.innerWidth < 1024) setSidebarOpen(false);
               }}
-              className={`w-full text-left px-4 py-3 text-sm font-medium rounded-lg transition-all flex items-center justify-between group ${
+              className={`w-full text-left px-3 py-2 text-xs font-semibold rounded transition-all flex items-center justify-between ${
                 module === m
-                  ? "bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg scale-105"
-                  : "text-gray-700 hover:bg-gray-100 hover:text-gray-900 border border-transparent hover:border-gray-200"
+                  ? "bg-orange-500 text-white shadow"
+                  : "text-gray-700 hover:bg-gray-100 border border-gray-200"
               }`}
             >
               <span className="truncate">{PIMS_CONFIG[m].label}</span>
-              {module === m && <ChevronRight size={16} className="flex-shrink-0" />}
+              {module === m && <ChevronRight size={14} />}
             </button>
           ))}
         </div>
-
-        
       </div>
 
-      {/* MAIN CONTENT - with left margin and proper stacking */}
+      {/* MAIN CONTENT */}
       <div
-        className={`transition-all duration-300 ${
-          sidebarOpen ? "lg:ml-64" : "ml-0"
-        } flex flex-col min-h-screen`}
-        style={{ marginTop: '64px' }} // Adjust based on your navbar height
+        className={`transition-all duration-300 ${sidebarOpen ? "lg:ml-56" : "ml-0"}`}
       >
         
-        {/* TOP BAR - Sticky with proper z-index (below nav) */}
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 shadow-sm flex items-center justify-between z-20">
-          <div className="flex items-center gap-4">
+        {/* COMPACT TOP BAR */}
+        <div className="sticky top-0 bg-white border-b border-gray-300 px-4 py-2 shadow-sm flex items-center justify-between z-20">
+          <div className="flex items-center gap-3">
             {!sidebarOpen && (
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                className="p-1.5 hover:bg-gray-100 rounded"
               >
-                <Menu size={20} className="text-gray-600" />
+                <Menu size={18} className="text-gray-600" />
               </button>
             )}
             
-            <div className="flex items-center gap-1">
-              <div className="p-2.5 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl text-white shadow-lg">
-                <Activity size={20} />
+            <div className="flex items-center gap-2">
+              <div className="p-2 bg-orange-500 rounded text-white">
+                <Activity size={16} />
               </div>
               <div>
-                <h1 className="text-lg font-bold text-gray-900 leading-none">
-                  DM Plant Data Entry
-                </h1>
-                <span className="text-xs font-semibold text-orange-600 uppercase tracking-wider">
+                <h1 className="text-sm font-bold text-gray-900">DM Plant Data Entry</h1>
+                <span className="text-[10px] font-semibold text-orange-600 uppercase">
                   {PIMS_CONFIG[module].label}
                 </span>
               </div>
@@ -515,39 +481,39 @@ export default function UniversalPIMSPage({ auth }) {
           <div className="flex gap-2">
             <button
               onClick={copyPrevious}
-              className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-lg border border-gray-300 transition-all shadow-sm hover:shadow"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded border border-gray-300"
             >
-              <Copy size={16} /> Copy Previous
+              <Copy size={14} /> Copy Previous
             </button>
             <button
               onClick={initForm}
-              className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-lg border border-gray-300 transition-all shadow-sm hover:shadow"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded border border-gray-300"
             >
-              <RefreshCw size={16} /> Reset Form
+              <RefreshCw size={14} /> Reset
             </button>
             <button
               onClick={saveEntry}
               disabled={saving}
-              className={`flex items-center gap-2 px-6 py-2 text-white text-sm font-bold rounded-lg shadow-lg transition-all ${
+              className={`flex items-center gap-1.5 px-4 py-1.5 text-white text-xs font-bold rounded shadow ${
                 editMode
-                  ? "bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700"
-                  : "bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700"
-              } disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-xl active:scale-95`}
+                  ? "bg-blue-500 hover:bg-blue-600"
+                  : "bg-orange-500 hover:bg-orange-600"
+              } disabled:opacity-50`}
             >
-              <Save size={16} />
-              {saving ? "Saving..." : editMode ? "Update Entry" : "Save Entry"}
+              <Save size={14} />
+              {saving ? "Saving..." : editMode ? "Update" : "Save"}
             </button>
           </div>
         </div>
 
         {/* CONTENT AREA */}
-        <div className="p-6 space-y-6">
+        <div className="p-4 space-y-4">
           
           {/* LOG CONTEXT & LOCATION */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             
             {/* Log Context */}
-            <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+            <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
               <SectionHeader title="Log Context" icon={Clock} />
               <div className="divide-y divide-gray-200">
                 {config.topPanel?.map((f, i, arr) => (
@@ -567,7 +533,7 @@ export default function UniversalPIMSPage({ auth }) {
             </div>
 
             {/* Location Details */}
-            <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+            <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
               <SectionHeader title="Location Details" icon={MapPin} />
               <div className="divide-y divide-gray-200">
                 {config.locationPanel.map((f, idx) => (
@@ -589,10 +555,7 @@ export default function UniversalPIMSPage({ auth }) {
 
           {/* PARAMETER PANELS */}
           {config.parameterPanels?.map((p, i) => (
-            <div
-              key={i}
-              className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden"
-            >
+            <div key={i} className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
               <SectionHeader title={p.title} icon={Database} />
               <div className="grid grid-cols-1 lg:grid-cols-2">
                 <div className="divide-y divide-gray-200 border-r border-gray-200">
@@ -633,30 +596,26 @@ export default function UniversalPIMSPage({ auth }) {
 
           {/* CHEMICAL MATRIX */}
           {config.matrix && (
-            <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+            <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
               <SectionHeader title="Chemical Matrix Parameters" icon={Database} />
               <div className="overflow-x-auto">
-                <table className="min-w-full text-sm border-collapse">
-                  <thead className="bg-gradient-to-r from-gray-100 to-gray-50">
+                <table className="min-w-full text-xs border-collapse">
+                  <thead className="bg-gray-100">
                     <tr>
-                      <th className="p-3 border border-gray-200 text-left font-bold text-gray-700">
-                        Parameter
-                      </th>
+                      <th className="p-2 border border-gray-300 text-left font-bold text-gray-700">Parameter</th>
                       {config.matrix.locations.map((loc) => (
-                        <th key={loc} className="p-3 border border-gray-200 text-center font-bold text-gray-700">
+                        <th key={loc} className="p-2 border border-gray-300 text-center font-bold text-gray-700">
                           {loc}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="bg-white">
+                  <tbody>
                     {config.matrix.params.map((p, idx) => (
                       <tr key={p.key} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
-                        <td className="p-3 border border-gray-200 font-semibold text-gray-700">
-                          {p.label}
-                        </td>
+                        <td className="p-2 border border-gray-300 font-semibold text-gray-700">{p.label}</td>
                         {config.matrix.locations.map((loc) => (
-                          <td key={loc} className="p-3 border border-gray-200">
+                          <td key={loc} className="p-2 border border-gray-300">
                             <input
                               type="number"
                               step="0.01"
@@ -670,7 +629,7 @@ export default function UniversalPIMSPage({ auth }) {
                                   },
                                 })
                               }
-                              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:bg-orange-50 focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
+                              className="w-full px-2 py-1 text-xs border border-gray-300 rounded focus:bg-orange-50 focus:ring-1 focus:ring-orange-400"
                               placeholder="0.00"
                             />
                           </td>
@@ -684,7 +643,7 @@ export default function UniversalPIMSPage({ auth }) {
           )}
 
           {/* RAW ENTRIES TABLE */}
-          <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+          <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
             <SectionHeader
               title="Raw Data Log"
               icon={FileText}
@@ -692,48 +651,35 @@ export default function UniversalPIMSPage({ auth }) {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setShowCols(!showCols)}
-                    className={`p-2 rounded-lg transition-all ${
-                      showCols
-                        ? "bg-orange-500 text-white"
-                        : "bg-white/20 text-white hover:bg-white/30"
-                    }`}
+                    className={`p-1.5 rounded ${
+                      showCols ? "bg-white/30" : "bg-white/20"
+                    } text-white hover:bg-white/40`}
                   >
-                    {showCols ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                  <button
-                    onClick={() => {}}
-                    className="p-2 bg-white/20 hover:bg-white/30 rounded-lg text-white transition-all"
-                  >
-                    <Download size={16} />
+                    {showCols ? <EyeOff size={14} /> : <Eye size={14} />}
                   </button>
                 </div>
               }
             />
 
             {/* Filter Bar */}
-            <div className="p-4 bg-gradient-to-r from-gray-50 to-white border-b border-gray-200 flex flex-wrap items-center gap-4">
-              <div className="flex items-center gap-2">
-                <Filter size={16} className="text-gray-500" />
-                <span className="text-xs font-bold text-gray-600 uppercase">
-                  Date Range:
-                </span>
-              </div>
+            <div className="p-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-3">
+              <Filter size={14} className="text-gray-500" />
               <input
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+                className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
               />
-              <span className="text-gray-400">to</span>
+              <span className="text-gray-400 text-xs">to</span>
               <input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+                className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
               />
               <button
                 onClick={fetchRange}
-                className="px-4 py-2 bg-gradient-to-r from-orange-500 to-orange-600 text-white text-sm font-bold rounded-lg hover:from-orange-600 hover:to-orange-700 shadow-md hover:shadow-lg transition-all"
+                className="px-3 py-1 bg-orange-500 text-white text-xs font-bold rounded hover:bg-orange-600"
               >
                 Load Data
               </button>
@@ -741,12 +687,9 @@ export default function UniversalPIMSPage({ auth }) {
 
             {/* Column Toggle */}
             {showCols && (
-              <div className="p-4 bg-orange-50 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 border-b border-orange-200">
+              <div className="p-3 bg-orange-50 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 border-b border-orange-200">
                 {columns.map((c) => (
-                  <label
-                    key={c}
-                    className="text-xs font-medium text-gray-700 flex items-center gap-2 cursor-pointer hover:text-orange-600 transition-colors"
-                  >
+                  <label key={c} className="text-[10px] font-medium text-gray-700 flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={visibleCols[c]}
@@ -762,31 +705,24 @@ export default function UniversalPIMSPage({ auth }) {
             )}
 
             {/* Data Table */}
-            <div className="overflow-x-auto overflow-y-auto max-h-[500px]">
-              <table className="min-w-max w-full text-xs border-collapse">
-                <thead className="bg-gradient-to-r from-gray-100 to-gray-50 sticky top-0 z-10 shadow-sm">
+            <div className="overflow-x-auto overflow-y-auto max-h-[400px]">
+              <table className="min-w-max w-full text-[11px] border-collapse">
+                <thead className="bg-gray-100 sticky top-0 z-10">
                   <tr>
-                    <th className="p-3 border-b-2 border-r border-gray-300 sticky left-0 z-20 bg-gray-100 w-12"></th>
-                    <th className="p-3 border-b-2 border-r border-gray-300 sticky left-[48px] z-20 bg-gray-100 text-gray-700 font-bold uppercase text-left min-w-[100px]">
+                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-0 z-20 bg-gray-100 w-10"></th>
+                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[40px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[80px]">
                       Sample
                     </th>
-                    <th className="p-3 border-b-2 border-r border-gray-300 sticky left-[148px] z-20 bg-gray-100 text-gray-700 font-bold uppercase text-left min-w-[100px]">
+                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[120px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[80px]">
                       Date
                     </th>
-                    <th className="p-3 border-b-2 border-r border-gray-300 sticky left-[248px] z-20 bg-gray-100 text-gray-700 font-bold uppercase text-left min-w-[80px]">
+                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[200px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[60px]">
                       Time
                     </th>
-                    <th className="p-3 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">
-                      Plant
-                    </th>
-                    <th className="p-3 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">
-                      Area
-                    </th>
+                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Plant</th>
+                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Area</th>
                     {shownCols.map((c) => (
-                      <th
-                        key={c}
-                        className="p-3 border-b-2 border-r border-gray-200 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-800 font-bold text-center min-w-[100px]"
-                      >
+                      <th key={c} className="p-2 border-b-2 border-r border-gray-200 bg-orange-50 text-orange-800 font-bold text-center min-w-[80px]">
                         {c}
                       </th>
                     ))}
@@ -798,76 +734,62 @@ export default function UniversalPIMSPage({ auth }) {
                     <tr
                       key={r.sample_no}
                       onClick={() => loadSample(r.sample_no)}
-                      className={`cursor-pointer hover:bg-orange-50 transition-all group border-b border-gray-100 ${
+                      className={`cursor-pointer hover:bg-orange-50 group border-b border-gray-100 ${
                         idx % 2 === 0 ? "bg-white" : "bg-gray-50"
                       }`}
                     >
-                      <td className="p-3 border-r border-gray-200 sticky left-0 bg-inherit group-hover:bg-orange-50 z-10 text-center">
+                      <td className="p-2 border-r border-gray-200 sticky left-0 bg-inherit group-hover:bg-orange-50 z-10 text-center">
                         <button
                           onClick={(e) => deleteSample(e, r.sample_no)}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-red-100 rounded"
+                          className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-100 rounded"
                         >
-                          <Trash2 size={14} className="text-red-500 hover:text-red-700" />
+                          <Trash2 size={12} className="text-red-500" />
                         </button>
                       </td>
-                      <td className="p-3 border-r border-gray-200 sticky left-[48px] bg-inherit group-hover:bg-orange-50 z-10 font-bold text-gray-800">
+                      <td className="p-2 border-r border-gray-200 sticky left-[40px] bg-inherit group-hover:bg-orange-50 z-10 font-bold text-gray-800">
                         {r.sample_no}
                       </td>
-                      <td className="p-3 border-r border-gray-200 sticky left-[148px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
+                      <td className="p-2 border-r border-gray-200 sticky left-[120px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
                         {r.date}
                       </td>
-                      <td className="p-3 border-r border-gray-200 sticky left-[248px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
+                      <td className="p-2 border-r border-gray-200 sticky left-[200px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
                         {r.time}
-                      </td>
-                      <td className="p-3 border-r border-gray-100 text-gray-700 truncate max-w-[120px]">
-                        {r.plant}
-                      </td>
-                      <td className="p-3 border-r border-gray-100 text-gray-700 truncate max-w-[120px]">
-                        {r.main_area}
-                      </td>
-                      {shownCols.map((c) => (
-                        <td
-                          key={c}
-                          className="p-3 border-r border-gray-100 text-center font-mono text-gray-800"
-                        >
-                          {r[c] ?? "-"}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-
-                <tfoot className="bg-gradient-to-r from-orange-100 to-orange-50 font-bold sticky bottom-0 z-10 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="p-3 border-r border-orange-300 text-right text-orange-800 uppercase text-xs font-black"
-                    >
-                      Average
+                      </td><td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.plant}</td>
+                  <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.main_area}</td>
+                  {shownCols.map((c) => (
+                    <td key={c} className="p-2 border-r border-gray-100 text-center font-mono text-gray-800">
+                      {r[c] ?? "-"}
                     </td>
-                    {shownCols.map((c) => (
-                      <td
-                        key={c}
-                        className="p-3 border-r border-orange-200 text-center text-orange-700 font-bold"
-                      >
-                        {stats[c].avg}
-                      </td>
-                    ))}
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+
+            <tfoot className="bg-orange-100 font-bold sticky bottom-0 z-10">
+              <tr>
+                <td colSpan={6} className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                  Average
+                </td>
+                {shownCols.map((c) => (
+                  <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
+                    {stats[c].avg}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
         </div>
       </div>
-
-      {/* Mobile Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-20 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
     </div>
-  );
+  </div>
+
+  {/* Mobile Overlay */}
+  {sidebarOpen && (
+    <div
+      className="fixed inset-0 bg-black/50 z-20 lg:hidden"
+      onClick={() => setSidebarOpen(false)}
+    />
+  )}
+</div>
+);
 }

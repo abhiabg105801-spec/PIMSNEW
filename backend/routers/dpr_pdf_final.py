@@ -15,7 +15,7 @@ try:
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
     from reportlab.lib.enums import TA_CENTER, TA_LEFT
     REPORTLAB_AVAILABLE = True
 except ImportError:
@@ -59,11 +59,6 @@ async def fetch_kpi_data_from_preview(db: AsyncSession, report_date: date) -> Di
     
     # ✅ Call it directly with the same parameters
     try:
-        # Create a mock request object
-        class MockQuery:
-            def __init__(self, date_str):
-                self.date = date_str
-        
         # Call the preview endpoint function directly
         result = await dpr_kpi_preview(
             date=report_date.isoformat(),
@@ -93,9 +88,10 @@ def format_value(value: Optional[float], decimals: int = 2) -> str:
 def create_dpr_pdf(
     report_date: date,
     kpi_data: Dict[str, Any],
+    shutdown_details: list = None,
     remarks: str = ""
 ) -> str:
-    """Generate DPR PDF report in same format as DPR page"""
+    """Generate DPR PDF report - optimized for single A4 page"""
     
     if not REPORTLAB_AVAILABLE:
         raise HTTPException(
@@ -111,91 +107,79 @@ def create_dpr_pdf(
     os.makedirs(temp_dir, exist_ok=True)
     
     try:
-        # Use landscape A4 to fit everything
+        # Use portrait A4 with minimal margins
         doc = SimpleDocTemplate(
             temp_filename,
-            pagesize=landscape(A4),
-            rightMargin=8*mm,
-            leftMargin=8*mm,
-            topMargin=10*mm,
-            bottomMargin=10*mm
+            pagesize=A4,
+            rightMargin=5*mm,
+            leftMargin=5*mm,
+            topMargin=5*mm,
+            bottomMargin=5*mm
         )
         
         elements = []
         styles = getSampleStyleSheet()
         
-        # Header styles
+        # Compact header styles
         title_style = ParagraphStyle(
             'CustomTitle',
             parent=styles['Heading1'],
-            fontSize=12,
+            fontSize=9,
             textColor=colors.HexColor('#1f2937'),
             alignment=TA_CENTER,
-            spaceAfter=2*mm,
+            spaceAfter=1*mm,
             fontName='Helvetica-Bold'
         )
         
         subtitle_style = ParagraphStyle(
             'CustomSubtitle',
             parent=styles['Normal'],
-            fontSize=9,
+            fontSize=7,
             textColor=colors.HexColor('#374151'),
             alignment=TA_CENTER,
-            spaceAfter=1*mm,
-            fontName='Helvetica-Bold'
-        )
-        
-        date_style = ParagraphStyle(
-            'DateStyle',
-            parent=styles['Normal'],
-            fontSize=8,
-            textColor=colors.HexColor('#6b7280'),
-            alignment=TA_CENTER,
-            spaceAfter=3*mm,
+            spaceAfter=0.5*mm,
             fontName='Helvetica'
         )
         
-        # Header
+        # Compact header
         elements.append(Paragraph(
             "2×125 MW CPP, JSL STAINLESS LTD, KNIC, JAJPUR, ODISHA",
             title_style
         ))
         elements.append(Paragraph(
-            f"PLANT PERFORMANCE REPORT FOR THE DATE: {report_date.strftime('%A, %d %B, %Y')}",
+            f"PERFORMANCE REPORT - {report_date.strftime('%d-%b-%Y')} | "
+            f"FY: 01-Apr-2025 to {report_date.strftime('%d-%b-%Y')}",
             subtitle_style
         ))
-        elements.append(Paragraph(
-            f"From 01-04-2025 To {report_date.strftime('%d/%m/%Y')} (00:00 hr to 23:59)",
-            date_style
-        ))
+        elements.append(Spacer(1, 1*mm))
         
-        # Main KPI Table
+        # Main KPI Table - Compact version
         kpi_rows = [
             ("Generation (MU)", "generation", 3),
             ("PLF (%)", "plf_percent", 2),
             ("Running Hour (Hr)", "running_hour", 2),
-            ("Plant Availability Factor (%)", "plant_availability_percent", 2),
+            ("Plant Availability (%)", "plant_availability_percent", 2),
             ("Planned Outage (Hr)", "planned_outage_hour", 2),
             ("Planned Outage (%)", "planned_outage_percent", 2),
             ("Strategic Outage (Hr)", "strategic_outage_hour", 2),
             ("Coal Consumption (T)", "coal_consumption", 3),
-            ("Sp. Coal Consumption (kg/kWh)", "specific_coal", 3),
-            ("Average GCV (kcal/kg)", "gcv", 2),
+            ("Sp. Coal (kg/kWh)", "specific_coal", 3),
+            ("Avg GCV (kcal/kg)", "gcv", 2),
             ("Heat Rate (kcal/kWh)", "heat_rate", 2),
-            ("LDO / HSD Consumption (KL)", "oil_consumption", 3),
-            ("Specific Oil (ml/kWh)", "specific_oil", 3),
-            ("Aux Power Consumption (MU)", "aux_power", 3),
+            ("LDO/HSD (KL)", "oil_consumption", 3),
+            ("Sp. Oil (ml/kWh)", "specific_oil", 3),
+            ("Aux Power (MU)", "aux_power", 3),
             ("Aux Power (%)", "aux_power_percent", 2),
-            ("Stack Emission (mg/Nm3)", "stack_emission", 2),
-            ("Steam Generation (T)", "steam_generation", 3),
+            ("Stack Emission (mg/Nm³)", "stack_emission", 2),
+            ("Steam Gen (T)", "steam_generation", 3),
             ("Sp. Steam (T/MWh)", "specific_steam", 3),
-            ("DM Water Consumption (Cu.M)", "dm_water", 3),
-            ("Specific DM Water (%)", "specific_dm_percent", 2),
+            ("DM Water (Cu.M)", "dm_water", 3),
+            ("Sp. DM Water (%)", "specific_dm_percent", 2),
         ]
         
         table_data = [
             ["Key Plant Parameters", "UNIT-1", "", "", "UNIT-2", "", "", "STATION", "", ""],
-            ["", "Day", "Month", "Year", "Day", "Month", "Year", "Day", "Month", "Year"]
+            ["", "Day", "Mth", "Yr", "Day", "Mth", "Yr", "Day", "Mth", "Yr"]
         ]
         
         for label, kpi_name, decimals in kpi_rows:
@@ -211,7 +195,8 @@ def create_dpr_pdf(
                 row.append(format_value(kpi_data.get("Station", {}).get(kpi_name, {}).get(period), decimals))
             table_data.append(row)
         
-        col_widths = [52*mm] + [17*mm] * 9
+        # Compact column widths
+        col_widths = [42*mm] + [14*mm] * 9
         table = Table(table_data, colWidths=col_widths, repeatRows=2)
         
         table.setStyle(TableStyle([
@@ -229,7 +214,7 @@ def create_dpr_pdf(
             
             ('TEXTCOLOR', (0, 0), (9, 1), colors.whitesmoke),
             ('FONTNAME', (0, 0), (9, 1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (9, 1), 7),
+            ('FONTSIZE', (0, 0), (9, 1), 6),
             ('ALIGN', (0, 0), (0, 1), 'LEFT'),
             ('ALIGN', (1, 0), (9, 1), 'CENTER'),
             ('VALIGN', (0, 0), (9, 1), 'MIDDLE'),
@@ -237,7 +222,7 @@ def create_dpr_pdf(
             # Data rows
             ('BACKGROUND', (0, 2), (0, -1), colors.HexColor('#f9fafb')),
             ('FONTNAME', (0, 2), (0, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 2), (-1, -1), 6),
+            ('FONTSIZE', (0, 2), (-1, -1), 5.5),
             ('ALIGN', (1, 2), (-1, -1), 'CENTER'),
             ('ALIGN', (0, 2), (0, -1), 'LEFT'),
             
@@ -246,33 +231,29 @@ def create_dpr_pdf(
             ('TEXTCOLOR', (7, 2), (9, -1), colors.HexColor('#c2410c')),
             ('FONTNAME', (7, 2), (9, -1), 'Helvetica-Bold'),
             
-            # Alternating rows
-            *[('BACKGROUND', (1, i), (6, i), colors.HexColor('#f3f4f6'))
-              for i in range(2, len(table_data), 2)],
-            
             # Grid
-            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#d1d5db')),
-            ('LINEABOVE', (0, 0), (-1, 0), 1, colors.HexColor('#374151')),
-            ('LINEBELOW', (0, 1), (-1, 1), 1, colors.HexColor('#6b7280')),
+            ('GRID', (0, 0), (-1, -1), 0.3, colors.HexColor('#d1d5db')),
+            ('LINEABOVE', (0, 0), (-1, 0), 0.8, colors.HexColor('#374151')),
+            ('LINEBELOW', (0, 1), (-1, 1), 0.5, colors.HexColor('#6b7280')),
             
-            # Padding
-            ('LEFTPADDING', (0, 0), (-1, -1), 2),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
-            ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            # Minimal padding
+            ('LEFTPADDING', (0, 0), (-1, -1), 1.5),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 1.5),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ]))
         
         elements.append(table)
-        elements.append(Spacer(1, 3*mm))
+        elements.append(Spacer(1, 2*mm))
         
-        # Additional Station Parameters Table
+        # Additional Station Parameters - Compact
         section_style = ParagraphStyle(
             'SectionHeader',
             parent=styles['Heading2'],
-            fontSize=9,
+            fontSize=7,
             textColor=colors.HexColor('#374151'),
             alignment=TA_LEFT,
-            spaceAfter=2*mm,
+            spaceAfter=1*mm,
             fontName='Helvetica-Bold'
         )
         
@@ -280,31 +261,31 @@ def create_dpr_pdf(
         
         station_params = [
             ["Parameter", "Day", "Month", "Year"],
-            ["Stn. net Export (Ex-Bus), MU", 
+            ["Stn. Net Export (Ex-Bus), MU", 
              format_value(kpi_data.get("Station", {}).get("stn_net_export_mu", {}).get("day"), 3),
              format_value(kpi_data.get("Station", {}).get("stn_net_export_mu", {}).get("month"), 3),
              format_value(kpi_data.get("Station", {}).get("stn_net_export_mu", {}).get("year"), 3)],
-            ["Avg. Raw Water Used (Cu.M/Hr)", 
+            ["Avg. Raw Water (Cu.M/Hr)", 
              format_value(kpi_data.get("Station", {}).get("avg_raw_water_m3_per_hr", {}).get("day"), 2),
              format_value(kpi_data.get("Station", {}).get("avg_raw_water_m3_per_hr", {}).get("month"), 2),
              format_value(kpi_data.get("Station", {}).get("avg_raw_water_m3_per_hr", {}).get("year"), 2)],
-            ["Total Raw Water Used (Cu.M)", 
+            ["Total Raw Water (Cu.M)", 
              format_value(kpi_data.get("Station", {}).get("total_raw_water_used_m3", {}).get("day"), 2),
              format_value(kpi_data.get("Station", {}).get("total_raw_water_used_m3", {}).get("month"), 2),
              format_value(kpi_data.get("Station", {}).get("total_raw_water_used_m3", {}).get("year"), 2)],
-            ["Sp. Raw Water Used (Ltr/kWh)", 
+            ["Sp. Raw Water (L/kWh)", 
              format_value(kpi_data.get("Station", {}).get("sp_raw_water_l_per_kwh", {}).get("day"), 3),
              format_value(kpi_data.get("Station", {}).get("sp_raw_water_l_per_kwh", {}).get("month"), 3),
              format_value(kpi_data.get("Station", {}).get("sp_raw_water_l_per_kwh", {}).get("year"), 3)],
-            ["RO Plant Running Hour", 
+            ["RO Running Hour", 
              format_value(kpi_data.get("Station", {}).get("ro_running_hour", {}).get("day"), 2),
              format_value(kpi_data.get("Station", {}).get("ro_running_hour", {}).get("month"), 2),
              format_value(kpi_data.get("Station", {}).get("ro_running_hour", {}).get("year"), 2)],
-            ["RO Plant Production (Cu.M)", 
+            ["RO Production (Cu.M)", 
              format_value(kpi_data.get("Station", {}).get("ro_production_cum", {}).get("day"), 2),
              format_value(kpi_data.get("Station", {}).get("ro_production_cum", {}).get("month"), 2),
              format_value(kpi_data.get("Station", {}).get("ro_production_cum", {}).get("year"), 2)],
-            ["Total DM Water Used (Cu.M)", 
+            ["Total DM Water (Cu.M)", 
              format_value(kpi_data.get("Station", {}).get("total_dm_water_used_m3", {}).get("day"), 3),
              format_value(kpi_data.get("Station", {}).get("total_dm_water_used_m3", {}).get("month"), 3),
              format_value(kpi_data.get("Station", {}).get("total_dm_water_used_m3", {}).get("year"), 3)],
@@ -320,77 +301,151 @@ def create_dpr_pdf(
              format_value(kpi_data.get("Station", {}).get("coal_domestic_percent", {}).get("day"), 2),
              format_value(kpi_data.get("Station", {}).get("coal_domestic_percent", {}).get("month"), 2),
              format_value(kpi_data.get("Station", {}).get("coal_domestic_percent", {}).get("year"), 2)],
-            ["Clarifier Rsver Lvl %", 
+            ["Clarifier Level %", 
              format_value(kpi_data.get("Station", {}).get("clarifier_level", {}).get("day"), 2),
              format_value(kpi_data.get("Station", {}).get("clarifier_level", {}).get("month"), 2),
              format_value(kpi_data.get("Station", {}).get("clarifier_level", {}).get("year"), 2)],
         ]
         
-        station_table = Table(station_params, colWidths=[90*mm, 30*mm, 30*mm, 30*mm])
+        station_table = Table(station_params, colWidths=[70*mm, 27*mm, 27*mm, 27*mm])
         
         station_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (3, 0), colors.HexColor('#f97316')),
             ('TEXTCOLOR', (0, 0), (3, 0), colors.whitesmoke),
             ('FONTNAME', (0, 0), (3, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (3, 0), 7),
+            ('FONTSIZE', (0, 0), (3, 0), 6),
             ('ALIGN', (0, 0), (0, 0), 'LEFT'),
             ('ALIGN', (1, 0), (3, 0), 'CENTER'),
             
             ('BACKGROUND', (0, 1), (0, -1), colors.HexColor('#fed7aa')),
             ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 1), (-1, -1), 6),
+            ('FONTSIZE', (0, 1), (-1, -1), 5.5),
             ('ALIGN', (1, 1), (3, -1), 'CENTER'),
             ('ALIGN', (0, 1), (0, -1), 'LEFT'),
             
-            *[('BACKGROUND', (1, i), (3, i), colors.HexColor('#f3f4f6'))
-              for i in range(1, len(station_params), 2)],
-            
-            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#d1d5db')),
-            ('LEFTPADDING', (0, 0), (-1, -1), 3),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 3),
-            ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('GRID', (0, 0), (-1, -1), 0.3, colors.HexColor('#d1d5db')),
+            ('LEFTPADDING', (0, 0), (-1, -1), 2),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ]))
         
         elements.append(station_table)
-        elements.append(Spacer(1, 3*mm))
-        
-        # Remarks
-        remarks_style = ParagraphStyle(
-            'RemarksTitle',
-            parent=styles['Heading2'],
-            fontSize=8,
-            textColor=colors.HexColor('#374151'),
-            alignment=TA_LEFT,
-            spaceAfter=1*mm,
-            fontName='Helvetica-Bold'
-        )
-        
-        remarks_text_style = ParagraphStyle(
-            'RemarksText',
-            parent=styles['Normal'],
-            fontSize=7,
-            textColor=colors.HexColor('#4b5563'),
-            alignment=TA_LEFT,
-            fontName='Helvetica'
-        )
-        
-        elements.append(Paragraph("Remarks:", remarks_style))
-        elements.append(Paragraph(remarks or "No remarks recorded.", remarks_text_style))
         elements.append(Spacer(1, 2*mm))
         
-        # Footer
+        # Inception Metrics Table
+        inception_data = [
+            ["Unit", "Gen Since Inception (MU)", "Running Hrs", "Status"],
+        ]
+        
+        for unit in ["Unit-1", "Unit-2"]:
+            inception = kpi_data.get(unit, {}).get("inception", {})
+            status = inception.get("running_since_status", "—")
+            status_dt = inception.get("running_since_datetime")
+            status_text = f"{status}"
+            if status_dt:
+                try:
+                    dt_obj = datetime.fromisoformat(str(status_dt))
+                    status_text += f" since {dt_obj.strftime('%d-%b %H:%M')}"
+                except:
+                    pass
+            
+            inception_data.append([
+                unit,
+                format_value(inception.get("gen_mu_since_inception"), 3),
+                format_value(inception.get("running_hours_since_inception"), 2),
+                status_text
+            ])
+        
+        inception_table = Table(inception_data, colWidths=[30*mm, 45*mm, 35*mm, 41*mm])
+        
+        inception_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (3, 0), colors.HexColor('#3b82f6')),
+            ('TEXTCOLOR', (0, 0), (3, 0), colors.whitesmoke),
+            ('FONTNAME', (0, 0), (3, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (3, 0), 6),
+            ('ALIGN', (0, 0), (3, 0), 'CENTER'),
+            
+            ('FONTSIZE', (0, 1), (-1, -1), 5.5),
+            ('ALIGN', (1, 1), (2, -1), 'CENTER'),
+            ('ALIGN', (0, 1), (0, -1), 'CENTER'),
+            ('ALIGN', (3, 1), (3, -1), 'LEFT'),
+            
+            ('GRID', (0, 0), (-1, -1), 0.3, colors.HexColor('#d1d5db')),
+            ('LEFTPADDING', (0, 0), (-1, -1), 2),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ]))
+        
+        elements.append(Paragraph("SINCE INCEPTION", section_style))
+        elements.append(inception_table)
+        elements.append(Spacer(1, 2*mm))
+        
+        # Shutdown Details Table (if any)
+        if shutdown_details and len(shutdown_details) > 0:
+            elements.append(Paragraph("SHUTDOWN/SYNCHRONISATION DETAILS", section_style))
+            
+            shutdown_table_data = [
+                ["Unit", "Type", "Shutdown", "Reason", "Sync"]
+            ]
+            
+            for sd in shutdown_details[:3]:  # Limit to 3 rows for space
+                shutdown_dt = f"{sd.get('shutdown_date', '')} {sd.get('shutdown_time', '')}"
+                sync_dt = f"{sd.get('synchronization_date', '')} {sd.get('synchronization_time', '')}"
+                
+                shutdown_table_data.append([
+                    sd.get('unit', ''),
+                    sd.get('outage_type', '')[:10],  # Truncate
+                    shutdown_dt[:16],  # Truncate datetime
+                    sd.get('reason', '')[:30],  # Truncate reason
+                    sync_dt[:16]
+                ])
+            
+            shutdown_table = Table(shutdown_table_data, colWidths=[20*mm, 25*mm, 32*mm, 42*mm, 32*mm])
+            
+            shutdown_table.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (4, 0), colors.HexColor('#ef4444')),
+                ('TEXTCOLOR', (0, 0), (4, 0), colors.whitesmoke),
+                ('FONTNAME', (0, 0), (4, 0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0, 0), (4, 0), 6),
+                ('FONTSIZE', (0, 1), (-1, -1), 5),
+                ('GRID', (0, 0), (-1, -1), 0.3, colors.HexColor('#d1d5db')),
+                ('LEFTPADDING', (0, 0), (-1, -1), 2),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+                ('TOPPADDING', (0, 0), (-1, -1), 2),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+            ]))
+            
+            elements.append(shutdown_table)
+            elements.append(Spacer(1, 2*mm))
+        
+        # Compact Remarks
+        if remarks:
+            remarks_style = ParagraphStyle(
+                'RemarksText',
+                parent=styles['Normal'],
+                fontSize=6,
+                textColor=colors.HexColor('#4b5563'),
+                alignment=TA_LEFT,
+                fontName='Helvetica'
+            )
+            
+            elements.append(Paragraph(f"<b>Remarks:</b> {remarks}", remarks_style))
+            elements.append(Spacer(1, 1*mm))
+        
+        # Compact Footer
         footer_style = ParagraphStyle(
             'Footer',
             parent=styles['Normal'],
-            fontSize=6,
+            fontSize=5,
             textColor=colors.HexColor('#9ca3af'),
             alignment=TA_CENTER,
             fontName='Helvetica'
         )
         
         elements.append(Paragraph(
-            f"Generated on: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')} | JSLO/MIS/CPP-OP/01",
+            f"Generated: {datetime.now().strftime('%d/%m/%Y %H:%M')} | JSLO/MIS/CPP-OP/01",
             footer_style
         ))
         
@@ -430,13 +485,32 @@ async def download_dpr_pdf(
         report_date = parse_iso_date(date)
         logger.info(f"✓ Parsed date: {report_date}")
         
-        # ✅ Fetch KPI data using the SAME endpoint as DPR page
-        logger.info("📊 Fetching KPIs from preview endpoint (single source of truth)...")
-        kpi_data = await fetch_kpi_data_from_preview(db, report_date)
-        logger.info("✓ KPI data fetched successfully")
+        # ✅ Fetch complete data from preview endpoint
+        logger.info("📊 Fetching data from preview endpoint...")
+        from routers.dpr_router import dpr_kpi_preview
+        
+        result = await dpr_kpi_preview(
+            date=report_date.isoformat(),
+            db=db,
+            current_user=current_user
+        )
+        
+        kpi_data = result.get("kpis", {})
+        shutdown_details = result.get("shutdown_details", [])
+        
+        # Fetch remarks
+        from models import DPRRemarksDB
+        from sqlalchemy import select
+        
+        stmt = select(DPRRemarksDB).where(DPRRemarksDB.report_date == report_date)
+        remarks_result = await db.execute(stmt)
+        remarks_record = remarks_result.scalars().first()
+        remarks = remarks_record.remarks if remarks_record else ""
+        
+        logger.info("✓ Data fetched successfully")
         
         # Generate PDF
-        pdf_path = create_dpr_pdf(report_date, kpi_data, "")
+        pdf_path = create_dpr_pdf(report_date, kpi_data, shutdown_details, remarks)
         
         logger.info("=" * 60)
         
