@@ -1,4 +1,4 @@
-# routers/reports.py (UPDATED for normalized KPI table structure)
+# routers/reports.py - UPDATED to use plant_name
 """
 KPI Reports & Analytics Endpoints
 """
@@ -12,7 +12,7 @@ import logging
 from collections import defaultdict
 
 from database import get_db
-from models import UserDB, KPIRecordDB  # Your normalized KPI table
+from models import UserDB, KPIRecordDB
 from auth import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -44,17 +44,16 @@ def parse_kpis(kpis_str: Optional[str]) -> List[str]:
 def pivot_kpi_records(records):
     """
     Convert normalized KPI records to wide format
-    Input: [{"report_date": "2026-01-01", "unit": "Unit-1", "kpi_name": "plf_percent", "kpi_value": 95.5}, ...]
-    Output: [{"report_date": "2026-01-01", "unit": "Unit-1", "plf_percent": 95.5, "aux_power_percent": 6.2}, ...]
+    Now uses plant_name instead of unit
     """
-    # Group by date and unit
+    # Group by date and plant_name
     grouped = defaultdict(lambda: {"report_date": None, "unit": None})
     
     for record in records:
-        key = (record.report_date, record.unit)
+        key = (record.report_date, record.plant_name)
         if grouped[key]["report_date"] is None:
             grouped[key]["report_date"] = record.report_date.isoformat()
-            grouped[key]["unit"] = record.unit
+            grouped[key]["unit"] = record.plant_name  # Use plant_name as unit
         
         # Add KPI value
         grouped[key][record.kpi_name] = record.kpi_value
@@ -63,7 +62,7 @@ def pivot_kpi_records(records):
 
 
 # ============================================================================
-# KPI RANGE ENDPOINT (FOR CHARTS) - UPDATED
+# KPI RANGE ENDPOINT - FIXED TO USE plant_name
 # ============================================================================
 
 @router.get("/range")
@@ -77,7 +76,7 @@ async def get_kpi_range(
 ):
     """
     Get KPI data for a date range with optional filters
-    Works with normalized KPI table structure
+    FIXED: Now uses plant_name instead of unit column
     """
     
     logger.info(f"📊 KPI Range Request: {start_date} to {end_date}")
@@ -92,12 +91,12 @@ async def get_kpi_range(
         logger.info(f"📊 Parsed units: {unit_list}")
         logger.info(f"📊 Parsed KPIs: {kpi_list}")
         
-        # Build query
+        # Build query - USE plant_name instead of unit
         query = select(KPIRecordDB).where(
             and_(
                 KPIRecordDB.report_date >= start_date,
                 KPIRecordDB.report_date <= end_date,
-                KPIRecordDB.unit.in_(unit_list)
+                KPIRecordDB.plant_name.in_(unit_list)  # ✅ FIXED: use plant_name
             )
         )
         
@@ -107,7 +106,7 @@ async def get_kpi_range(
         
         query = query.order_by(
             KPIRecordDB.report_date.asc(), 
-            KPIRecordDB.unit.asc()
+            KPIRecordDB.plant_name.asc()  # ✅ FIXED: use plant_name
         )
         
         result = await db.execute(query)
@@ -118,7 +117,7 @@ async def get_kpi_range(
         # Log sample records
         if records:
             sample = records[0]
-            logger.info(f"📊 Sample record: date={sample.report_date}, unit={sample.unit}, kpi_name={sample.kpi_name}, value={sample.kpi_value}")
+            logger.info(f"📊 Sample record: date={sample.report_date}, plant={sample.plant_name}, kpi={sample.kpi_name}, value={sample.kpi_value}")
         
         # Convert to wide format
         pivoted_data = pivot_kpi_records(records)
@@ -139,7 +138,7 @@ async def get_kpi_range(
 
 
 # ============================================================================
-# PERFORMANCE HIGHLIGHTS ENDPOINT - UPDATED
+# PERFORMANCE HIGHLIGHTS ENDPOINT - FIXED
 # ============================================================================
 
 @router.get("/highlights")
@@ -150,8 +149,8 @@ async def get_performance_highlights(
     current_user: UserDB = Depends(get_current_user)
 ):
     """
-    Get performance highlights (best/worst values) for a date range
-    Works with normalized KPI table
+    Get performance highlights
+    FIXED: Now uses plant_name
     """
     
     logger.info(f"🌟 Highlights Request: {start_date} to {end_date}")
@@ -164,13 +163,15 @@ async def get_performance_highlights(
             and_(
                 KPIRecordDB.report_date >= start_date,
                 KPIRecordDB.report_date <= end_date,
-                KPIRecordDB.unit.in_(["Unit-1", "Unit-2"]),
+                KPIRecordDB.plant_name.in_(["Unit-1", "Unit-2"]),  # ✅ FIXED
                 KPIRecordDB.kpi_name.in_(kpi_names)
             )
         )
         
         result = await db.execute(query)
         records = result.scalars().all()
+        
+        logger.info(f"✓ Found {len(records)} records for highlights")
         
         if not records:
             return {"message": "No data found for the selected period"}
@@ -179,7 +180,7 @@ async def get_performance_highlights(
         highlights = {}
         
         for unit in ["Unit-1", "Unit-2"]:
-            unit_records = [r for r in records if r.unit == unit]
+            unit_records = [r for r in records if r.plant_name == unit]  # ✅ FIXED
             
             if not unit_records:
                 continue
@@ -219,7 +220,7 @@ async def get_performance_highlights(
 
 
 # ============================================================================
-# DAILY SUMMARY ENDPOINT - UPDATED
+# DAILY SUMMARY ENDPOINT - FIXED
 # ============================================================================
 
 @router.get("/daily/{report_date}")
@@ -228,16 +229,14 @@ async def get_daily_summary(
     db: AsyncSession = Depends(get_db),
     current_user: UserDB = Depends(get_current_user)
 ):
-    """
-    Get complete KPI summary for a specific date (all units)
-    """
+    """Get complete KPI summary for a specific date"""
     
     logger.info(f"📅 Daily Summary Request: {report_date}")
     
     try:
         query = select(KPIRecordDB).where(
             KPIRecordDB.report_date == report_date
-        ).order_by(KPIRecordDB.unit)
+        ).order_by(KPIRecordDB.plant_name)  # ✅ FIXED
         
         result = await db.execute(query)
         records = result.scalars().all()
@@ -266,7 +265,7 @@ async def get_daily_summary(
 
 
 # ============================================================================
-# AGGREGATED STATS ENDPOINT - UPDATED
+# AGGREGATED STATS ENDPOINT - FIXED
 # ============================================================================
 
 @router.get("/stats")
@@ -278,9 +277,7 @@ async def get_aggregated_stats(
     db: AsyncSession = Depends(get_db),
     current_user: UserDB = Depends(get_current_user)
 ):
-    """
-    Get aggregated statistics (avg, min, max) for a specific KPI
-    """
+    """Get aggregated statistics (avg, min, max) for a specific KPI"""
     
     logger.info(f"📈 Stats Request: {unit} - {kpi} ({start_date} to {end_date})")
     
@@ -295,7 +292,7 @@ async def get_aggregated_stats(
             and_(
                 KPIRecordDB.report_date >= start_date,
                 KPIRecordDB.report_date <= end_date,
-                KPIRecordDB.unit == unit,
+                KPIRecordDB.plant_name == unit,  # ✅ FIXED
                 KPIRecordDB.kpi_name == kpi,
                 KPIRecordDB.kpi_value.isnot(None)
             )
@@ -333,7 +330,7 @@ async def get_aggregated_stats(
 
 
 # ============================================================================
-# AVAILABLE DATES ENDPOINT - UPDATED
+# AVAILABLE DATES ENDPOINT
 # ============================================================================
 
 @router.get("/available-dates")
@@ -343,9 +340,7 @@ async def get_available_dates(
     db: AsyncSession = Depends(get_db),
     current_user: UserDB = Depends(get_current_user)
 ):
-    """
-    Get list of dates for which KPI data is available
-    """
+    """Get list of dates for which KPI data is available"""
     
     try:
         query = select(KPIRecordDB.report_date).distinct()
@@ -368,28 +363,3 @@ async def get_available_dates(
     except Exception as e:
         logger.error(f"❌ Error fetching available dates: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
-@router.get("/test-data")
-async def test_data(
-    db: AsyncSession = Depends(get_db),
-    current_user: UserDB = Depends(get_current_user)
-):
-    """Test endpoint to see raw KPI data"""
-    try:
-        query = select(KPIRecordDB).limit(10)
-        result = await db.execute(query)
-        records = result.scalars().all()
-        
-        return [
-            {
-                "id": r.id,
-                "report_date": r.report_date.isoformat(),
-                "unit": r.unit,
-                "kpi_name": r.kpi_name,
-                "kpi_value": r.kpi_value,
-            }
-            for r in records
-        ]
-    except Exception as e:
-        logger.error(f"Error: {e}")
-        raise HTTPException(500, detail=str(e))

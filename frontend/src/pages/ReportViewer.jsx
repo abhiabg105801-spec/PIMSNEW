@@ -64,7 +64,10 @@ export default function DPRPageComplete({ auth }) {
       const data = await res.json();
       
       // Load KPIs and offsets
-      setKpis(data.kpis || {});
+      setKpis({
+      ...data.kpis,
+      ldo_stock: data.ldo_stock  // ✅ Include LDO stock in kpis state
+    });
       setShutdownDetails(data.shutdown_details || []);
       setOffsetsApplied(data.offsets_applied || {}); // Store offset info
       
@@ -450,7 +453,9 @@ export default function DPRPageComplete({ auth }) {
             </div>
 
             {/* LDO Status & Additional Data Section */}
-            {/* LDO Status & Additional Data Section */}
+           
+{/* LDO STATUS & ADDITIONAL PLANT DATA */}
+{/* LDO STATUS & ADDITIONAL PLANT DATA */}
 <div className="m-4 border-2 border-gray-300 rounded-lg overflow-hidden">
   <div className="bg-gradient-to-r from-orange-400 to-orange-500 text-white font-bold py-2 px-4 text-sm">
     LDO STATUS & ADDITIONAL PLANT DATA
@@ -466,18 +471,24 @@ export default function DPRPageComplete({ auth }) {
 
       {/* Sub-header for periods */}
       <tr className="bg-gray-200 font-semibold border-b">
-        <td colSpan="3" className="py-2 px-4 text-center">Tank Details</td>
+        <td className="py-2 px-4 text-center bg-gray-50">Tank</td>
+        <td className="py-2 px-4 text-center bg-gray-100 border-r-2 border-gray-300">1</td>
+        <td className="py-2 px-4 text-center bg-gray-100 border-r-2 border-gray-300">2</td>
         <td className="py-2 px-4 text-center bg-gray-50 border-l-2 border-gray-300">Parameter</td>
         <td className="py-2 px-4 text-center bg-gray-100">Day</td>
         <td className="py-2 px-4 text-center bg-blue-50">Month</td>
         <td colSpan="2" className="py-2 px-4 text-center bg-green-50">Year</td>
       </tr>
 
-      {/* Row 1 */}
+      {/* Row 1: Initial Stock */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Tank</td>
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">1</td>
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">2</td>
+        <td className="py-2 px-4 font-medium bg-gray-50">Initial Stock.</td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank1?.initial_stock?.toFixed(2) || "0.00"}
+        </td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank2?.initial_stock?.toFixed(2) || "0.00"}
+        </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Stn. net Export (Ex-Bus), MU</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
           {v("Station", "stn_net_export_mu", "day", 3)}
@@ -490,20 +501,14 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 2 */}
+      {/* Row 2: Receipt (Today) */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Initial Stock</td>
-        <td className="py-2 px-4 border-r">
-          <InputCell
-            value={ldoStock.tank1_initial_stock}
-            onChange={(e) => setLdoStock({ ...ldoStock, tank1_initial_stock: e.target.value })}
-          />
+        <td className="py-2 px-4 font-medium bg-gray-50">Receipt, T (Today)</td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank1?.receipt_today?.toFixed(2) || "0.00"}
         </td>
-        <td className="py-2 px-4 border-r">
-          <InputCell
-            value={ldoStock.tank2_initial_stock}
-            onChange={(e) => setLdoStock({ ...ldoStock, tank2_initial_stock: e.target.value })}
-          />
+        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank2?.receipt_today?.toFixed(2) || "0.00"}
         </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Avg. Raw Water Used, Cu.M/Hr</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
@@ -517,20 +522,14 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 3 */}
+      {/* Row 3: Receipt: Month */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Receipt (Today)</td>
-        <td className="py-2 px-4 border-r">
-          <InputCell
-            value={ldoStock.tank1_receipt}
-            onChange={(e) => setLdoStock({ ...ldoStock, tank1_receipt: e.target.value })}
-          />
+        <td className="py-2 px-4 font-medium bg-gray-50">Rcpt:month</td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank1?.receipt_month?.toFixed(2) || "0.00"}
         </td>
-        <td className="py-2 px-4 border-r">
-          <InputCell
-            value={ldoStock.tank2_receipt}
-            onChange={(e) => setLdoStock({ ...ldoStock, tank2_receipt: e.target.value })}
-          />
+        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank2?.receipt_month?.toFixed(2) || "0.00"}
         </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Total Raw Water Used, Cu.M</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
@@ -544,10 +543,15 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 4 */}
+      {/* Row 4: Receipt: Yearly */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Receipt: Month</td>
-        <td className="py-2 px-4 border-r" colSpan="2">—</td>
+        <td className="py-2 px-4 font-medium bg-gray-50">Receipt : Yearly</td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank1?.receipt_year?.toFixed(2) || "0.00"}
+        </td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank2?.receipt_year?.toFixed(2) || "0.00"}
+        </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Sp. Raw Water Used, Ltr/Kwh</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
           {v("Station", "sp_raw_water_l_per_kwh", "day", 3)}
@@ -560,10 +564,15 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 5 */}
+      {/* Row 5: Usage 125 MW #1 - WITH TANK BREAKDOWN */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Receipt: Yearly</td>
-        <td className="py-2 px-4 border-r" colSpan="2">—</td>
+        <td className="py-2 px-4 font-medium bg-gray-50">Usage, 125 MW, #1</td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.unit1_tank1_day?.toFixed(2) || "0.00"}
+        </td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.unit1_tank2_day?.toFixed(2) || "0.00"}
+        </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">RO Plant Running Hour</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
           {v("Station", "ro_running_hour", "day", 2)}
@@ -576,14 +585,14 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 6 */}
+      {/* Row 6: Usage 125 MW #2 - WITH TANK BREAKDOWN */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Usage #1</td>
-        <td className="py-2 px-4 border-r" colSpan="2">
-          <InputCell
-            value={ldoStock.tank1_usage}
-            onChange={(e) => setLdoStock({ ...ldoStock, tank1_usage: e.target.value })}
-          />
+        <td className="py-2 px-4 font-medium bg-gray-50">Usage, 125 MW, #2</td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.unit2_tank1_day?.toFixed(2) || "0.00"}
+        </td>
+        <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.unit2_tank2_day?.toFixed(2) || "0.00"}
         </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">RO Plant Production, Cu.M</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
@@ -597,14 +606,14 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 7 */}
+      {/* Row 7: Total Usage CPP - WITH TANK BREAKDOWN */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Usage #2</td>
-        <td className="py-2 px-4 border-r" colSpan="2">
-          <InputCell
-            value={ldoStock.tank2_usage}
-            onChange={(e) => setLdoStock({ ...ldoStock, tank2_usage: e.target.value })}
-          />
+        <td className="py-2 px-4 font-medium bg-gray-50">Total Usage, CPP</td>
+        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.tank1_total_day?.toFixed(2) || "0.00"}
+        </td>
+        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.tank2_total_day?.toFixed(2) || "0.00"}
         </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Total DM Water Used, Cu.M</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
@@ -618,10 +627,17 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 8 */}
+      {/* Row 8: Used: Month - WITH TANK BREAKDOWN */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Total Usage CPP</td>
-        <td className="py-2 px-4 border-r" colSpan="2">—</td>
+        <td className="py-2 px-4 font-medium bg-gray-50">
+          Used: {new Date(reportDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+        </td>
+        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.tank1_total_month?.toFixed(2) || "0.00"}
+        </td>
+        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.tank2_total_month?.toFixed(2) || "0.00"}
+        </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Indonesian Coal %</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
           {v("Station", "coal_indonesian_percent", "day", 2)}
@@ -634,10 +650,15 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 9 */}
+      {/* Row 9: Used: Yearly - WITH TANK BREAKDOWN */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Used: Month</td>
-        <td className="py-2 px-4 border-r" colSpan="2">—</td>
+        <td className="py-2 px-4 font-medium bg-gray-50">Used: (Yearly)</td>
+        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.tank1_total_year?.toFixed(2) || "0.00"}
+        </td>
+        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.usage?.tank2_total_year?.toFixed(2) || "0.00"}
+        </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">South African Coal %</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
           {v("Station", "coal_southafrica_percent", "day", 2)}
@@ -650,10 +671,11 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 10 */}
+      {/* Row 10: Blank row for alignment */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Used: Yearly</td>
-        <td className="py-2 px-4 border-r" colSpan="2">—</td>
+        <td className="py-2 px-4 font-medium bg-gray-50"></td>
+        <td className="py-2 px-4 text-center border-r-2 border-gray-300"></td>
+        <td className="py-2 px-4 text-center border-r-2 border-gray-300"></td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Domestic Coal %</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
           {v("Station", "coal_domestic_percent", "day", 2)}
@@ -666,20 +688,14 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 11 */}
+      {/* Row 11: Closing Stock, till date */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50 border-r">Closing Stock</td>
-        <td className="py-2 px-4 border-r">
-          <InputCell
-            value={ldoStock.tank1_closing_stock}
-            onChange={(e) => setLdoStock({ ...ldoStock, tank1_closing_stock: e.target.value })}
-          />
+        <td className="py-2 px-4 font-medium bg-gray-50">Closing Stck, till date</td>
+        <td className="py-2 px-4 text-center font-mono font-bold text-green-700 bg-green-50 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank1?.closing_stock?.toFixed(2) || "0.00"}
         </td>
-        <td className="py-2 px-4 border-r">
-          <InputCell
-            value={ldoStock.tank2_closing_stock}
-            onChange={(e) => setLdoStock({ ...ldoStock, tank2_closing_stock: e.target.value })}
-          />
+        <td className="py-2 px-4 text-center font-mono font-bold text-green-700 bg-green-50 border-r-2 border-gray-300">
+          {kpis?.ldo_stock?.tank2?.closing_stock?.toFixed(2) || "0.00"}
         </td>
         <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Clarifier Rsver Lvl %</td>
         <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">

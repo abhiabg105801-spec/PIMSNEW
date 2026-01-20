@@ -535,9 +535,14 @@ async def dpr_kpi_preview(
     logger.info("✅ DPR PREVIEW COMPLETE")
     logger.info("=" * 80 + "\n")
     
+    from oil.oil_kpi_calculator import LDOStockCalculator
+    calculator = LDOStockCalculator(db)
+    ldo_stock = await calculator.get_stock_for_date(report_date)
+    
     return {
         "kpis": result,
         "shutdown_details": shutdown_details,
+        "ldo_stock": ldo_stock, 
         "offsets_applied": offsets_applied,  # ✅ Include offset info for transparency
         "metadata": {
             "report_date": report_date.isoformat(),
