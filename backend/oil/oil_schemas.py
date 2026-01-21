@@ -68,14 +68,16 @@ class FuelConsumptionCreate(BaseModel):
     oil_type: str
     
     tank_name: str  # Tank-1 or Tank-2
-    purpose: str  # Boiler-1, Boiler-2, DG Set
+    unit: str  # ✅ ADDED: Unit-1 or Unit-2
+    
+    purpose: str  # Boiler, DG Set, Startup, etc.
     equipment_id: Optional[str] = None
     
-    tank_initial_meter: float  # Will be auto-populated from current tank level
+    tank_initial_meter: float
     tank_final_meter: float
     
     kl_per_meter: float = 50
-    kl_consumed: Optional[float] = None  # Can be manually edited
+    kl_consumed: Optional[float] = None
     
     consumption_date: date
     consumption_time: Optional[time] = None
@@ -92,7 +94,6 @@ class FuelConsumptionRead(FuelConsumptionCreate):
     
     class Config:
         from_attributes = True
-
 
 # ==================== FUEL TANK ====================
 

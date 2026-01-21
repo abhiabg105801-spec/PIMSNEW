@@ -77,25 +77,28 @@ class FuelConsumption(Base):
     # Tank Selection
     tank_name = Column(String, nullable=False)  # Tank-1 or Tank-2
     
+    # ✅ ADDED: Unit Selection (which unit consumed the fuel)
+    unit = Column(String, nullable=False)  # Unit-1 or Unit-2
+    
     # Purpose/Equipment
-    purpose = Column(String, nullable=False)  # Boiler-1, Boiler-2, DG Set, etc.
+    purpose = Column(String, nullable=False)  # Boiler, DG Set, Startup, etc.
     equipment_id = Column(String)
     
     # Tank Levels
-    tank_initial_meter = Column(Float, nullable=False)  # Auto-populated
+    tank_initial_meter = Column(Float, nullable=False)
     tank_final_meter = Column(Float, nullable=False)
     
-    kl_per_meter = Column(Float, default=50)  # Editable, defaults to 50
+    kl_per_meter = Column(Float, default=50)
     
     # Calculated
-    meter_difference = Column(Float)  # final - initial
-    kl_consumed = Column(Float)  # meter_difference * kl_per_meter (editable)
+    meter_difference = Column(Float)
+    kl_consumed = Column(Float)
     
     # Timestamps
     consumption_date = Column(Date, nullable=False)
     consumption_time = Column(Time)
     
-    shift = Column(String)  # A/B/C shift
+    shift = Column(String)
     operator_name = Column(String)
     
     remarks = Column(String)

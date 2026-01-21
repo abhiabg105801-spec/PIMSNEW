@@ -564,112 +564,112 @@ export default function DPRPageComplete({ auth }) {
         </td>
       </tr>
 
-      {/* Row 5: Usage 125 MW #1 - WITH TANK BREAKDOWN */}
-      <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50">Usage, 125 MW, #1</td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.unit1_tank1_day?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.unit1_tank2_day?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">RO Plant Running Hour</td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
-          {v("Station", "ro_running_hour", "day", 2)}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
-          {v("Station", "ro_running_hour", "month", 2)}
-        </td>
-        <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
-          {v("Station", "ro_running_hour", "year", 2)}
-        </td>
-      </tr>
+      {/* Row 5: Usage 125 MW #1 - WITH SEPARATE TANK COLUMNS */}
+<tr className="border-b hover:bg-orange-50 transition-colors">
+  <td className="py-2 px-4 font-medium bg-gray-50">Usage, 125 MW, #1</td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.unit1_tank1_day?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.unit1_tank2_day?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">RO Plant Running Hour</td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
+    {v("Station", "ro_running_hour", "day", 2)}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
+    {v("Station", "ro_running_hour", "month", 2)}
+  </td>
+  <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
+    {v("Station", "ro_running_hour", "year", 2)}
+  </td>
+</tr>
 
-      {/* Row 6: Usage 125 MW #2 - WITH TANK BREAKDOWN */}
-      <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50">Usage, 125 MW, #2</td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.unit2_tank1_day?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.unit2_tank2_day?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">RO Plant Production, Cu.M</td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
-          {v("Station", "ro_production_cum", "day", 2)}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
-          {v("Station", "ro_production_cum", "month", 2)}
-        </td>
-        <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
-          {v("Station", "ro_production_cum", "year", 2)}
-        </td>
-      </tr>
+{/* Row 6: Usage 125 MW #2 - WITH SEPARATE TANK COLUMNS */}
+<tr className="border-b hover:bg-orange-50 transition-colors">
+  <td className="py-2 px-4 font-medium bg-gray-50">Usage, 125 MW, #2</td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.unit2_tank1_day?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-red-700 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.unit2_tank2_day?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">RO Plant Production, Cu.M</td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
+    {v("Station", "ro_production_cum", "day", 2)}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
+    {v("Station", "ro_production_cum", "month", 2)}
+  </td>
+  <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
+    {v("Station", "ro_production_cum", "year", 2)}
+  </td>
+</tr>
 
-      {/* Row 7: Total Usage CPP - WITH TANK BREAKDOWN */}
-      <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50">Total Usage, CPP</td>
-        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.tank1_total_day?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.tank2_total_day?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Total DM Water Used, Cu.M</td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
-          {v("Station", "total_dm_water_used_m3", "day", 3)}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
-          {v("Station", "total_dm_water_used_m3", "month", 3)}
-        </td>
-        <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
-          {v("Station", "total_dm_water_used_m3", "year", 3)}
-        </td>
-      </tr>
+{/* Row 7: Total Usage CPP - WITH SEPARATE TANK COLUMNS */}
+<tr className="border-b hover:bg-orange-50 transition-colors">
+  <td className="py-2 px-4 font-medium bg-gray-50">Total Usage, CPP</td>
+  <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.tank1_total_day?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.tank2_total_day?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Total DM Water Used, Cu.M</td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
+    {v("Station", "total_dm_water_used_m3", "day", 3)}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
+    {v("Station", "total_dm_water_used_m3", "month", 3)}
+  </td>
+  <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
+    {v("Station", "total_dm_water_used_m3", "year", 3)}
+  </td>
+</tr>
 
-      {/* Row 8: Used: Month - WITH TANK BREAKDOWN */}
-      <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50">
-          Used: {new Date(reportDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.tank1_total_month?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.tank2_total_month?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Indonesian Coal %</td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
-          {v("Station", "coal_indonesian_percent", "day", 2)}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
-          {v("Station", "coal_indonesian_percent", "month", 2)}
-        </td>
-        <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
-          {v("Station", "coal_indonesian_percent", "year", 2)}
-        </td>
-      </tr>
+{/* Row 8: Used: Month - WITH SEPARATE TANK COLUMNS */}
+<tr className="border-b hover:bg-orange-50 transition-colors">
+  <td className="py-2 px-4 font-medium bg-gray-50">
+    Used: {new Date(reportDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.tank1_total_month?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.tank2_total_month?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">Indonesian Coal %</td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
+    {v("Station", "coal_indonesian_percent", "day", 2)}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
+    {v("Station", "coal_indonesian_percent", "month", 2)}
+  </td>
+  <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
+    {v("Station", "coal_indonesian_percent", "year", 2)}
+  </td>
+</tr>
 
-      {/* Row 9: Used: Yearly - WITH TANK BREAKDOWN */}
-      <tr className="border-b hover:bg-orange-50 transition-colors">
-        <td className="py-2 px-4 font-medium bg-gray-50">Used: (Yearly)</td>
-        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.tank1_total_year?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
-          {kpis?.ldo_stock?.usage?.tank2_total_year?.toFixed(2) || "0.00"}
-        </td>
-        <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">South African Coal %</td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
-          {v("Station", "coal_southafrica_percent", "day", 2)}
-        </td>
-        <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
-          {v("Station", "coal_southafrica_percent", "month", 2)}
-        </td>
-        <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
-          {v("Station", "coal_southafrica_percent", "year", 2)}
-        </td>
-      </tr>
+{/* Row 9: Used: Yearly - WITH SEPARATE TANK COLUMNS */}
+<tr className="border-b hover:bg-orange-50 transition-colors">
+  <td className="py-2 px-4 font-medium bg-gray-50">Used: (Yearly)</td>
+  <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.tank1_total_year?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-bold text-red-700 bg-red-50 border-r-2 border-gray-300">
+    {kpis?.ldo_stock?.usage?.tank2_total_year?.toFixed(2) || "0.00"}
+  </td>
+  <td className="py-2 px-4 font-medium bg-orange-50 border-l-2 border-gray-300">South African Coal %</td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-gray-700">
+    {v("Station", "coal_southafrica_percent", "day", 2)}
+  </td>
+  <td className="py-2 px-4 text-center font-mono font-semibold text-blue-700 bg-blue-50">
+    {v("Station", "coal_southafrica_percent", "month", 2)}
+  </td>
+  <td colSpan="2" className="py-2 px-4 text-center font-mono font-semibold text-green-700 bg-green-50">
+    {v("Station", "coal_southafrica_percent", "year", 2)}
+  </td>
+</tr>
 
       {/* Row 10: Blank row for alignment */}
       <tr className="border-b hover:bg-orange-50 transition-colors">
