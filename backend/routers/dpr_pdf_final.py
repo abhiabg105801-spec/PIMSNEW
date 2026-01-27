@@ -1,13 +1,18 @@
 # routers/dpr_pdf_final.py
+from reportlab.lib.colors import Color
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import date, datetime
+from utils.timezone_utils import now_ist
 from typing import Dict, Any, Optional
 import os
 import logging
 import traceback
 import tempfile
+from reportlab.platypus import Image
+
 
 # Check if reportlab is installed
 try:
@@ -81,70 +86,112 @@ def create_dpr_pdf(
     try:
         # A4 Portrait with minimal margins
         page_width, page_height = A4
+        COMPANY_LOGO_PATH = ".\JSL.png" 
         
         doc = SimpleDocTemplate(
             temp_filename,
             pagesize=A4,
             rightMargin=8*mm,
             leftMargin=8*mm,
-            topMargin=8*mm,
-            bottomMargin=8*mm
+            topMargin=2*mm,
+            bottomMargin=2*mm
         )
         
         elements = []
         styles = getSampleStyleSheet()
         
         # Professional color palette
-        COLOR_PRIMARY = colors.HexColor('#1e40af')      # Deep Blue
-        COLOR_SECONDARY = colors.HexColor('#0891b2')    # Cyan
-        COLOR_ACCENT = colors.HexColor('#f59e0b')       # Amber
-        COLOR_SUCCESS = colors.HexColor('#059669')      # Green
-        COLOR_DANGER = colors.HexColor('#dc2626')       # Red
-        COLOR_DARK = colors.HexColor('#1f2937')         # Dark Gray
-        COLOR_LIGHT = colors.HexColor('#f3f4f6')        # Light Gray
-        COLOR_WHITE = colors.whitesmoke
+        COLOR_PRIMARY = colors.HexColor('#f97316')   # Orange
+        COLOR_SECONDARY = colors.HexColor("#626364") # Dark Grey
+        COLOR_ACCENT: Color = colors.HexColor('#9ca3af')    # Medium Grey
+        COLOR_DARK = colors.HexColor("#494B51")      # Almost Black
+        COLOR_WHITE = colors.white
+        COLOR_SUCCESS = colors.HexColor('#16a34a')
+        COLOR_DANGER = colors.HexColor('#dc2626')
+        COLOR_LIGHT = colors.HexColor('#f3f4f6')  
         
-        # Header styles
+        
+               
+        # Calculate available width
+        available_width = page_width - 12*mm
+
+        # ===============================
+        # STYLISH HEADER (ORANGE THEME)
+        # ===============================
+
+        from reportlab.platypus import Image
+
+        header_table_data = []
+
+        # Load logo safely
+        if os.path.exists(COMPANY_LOGO_PATH):
+            logo = Image(COMPANY_LOGO_PATH)
+            logo.drawHeight = 18 * mm
+            logo.drawWidth = 26 * mm
+        else:
+            logo = ""
+
         title_style = ParagraphStyle(
-            'CustomTitle',
-            parent=styles['Heading1'],
-            fontSize=10,
-            textColor=COLOR_DARK,
-            alignment=TA_CENTER,
-            spaceAfter=2*mm,
+            'HeaderTitle',
+            fontSize=16,
+            textColor=COLOR_PRIMARY,
             fontName='Helvetica-Bold',
-            leading=12
+            leading=14
         )
-        
+
         subtitle_style = ParagraphStyle(
-            'CustomSubtitle',
-            parent=styles['Normal'],
-            fontSize=7,
-            textColor=COLOR_DARK,
-            alignment=TA_CENTER,
-            spaceAfter=1*mm,
+            'HeaderSubtitle',
+            fontSize=9,
+            textColor=COLOR_SECONDARY,
             fontName='Helvetica',
             leading=9
         )
-        
-        # Header
-        elements.append(Paragraph(
-            "2×125 MW CPP, JSL STAINLESS LTD, KNIC, JAJPUR, ODISHA",
-            title_style
+
+        date_style = ParagraphStyle(
+            'HeaderDate',
+            fontSize=6.5,
+            textColor=COLOR_DARK,
+            fontName='Helvetica-Bold',
+            leading=8
+        )
+
+        header_text = [
+            Paragraph("2 × 125 MW CAPTIVE POWER PLANT", title_style),
+            Paragraph("JSL Stainless Limited | KNIC | Jajpur, Odisha", subtitle_style),
+            Paragraph(
+                f"Daily Plant Performance Report — {report_date.strftime('%d %B %Y')}",
+                date_style
+            )
+        ]
+
+        header_table_data.append([logo, header_text])
+
+        header_table = Table(
+            header_table_data,
+            colWidths=[30*mm, available_width - 30*mm]
+        )
+
+        header_table.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 4),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+        ]))
+
+        elements.append(header_table)
+
+        # Orange divider
+        elements.append(Spacer(1, 1))
+        elements.append(Table(
+            [[""]],
+            colWidths=[available_width],
+            rowHeights=[2],
+            style=[('BACKGROUND', (0, 0), (-1, -1), COLOR_PRIMARY)]
         ))
-        elements.append(Paragraph(
-            f"PLANT PERFORMANCE REPORT FOR THE DATE: {report_date.strftime('%A, %B %d, %Y')}",
-            subtitle_style
-        ))
-        elements.append(Paragraph(
-            f"From 01-04-2025 To {report_date.strftime('%d-%m-%Y')} (00:00 hr to 23:59)",
-            subtitle_style
-        ))
-        elements.append(Spacer(1, 3*mm))
-        
-        # Calculate available width
-        available_width = page_width - 16*mm
-        
+        elements.append(Spacer(1, 3))
+
+
         # =====================================================
         # MAIN KPI TABLE - Professional styling
         # =====================================================
@@ -202,45 +249,41 @@ def create_dpr_pdf(
             ('SPAN', (1, 0), (3, 0)),
             ('SPAN', (4, 0), (6, 0)),
             ('SPAN', (7, 0), (9, 0)),
-            
+
             # Header backgrounds
             ('BACKGROUND', (0, 0), (0, 1), COLOR_DARK),
             ('BACKGROUND', (1, 0), (6, 0), COLOR_PRIMARY),
-            ('BACKGROUND', (7, 0), (9, 0), COLOR_ACCENT),
+            ('BACKGROUND', (7, 0), (9, 0), COLOR_PRIMARY),
             ('BACKGROUND', (1, 1), (9, 1), COLOR_SECONDARY),
-            
+
             ('TEXTCOLOR', (0, 0), (9, 1), COLOR_WHITE),
             ('FONTNAME', (0, 0), (9, 1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (9, 1), 6),
-            ('ALIGN', (0, 0), (0, 1), 'LEFT'),
+            ('FONTSIZE', (0, 0), (9, 1), 7),
             ('ALIGN', (1, 0), (9, 1), 'CENTER'),
             ('VALIGN', (0, 0), (9, 1), 'MIDDLE'),
-            
-            # Data rows
+
+            # Row labels
             ('BACKGROUND', (0, 2), (0, -1), COLOR_LIGHT),
             ('FONTNAME', (0, 2), (0, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 2), (-1, -1), 5.5),
+
+            # Data rows
+            ('FONTSIZE', (0, 2), (-1, -1), 7),
             ('ALIGN', (1, 2), (-1, -1), 'CENTER'),
             ('ALIGN', (0, 2), (0, -1), 'LEFT'),
             ('VALIGN', (0, 2), (-1, -1), 'MIDDLE'),
-            
-            # Station highlight
-            ('BACKGROUND', (7, 2), (9, -1), colors.HexColor('#fef3c7')),
-            ('TEXTCOLOR', (7, 2), (9, -1), colors.HexColor('#92400e')),
-            ('FONTNAME', (7, 2), (9, -1), 'Helvetica-Bold'),
-            
+
             # Grid
-            ('GRID', (0, 0), (-1, -1), 0.3, colors.HexColor('#d1d5db')),
+            ('GRID', (0, 0), (-1, -1), 0.4, COLOR_ACCENT),
             ('LINEABOVE', (0, 0), (-1, 0), 1, COLOR_DARK),
-            ('LINEBELOW', (0, 1), (-1, 1), 0.5, COLOR_SECONDARY),
-            
-            # Padding - equal top and bottom for vertical centering
+            ('LINEBELOW', (0, 1), (-1, 1), 0.6, COLOR_SECONDARY),
+
+            # Padding (more space)
             ('LEFTPADDING', (0, 0), (-1, -1), 2),
             ('RIGHTPADDING', (0, 0), (-1, -1), 2),
-            ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ]))
-        
+
         elements.append(table)
         elements.append(Spacer(1, 4*mm))
         
@@ -373,7 +416,7 @@ def create_dpr_pdf(
             ldo_station_data.append(row)
         
         # ✅ FIXED Column widths - First column fully visible
-        ldo_label_width = available_width * 0.26      # Increased for full visibility
+        ldo_label_width = available_width * 0.20      # Increased for full visibility
         ldo_tank_width = available_width * 0.075      # Slightly smaller
         gap_width = available_width * 0.015           # Smaller gap
         station_label_width = available_width * 0.295 # Adjusted
@@ -396,65 +439,44 @@ def create_dpr_pdf(
             # Section headers
             ('SPAN', (0, 0), (2, 0)),
             ('SPAN', (4, 0), (7, 0)),
+
             ('BACKGROUND', (0, 0), (2, 0), COLOR_PRIMARY),
             ('BACKGROUND', (4, 0), (7, 0), COLOR_PRIMARY),
             ('TEXTCOLOR', (0, 0), (7, 0), COLOR_WHITE),
+
             ('FONTNAME', (0, 0), (7, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (7, 0), 7),
             ('ALIGN', (0, 0), (7, 0), 'CENTER'),
             ('VALIGN', (0, 0), (7, 0), 'MIDDLE'),
-            
+
             # Column headers
             ('BACKGROUND', (0, 1), (2, 1), COLOR_SECONDARY),
             ('BACKGROUND', (4, 1), (7, 1), COLOR_SECONDARY),
             ('TEXTCOLOR', (0, 1), (7, 1), COLOR_WHITE),
             ('FONTNAME', (0, 1), (7, 1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 1), (7, 1), 5.5),
-            ('ALIGN', (0, 1), (7, 1), 'CENTER'),
-            ('VALIGN', (0, 1), (7, 1), 'MIDDLE'),
-            
-            # ✅ LDO labels - FULLY VISIBLE
+            ('FONTSIZE', (0, 1), (7, 1), 6),
+
+            # LDO labels
             ('BACKGROUND', (0, 2), (0, -1), COLOR_LIGHT),
             ('FONTNAME', (0, 2), (0, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 2), (0, -1), 5.5),
             ('ALIGN', (0, 2), (0, -1), 'LEFT'),
-            ('VALIGN', (0, 2), (0, -1), 'MIDDLE'),
-            
+
             # Station labels
-            ('BACKGROUND', (4, 2), (4, -1), colors.HexColor('#fef3c7')),
+            ('BACKGROUND', (4, 2), (4, -1), colors.HexColor('#ffedd5')),
+            ('TEXTCOLOR', (4, 2), (4, -1), colors.HexColor("#f9f6f5")),
             ('FONTNAME', (4, 2), (4, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (4, 2), (4, -1), 5.5),
-            ('ALIGN', (4, 2), (4, -1), 'LEFT'),
-            ('VALIGN', (4, 2), (4, -1), 'MIDDLE'),
-            
-            # Usage rows highlighting
-            ('BACKGROUND', (1, 6), (2, 8), colors.HexColor('#fee2e2')),
-            ('TEXTCOLOR', (1, 6), (2, 8), COLOR_DANGER),
-            ('FONTNAME', (1, 6), (2, 8), 'Helvetica-Bold'),
-            
-            # Closing stock highlighting
-            ('BACKGROUND', (1, -1), (2, -1), colors.HexColor('#d1fae5')),
-            ('TEXTCOLOR', (1, -1), (2, -1), COLOR_SUCCESS),
-            ('FONTNAME', (1, -1), (2, -1), 'Helvetica-Bold'),
-            
-            # Data formatting
-            ('FONTSIZE', (1, 2), (2, -1), 5.5),
-            ('FONTSIZE', (5, 2), (7, -1), 5.5),
+
+            # Numbers alignment
             ('ALIGN', (1, 2), (2, -1), 'CENTER'),
             ('ALIGN', (5, 2), (7, -1), 'CENTER'),
-            ('VALIGN', (1, 2), (7, -1), 'MIDDLE'),
-            
+
             # Grid
-            ('GRID', (0, 0), (2, -1), 0.3, colors.HexColor('#d1d5db')),
-            ('GRID', (4, 0), (7, -1), 0.3, colors.HexColor('#d1d5db')),
-            ('LINEAFTER', (2, 0), (2, -1), 2, colors.white),
-            ('LINEAFTER', (3, 0), (3, -1), 2, colors.white),
-            
-            # ✅ Padding - more space for first column
-            ('LEFTPADDING', (0, 0), (0, -1), 4),  # Extra padding for first column
-            ('RIGHTPADDING', (0, 0), (0, -1), 2),
-            ('LEFTPADDING', (1, 0), (-1, -1), 2),  # Normal padding for other columns
-            ('RIGHTPADDING', (1, 0), (-1, -1), 2),
+            ('GRID', (0, 0), (2, -1), 0.3, COLOR_ACCENT),
+            ('GRID', (4, 0), (7, -1), 0.3, COLOR_ACCENT),
+
+            # Padding
+            ('LEFTPADDING', (0, 0), (-1, -1), 3),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 3),
             ('TOPPADDING', (0, 0), (-1, -1), 3),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ]))

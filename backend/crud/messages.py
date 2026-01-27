@@ -3,6 +3,7 @@ from models import MessageDB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 from datetime import datetime
+from utils.timezone_utils import now_ist
 
 async def create_message(db: AsyncSession, username: str, content: str):
     msg = MessageDB(username=username, content=content)

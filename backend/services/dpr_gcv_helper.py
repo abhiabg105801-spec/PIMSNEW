@@ -7,6 +7,7 @@ UPDATED: Uses DMEntryDB table with broad_area column for Unit-1/Unit-2 filtering
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from datetime import date
+from utils.timezone_utils import now_ist
 from dm.dm_models import DMEntryDB  # ✅ Correct model name
 from typing import Dict, Optional
 import logging

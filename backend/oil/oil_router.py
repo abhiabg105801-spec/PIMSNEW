@@ -13,6 +13,7 @@ from .oil_crud import (
     get_tank_history
 )
 from datetime import datetime
+from utils.timezone_utils import now_ist
 
 router = APIRouter(prefix="/api/fuel", tags=["Fuel Management"])
 
@@ -33,7 +34,7 @@ async def get_tank_status(
             return TankStatusResponse(
                 tanks=[],
                 total_kl=0.0,
-                last_updated=datetime.now()
+                last_updated=now_ist()
             )
         
         total_kl = sum(t.current_kl for t in tanks)
@@ -41,7 +42,7 @@ async def get_tank_status(
         return TankStatusResponse(
             tanks=tanks,
             total_kl=round(total_kl, 2),
-            last_updated=datetime.now()
+            last_updated=now_ist()
         )
     except Exception as e:
         print(f"Error in get_tank_status: {str(e)}")

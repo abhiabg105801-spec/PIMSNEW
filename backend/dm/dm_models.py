@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String, Date, Time, Float, DateTime, Text
 
 from datetime import datetime
+from utils.timezone_utils import now_ist
 from database import Base
 
 class DMEntryDB(Base):
@@ -27,4 +28,4 @@ class DMEntryDB(Base):
     value = Column(Float)
     remarks = Column(Text)
 
-    uploaded_at = Column(DateTime, default=datetime.now)
+    uploaded_at = Column(DateTime, default=now_ist)

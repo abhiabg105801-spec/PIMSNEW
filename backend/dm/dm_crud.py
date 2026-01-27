@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
 from datetime import datetime
+from utils.timezone_utils import now_ist
 from .dm_models import DMEntryDB
 
 # =======================================================

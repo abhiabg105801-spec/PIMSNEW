@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String, Float, Date, Time, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from datetime import datetime
+from utils.timezone_utils import now_ist
 from database import Base
 
 
@@ -17,7 +18,7 @@ class ChemicalMasterDB(Base):
     minimum_stock = Column(Float, default=0)
     unit_cost = Column(Float, default=0)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=now_ist)
 
     transactions = relationship(
         "ChemicalStockTxnDB",

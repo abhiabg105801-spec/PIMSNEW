@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from datetime import datetime
+from utils.timezone_utils import now_ist
 
 class MessageCreate(BaseModel):
     content: str

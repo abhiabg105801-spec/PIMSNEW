@@ -2,6 +2,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, func
 from datetime import date, timedelta
+from utils.timezone_utils import now_ist
 from .oil_models import FuelTank, OilUnloading, FuelConsumption
 
 class LDOStockCalculator:

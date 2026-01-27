@@ -10,7 +10,7 @@ from datetime import date
 from typing import Optional, List
 import logging
 from collections import defaultdict
-
+from utils.timezone_utils import now_ist
 from database import get_db
 from models import UserDB, KPIRecordDB
 from auth import get_current_user

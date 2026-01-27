@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field, computed_field
 from datetime import date, time, datetime
+from utils.timezone_utils import now_ist
 from typing import Optional
 
 # ==================== UNLOADING ====================

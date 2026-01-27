@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from datetime import date, datetime, timezone
+from utils.timezone_utils import now_ist
 from typing import List, Dict, Any
 
 from database import get_db
@@ -193,7 +194,7 @@ async def submit_readings(
                 existing.reading_value = today_val
                 existing.adjust_value = adjust
                 existing.difference_value = diff
-                existing.updated_at = datetime.now(timezone.utc)
+                existing.updated_at = now_ist()
                 existing.username = username
         else:
             value_changed = True
@@ -205,8 +206,8 @@ async def submit_readings(
                     adjust_value=adjust,
                     difference_value=diff,
                     username=username,
-                    created_at=datetime.now(timezone.utc),
-                    updated_at=datetime.now(timezone.utc),
+                    created_at=now_ist(),
+                    updated_at=now_ist(),
                 )
             )
         
@@ -273,13 +274,14 @@ async def save_manual_kpis(
     
     updated_count = 0
     unchanged_count = 0
+    created_count = 0
     
     for k in kpis:
         kpi_name = k["name"]
         kpi_value = float(k["value"])
         kpi_unit = k.get("unit")
         
-        # Check if this KPI exists and if value changed
+        # Check if this KPI exists
         stmt = select(KPIRecordDB).where(
             KPIRecordDB.report_date == reading_date,
             KPIRecordDB.kpi_type == "manual",
@@ -301,7 +303,7 @@ async def save_manual_kpis(
             existing.kpi_value = kpi_value
             existing.unit = kpi_unit
             existing.username = username
-            existing.updated_at = datetime.now(timezone.utc)
+            existing.updated_at = now_ist()
             logger.info(f"   ✏️  Updated: {kpi_name} = {kpi_value}")
             updated_count += 1
         else:
@@ -314,72 +316,62 @@ async def save_manual_kpis(
                 kpi_value=kpi_value,
                 unit=kpi_unit,
                 username=username,
-                created_at=datetime.now(timezone.utc),
-                updated_at=datetime.now(timezone.utc),
+                created_at=now_ist(),
+                updated_at=now_ist(),
             )
             db.add(record)
             logger.info(f"   ➕ Created: {kpi_name} = {kpi_value}")
-            updated_count += 1
+            created_count += 1
     
     await db.commit()
     
-    logger.info(f"✅ Manual KPI save: {updated_count} updated, {unchanged_count} unchanged")
+    logger.info(f"✅ Manual KPI save: {created_count} created, {updated_count} updated, {unchanged_count} unchanged")
     
     return {
-        "message": f"Manual KPIs saved: {updated_count} updated",
+        "message": f"Manual KPIs saved: {created_count + updated_count} saved",
+        "created": created_count,
         "updated": updated_count,
         "unchanged": unchanged_count
     }
 
 
-@router.post("/kpi/manual")
-async def save_manual_kpis(
-    payload: dict = Body(...),
+@router.get("/kpi/manual")
+async def get_manual_kpis(
+    date: str = Query(...),
+    unit: str = Query(...),
     db: AsyncSession = Depends(get_db),
-    current_user: UserDB = Depends(get_current_user),
+    current_user: UserDB = Depends(get_current_user)
 ):
     """
-    Save manual KPIs
-    ✅ These are stored separately and don't trigger recalculation
+    Get manual KPIs for a specific date and unit
+    ✅ Returns with metadata (username, updated_at)
     """
     
-    reading_date = parse_iso_date(payload["date"])
-    plant = payload["plant_name"]
-    kpis = payload.get("kpis", [])
-    username = current_user.username or current_user.full_name
+    report_date = parse_iso_date(date)
     
-    logger.info(f"📝 Saving manual KPIs: {plant} on {reading_date}")
-    
-    # Delete existing manual KPIs for this unit/date
-    from sqlalchemy import delete
-    delete_stmt = delete(KPIRecordDB).where(
-        KPIRecordDB.report_date == reading_date,
+    stmt = select(KPIRecordDB).where(
+        KPIRecordDB.report_date == report_date,
         KPIRecordDB.kpi_type == "manual",
-        KPIRecordDB.plant_name == plant
+        KPIRecordDB.plant_name == unit
     )
-    await db.execute(delete_stmt)
-    await db.flush()
     
-    # Insert new manual KPIs
-    for k in kpis:
-        record = KPIRecordDB(
-            report_date=reading_date,
-            kpi_type="manual",
-            plant_name=plant,
-            kpi_name=k["name"],
-            kpi_value=float(k["value"]),
-            unit=k.get("unit"),
-            username=username,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
-        )
-        db.add(record)
+    result = await db.execute(stmt)
+    rows = result.scalars().all()
     
-    await db.commit()
+    kpis = []
+    for r in rows:
+        kpis.append({
+            "kpi_name": r.kpi_name,
+            "kpi_value": r.kpi_value,
+            "unit": r.unit,
+            "username": r.username,
+            "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        })
     
-    logger.info(f"✅ Saved {len(kpis)} manual KPIs")
+    logger.info(f"📖 Retrieved {len(kpis)} manual KPIs for {unit} on {report_date}")
     
-    return {"message": "Manual KPIs saved successfully"}
+    return {"kpis": kpis}
 
 
 @router.get("/kpi/generation")

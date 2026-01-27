@@ -3,6 +3,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, and_, or_
 from datetime import datetime, date, time, timedelta
+from utils.timezone_utils import now_ist
 from pathlib import Path
 import shutil
 import io
@@ -83,7 +84,7 @@ async def create_shutdown_record(
     # Async File Write
     rca_path = None
     if rca_file:
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        ts = now_ist().strftime("%Y%m%d_%H%M%S")
         safe_name = "".join(c if c.isalnum() else "_" for c in rca_file.filename)
         fname = f"{ts}_{safe_name}"
         dest = UPLOAD_DIR / fname
@@ -107,7 +108,7 @@ async def create_shutdown_record(
         restoration_sequence=restoration_sequence,
         notification_no=notification_no,
         why_why_done=why_why_done,
-        why_why_done_at=datetime.now() if why_why_done else None,
+        why_why_done_at=now_ist() if why_why_done else None,
         rca_file_path=rca_path
     )
 
@@ -201,13 +202,13 @@ async def edit_shutdown(
 
     if why_why_done and not record.why_why_done:
         record.why_why_done = True
-        record.why_why_done_at = datetime.now()
+        record.why_why_done_at = now_ist()
     elif not why_why_done:
         record.why_why_done = False
         record.why_why_done_at = None
 
     if rca_file:
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        ts = now_ist().strftime("%Y%m%d_%H%M%S")
         safe = "".join(c if c.isalnum() else "_" for c in rca_file.filename)
         fname = f"{ts}_{safe}"
         dest = UPLOAD_DIR / fname
@@ -387,7 +388,7 @@ async def get_shutdown_kpis(
 # For now, if we assume it's called periodically, we must filter strictly.
 
 async def check_auto_notifications(db: AsyncSession):
-    now = datetime.now()
+    now = now_ist()
     
     # We define a "Check Window" (e.g., outages created between 2 and 5 minutes ago)
     # This ensures we don't alert for hours-old outages repeatedly,

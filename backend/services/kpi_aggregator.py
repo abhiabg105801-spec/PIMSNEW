@@ -6,6 +6,7 @@ Handles different aggregation methods based on KPI configuration
 
 from typing import Dict, List, Any
 from datetime import date
+from utils.timezone_utils import now_ist
 import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession

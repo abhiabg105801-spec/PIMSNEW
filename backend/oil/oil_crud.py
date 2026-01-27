@@ -3,6 +3,7 @@ from sqlalchemy import select, and_, desc
 from .oil_models import OilUnloading, FuelConsumption, FuelTank, FuelTankHistory
 from .oil_schemas import OilUnloadingCreate, FuelConsumptionCreate, FuelTankUpdate
 from datetime import datetime
+from utils.timezone_utils import now_ist
 
 # ==================== TANK MANAGEMENT ====================
 

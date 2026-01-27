@@ -10,7 +10,7 @@ from sqlalchemy import select, delete
 from datetime import date, datetime, timezone
 from pydantic import BaseModel
 from typing import Dict, Optional, List
-
+from utils.timezone_utils import now_ist
 from database import get_db
 from models import UserDB, KPIOffsetDB
 from auth import get_current_user

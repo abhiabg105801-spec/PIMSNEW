@@ -1,5 +1,6 @@
 from pydantic import BaseModel, field_validator
 from datetime import date, datetime, time , timezone
+from utils.timezone_utils import now_ist
 from typing import Optional,List
 import enum
 
@@ -56,7 +57,7 @@ class ShutdownRecordDB(Base):
     rca_file_path = Column(String, nullable=True)
     
     # ✅ CHANGED: Uses server PC time
-    uploaded_at = Column(DateTime, default=datetime.now)
+    uploaded_at = Column(DateTime, default=now_ist)
 
     # ---------------- SYNCHRONISATION DETAILS ----------------
     sync_datetime = Column(DateTime, nullable=True)
@@ -163,7 +164,7 @@ class MessageDB(Base):
     pinned_at = Column(DateTime, nullable=True)
     
     # ✅ CHANGED: Uses server PC time
-    created_at = Column(DateTime, default=datetime.now)
+    created_at = Column(DateTime, default=now_ist)
 
 
 # ... [UserCreate, UserLogin, UserOut, Token, PermissionOut classes remain unchanged] ...
@@ -210,8 +211,8 @@ class TotalizerReadingDB(Base):
     
     # ✅ NEW: Track who created/updated and when
     username = Column(String, nullable=True)  # Username of who created/updated
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    created_at = Column(DateTime, default=now_ist)
+    updated_at = Column(DateTime, default=now_ist, onupdate=now_ist)
 
     __table_args__ = (
         UniqueConstraint(
@@ -234,8 +235,8 @@ class KPIRecordDB(Base):
 
     # ✅ NEW: Track who created/updated and when
     username = Column(String, nullable=True)  # Username of who created/updated
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    created_at = Column(DateTime, default=now_ist)
+    updated_at = Column(DateTime, default=now_ist, onupdate=now_ist)
 
     __table_args__ = (
         UniqueConstraint(
@@ -307,7 +308,7 @@ class TotalizerConfigDB(Base):
     
     # Audit trail
     configured_by = Column(String, nullable=False)
-    configured_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    configured_at = Column(DateTime, default=now_ist())
     
     __table_args__ = (
         Index("idx_totalizer_date", "totalizer_id", "effective_date"),
@@ -331,8 +332,8 @@ class TotalizerMetadataDB(Base):
     last_reset_date = Column(Date, nullable=True)
     
     # Audit
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, default=now_ist)
+    updated_at = Column(DateTime, default=now_ist, onupdate=now_ist)
 
 # models.py
 
@@ -364,7 +365,7 @@ class KPIOffsetDB(Base):
     
     # Audit trail
     configured_by = Column(String, nullable=False)
-    configured_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    configured_at = Column(DateTime, default=now_ist())
     
     __table_args__ = (
         UniqueConstraint(
@@ -383,5 +384,5 @@ class DPRRemarksDB(Base):
     remarks = Column(Text, nullable=False)
     
     created_by = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    created_at = Column(DateTime, default=now_ist)
+    updated_at = Column(DateTime, default=now_ist, onupdate=now_ist)

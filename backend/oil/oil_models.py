@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String, Float, Date, Time, DateTime, Boolean
 from sqlalchemy.sql import func
 from database import Base
+from utils.timezone_utils import now_ist
 
 class OilUnloading(Base):
     __tablename__ = "oil_unloading"
@@ -60,8 +61,8 @@ class OilUnloading(Base):
     delay_reason = Column(String)
     remarks = Column(String)
     
-    created_at = Column(DateTime, server_default=func.now())
-    updated_at = Column(DateTime, onupdate=func.now())
+    created_at = Column(DateTime, default=now_ist)
+    updated_at = Column(DateTime, default=now_ist, onupdate=now_ist)
 
 
 class FuelConsumption(Base):

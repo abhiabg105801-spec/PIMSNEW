@@ -197,7 +197,9 @@ export default function TotalizerEntryPage({ auth }) {
   
   const [manualKPI, setManualKPI] = useState(JSON.parse(JSON.stringify(initialManualKPI)));
   const [originalManualKPI, setOriginalManualKPI] = useState(JSON.parse(JSON.stringify(initialManualKPI)));
-  
+  const [manualKPIMetadata, setManualKPIMetadata] = useState({}); // ✅ ADD THIS LINE
+  const [showManualKPIPopup, setShowManualKPIPopup] = useState(false); // ✅ ADD THIS LINE
+  const [manualKPIPopupData, setManualKPIPopupData] = useState(null); // ✅ ADD THIS LINE
   const manualUnits = {
     "Unit-1": { stack_emission: "mg/Nm3", Approx_COP: "Rs" },
     "Unit-2": { stack_emission: "mg/Nm3", Approx_COP: "Rs" },
@@ -793,43 +795,87 @@ updateField(id, "adjust", adjust);
 setShowAdjustPopup(false);
 setAdjustPopupRecord(null);
 };
-const loadManualKPIForActiveTab = useCallback(async () => {
-try {
-const r = await api.get("/kpi/manual", {
-params: { date: reportDate, unit: activeTab },
-});
-  const fetched = {};
-  (r.data?.kpis || []).forEach((k) => {
-    const name = k.kpi_name || k.kpi;
-    const value = k.kpi_value ?? k.value;
-    if (name) fetched[name] = value;
+
+const handleManualKPIClick = (fieldName) => {
+  const currentValue = manualKPI[activeTab]?.[fieldName] ?? "";
+  const metadata = manualKPIMetadata[activeTab]?.[fieldName] || {};
+  
+  setManualKPIPopupData({
+    fieldName,
+    displayName: fieldName.replace(/_/g, " ").toUpperCase(),
+    value: currentValue,
+    unit: manualUnits[activeTab]?.[fieldName] || "",
+    lastUpdated: metadata.lastUpdated,
+    updatedBy: metadata.updatedBy,
   });
+  
+  setShowManualKPIPopup(true);
+};
 
-  const loadedKPIs = {
-    ...(initialManualKPI[activeTab] || {}),
-    ...fetched,
-  };
+const saveManualKPIFromPopup = () => {
+  if (!manualKPIPopupData) return;
+  
+  updateManualField(activeTab, manualKPIPopupData.fieldName, manualKPIPopupData.value);
+  setShowManualKPIPopup(false);
+  setManualKPIPopupData(null);
+};
+const loadManualKPIForActiveTab = useCallback(async () => {
+  try {
+    const r = await api.get("/kpi/manual", {
+      params: { date: reportDate, unit: activeTab },
+    });
+    
+    const fetched = {};
+    const metaData = {}; // ✅ Track metadata
+    
+    (r.data?.kpis || []).forEach((k) => {
+      const name = k.kpi_name || k.kpi;
+      const value = k.kpi_value ?? k.value;
+      if (name) {
+        fetched[name] = value;
+        // ✅ Store metadata
+        metaData[name] = {
+          lastUpdated: k.updated_at,
+          updatedBy: k.username || k.updated_by,
+        };
+      }
+    });
 
-  setManualKPI((prev) => ({
-    ...prev,
-    [activeTab]: loadedKPIs,
-  }));
+    const loadedKPIs = {
+      ...(initialManualKPI[activeTab] || {}),
+      ...fetched,
+    };
 
-  setOriginalManualKPI((prev) => ({
-    ...prev,
-    [activeTab]: { ...loadedKPIs },
-  }));
-} catch {
-  setManualKPI((prev) => ({
-    ...prev,
-    [activeTab]: { ...(initialManualKPI[activeTab] || {}) },
-  }));
-  setOriginalManualKPI((prev) => ({
-    ...prev,
-    [activeTab]: { ...(initialManualKPI[activeTab] || {}) },
-  }));
-}
-}, [api, activeTab, reportDate]);
+    setManualKPI((prev) => ({
+      ...prev,
+      [activeTab]: loadedKPIs,
+    }));
+
+    setOriginalManualKPI((prev) => ({
+      ...prev,
+      [activeTab]: { ...loadedKPIs },
+    }));
+    
+    // ✅ Set metadata
+    setManualKPIMetadata((prev) => ({
+      ...prev,
+      [activeTab]: metaData,
+    }));
+    
+  } catch (err) {
+    console.error("Load manual KPI error:", err);
+    setManualKPI((prev) => ({
+      ...prev,
+      [activeTab]: { ...(initialManualKPI[activeTab] || {}) },
+    }));
+    setOriginalManualKPI((prev) => ({
+      ...prev,
+      [activeTab]: { ...(initialManualKPI[activeTab] || {}) },
+    }));
+  }
+}, [api, activeTab, reportDate, initialManualKPI]);
+
+
 const loadSavedEnergyKPIs = useCallback(async () => {
 try {
 const r = await api.get("/kpi/auto", {
@@ -1437,36 +1483,55 @@ return (
               </tr>
             </thead>
             <tbody>
-              {Object.entries(manualKPI[activeTab] || {}).map(([k, v]) => {
-                const isEditable = canEditManualKPI();
-                return (
-                  <tr key={k} className="border-b border-slate-200 hover:bg-amber-50/40 transition-colors group">
-                    <td className="px-2 py-1 font-semibold text-slate-700 relative">
-                      <span className="absolute left-0 top-0 h-full w-1 bg-transparent group-hover:bg-amber-500 transition-colors" />
-                      {k.replace(/_/g, " ").toUpperCase()}
-                    </td>
-                    <td className="px-2 py-1">
-                      <input
-                        type="number"
-                        value={v ?? ""}
-                        onChange={(e) => updateManualField(activeTab, k, e.target.value)}
-                        readOnly={!isEditable}
-                        className={`
-                          w-full px-2 py-1 text-left border rounded-lg font-mono font-semibold transition-all
-                          ${isEditable
-                            ? "bg-white border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
-                            : "bg-slate-200 text-slate-500 cursor-not-allowed border-slate-300"
-                          }
-                        `}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-left text-slate-600 font-medium">
-                      {manualUnits[activeTab]?.[k] || ""}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
+  {Object.entries(manualKPI[activeTab] || {}).map(([k, v]) => {
+    const isEditable = canEditManualKPI();
+    const metadata = manualKPIMetadata[activeTab]?.[k] || {}; // ✅ Get metadata
+    
+    return (
+      <tr 
+        key={k} 
+        className="border-b border-slate-200 hover:bg-amber-50/40 transition-colors group cursor-pointer"
+        onDoubleClick={() => isEditable && handleManualKPIClick(k)} // ✅ Add double-click
+      >
+        <td className="px-2 py-1 font-semibold text-slate-700 relative">
+          <span className="absolute left-0 top-0 h-full w-1 bg-transparent group-hover:bg-amber-500 transition-colors" />
+          {k.replace(/_/g, " ").toUpperCase()}
+        </td>
+        <td className="px-2 py-1">
+          <input
+            type="number"
+            value={v ?? ""}
+            onChange={(e) => updateManualField(activeTab, k, e.target.value)}
+            readOnly={!isEditable}
+            className={`
+              w-full px-2 py-1 text-left border rounded-lg font-mono font-semibold transition-all
+              ${isEditable
+                ? "bg-white border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
+                : "bg-slate-200 text-slate-500 cursor-not-allowed border-slate-300"
+              }
+            `}
+          />
+        </td>
+        <td className="px-4 py-3 text-left">
+          <div className="flex items-center gap-2">
+            <span className="text-slate-600 font-medium">
+              {manualUnits[activeTab]?.[k] || ""}
+            </span>
+            {/* ✅ Show info icon if data exists */}
+            {metadata.lastUpdated && (
+              <span 
+                title={`Last updated: ${new Date(metadata.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}\nBy: ${metadata.updatedBy || 'Unknown'}`}
+                className="text-[9px] text-purple-600 font-bold cursor-help"
+              >
+                ℹ️
+              </span>
+            )}
+          </div>
+        </td>
+      </tr>
+    );
+  })}
+</tbody>
           </table>
         </div>
       </div>
@@ -1505,6 +1570,60 @@ return (
 
   {renderConfirmPopup()}
   {renderAdjustPopup()}
+
+  {showManualKPIPopup && manualKPIPopupData && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 font-['Inter',sans-serif]">
+    <div className="bg-white rounded-xl w-full max-w-md p-6 shadow-2xl">
+      <h4 className="text-lg font-bold mb-4 text-slate-800">Edit Manual KPI</h4>
+      
+      <div className="space-y-4">
+        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+          <div className="text-xs text-slate-500 font-semibold mb-1">Parameter</div>
+          <div className="font-semibold text-slate-900">{manualKPIPopupData.displayName}</div>
+        </div>
+
+        {manualKPIPopupData.lastUpdated && (
+          <div className="p-3 bg-purple-50 rounded-lg border border-purple-200">
+            <div className="text-xs text-purple-700 font-semibold mb-1">Last Updated</div>
+            <div className="text-sm text-purple-900">
+              <div>{new Date(manualKPIPopupData.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</div>
+              <div className="font-semibold">by {manualKPIPopupData.updatedBy || "Unknown"}</div>
+            </div>
+          </div>
+        )}
+
+        <div>
+          <label className="text-xs text-slate-600 font-semibold block mb-2">
+            Value {manualKPIPopupData.unit && <span className="text-purple-600">({manualKPIPopupData.unit})</span>}
+          </label>
+          <input
+            type="number"
+            step="0.001"
+            value={manualKPIPopupData.value}
+            onChange={(e) => setManualKPIPopupData((p) => ({ ...p, value: e.target.value === "" ? "" : parseFloat(e.target.value) }))}
+            className="w-full px-4 py-3 border border-slate-300 rounded-lg mt-1 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none font-mono text-lg font-semibold"
+            autoFocus
+          />
+        </div>
+      </div>
+
+      <div className="mt-6 flex justify-end space-x-3">
+        <button 
+          onClick={() => setShowManualKPIPopup(false)} 
+          className="px-5 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold hover:bg-slate-50 transition-colors"
+        >
+          Cancel
+        </button>
+        <button 
+          onClick={saveManualKPIFromPopup} 
+          className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-purple-700 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-800 shadow-lg transition-all"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 </div>
 );
 }

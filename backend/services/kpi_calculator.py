@@ -6,6 +6,7 @@ All KPI calculations happen here - ONE source of truth
 
 from typing import Dict, Any
 from datetime import date, datetime, timedelta, time as dt_time
+from utils.timezone_utils import now_ist
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 

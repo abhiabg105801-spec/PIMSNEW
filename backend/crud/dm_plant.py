@@ -3,6 +3,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from datetime import datetime, time as dt_time
+from utils.timezone_utils import now_ist
 
 from models import DMPlantEntryDB
 from models import ChemicalParamEntryDB

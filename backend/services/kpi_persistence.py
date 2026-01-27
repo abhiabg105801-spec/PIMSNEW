@@ -4,6 +4,7 @@ Smart KPI persistence - only updates changed KPIs
 """
 
 from datetime import datetime, timezone, date
+from utils.timezone_utils import now_ist
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import Dict, Any, Set
@@ -84,7 +85,7 @@ async def smart_save_kpis_to_db(
             if existing:
                 existing.kpi_value = kpi_value_float
                 existing.username = username
-                existing.updated_at = datetime.now(timezone.utc)
+                existing.updated_at = now_ist()
                 logger.info(f"   ✏️  Updated: {kpi_full_name} = {kpi_value_float:.3f}")
             else:
                 record = KPIRecordDB(
@@ -94,8 +95,8 @@ async def smart_save_kpis_to_db(
                     kpi_name=kpi_name,
                     kpi_value=kpi_value_float,
                     username=username,
-                    created_at=datetime.now(timezone.utc),
-                    updated_at=datetime.now(timezone.utc),
+                    created_at=now_ist(),
+                    updated_at=now_ist(),
                 )
                 db.add(record)
                 logger.info(f"   ➕ Created: {kpi_full_name} = {kpi_value_float:.3f}")
