@@ -1,9 +1,8 @@
 # oil_kpi_calculator.py
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, func, extract
-from datetime import datetime, date, timedelta
+from sqlalchemy import select, and_, func
+from datetime import date, timedelta
 from .oil_models import FuelTank, OilUnloading, FuelConsumption
-from typing import Dict, Any
 
 class LDOStockCalculator:
     """Calculate LDO stock data for DPR with monthly and yearly aggregations"""
@@ -13,72 +12,57 @@ class LDOStockCalculator:
         self.plant = "JSLO"
         self.oil_type = "LDO"
     
-async def get_stock_for_date(self, report_date: date) -> dict:
-    """Get complete LDO stock data with unit-wise AND tank-wise breakdown"""
-    try:
-        tanks = await self._get_tanks()
-        tank1 = tanks[0] if len(tanks) > 0 else None
-        tank2 = tanks[1] if len(tanks) > 1 else None
-        
-        # Calculate daily, monthly, yearly for tanks
-        tank1_daily = await self._calculate_daily_stock(tank1, report_date) if tank1 else {}
-        tank2_daily = await self._calculate_daily_stock(tank2, report_date) if tank2 else {}
-        
-        tank1_monthly = await self._calculate_monthly_stock(tank1, report_date) if tank1 else {}
-        tank2_monthly = await self._calculate_monthly_stock(tank2, report_date) if tank2 else {}
-        
-        tank1_yearly = await self._calculate_yearly_stock(tank1, report_date) if tank1 else {}
-        tank2_yearly = await self._calculate_yearly_stock(tank2, report_date) if tank2 else {}
-        
-        # ✅ Get usage by UNIT and TANK (day)
-        unit1_tank1_day = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-1", report_date, report_date)
-        unit1_tank2_day = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-2", report_date, report_date)
-        unit2_tank1_day = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-1", report_date, report_date)
-        unit2_tank2_day = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-2", report_date, report_date)
-        
-        # Month
-        month_start = report_date.replace(day=1)
-        unit1_tank1_month = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-1", month_start, report_date)
-        unit1_tank2_month = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-2", month_start, report_date)
-        unit2_tank1_month = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-1", month_start, report_date)
-        unit2_tank2_month = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-2", month_start, report_date)
-        
-        # Year
-        year_start = self._get_financial_year_start(report_date)
-        unit1_tank1_year = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-1", year_start, report_date)
-        unit1_tank2_year = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-2", year_start, report_date)
-        unit2_tank1_year = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-1", year_start, report_date)
-        unit2_tank2_year = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-2", year_start, report_date)
-        
-        return {
-            "tank1": {
-                "initial_stock": tank1_daily.get("initial_stock", 0),
-                "receipt_today": tank1_daily.get("receipt", 0),
-                "receipt_month": tank1_monthly.get("total_receipt", 0),
-                "receipt_year": tank1_yearly.get("total_receipt", 0),
-                "closing_stock": tank1_daily.get("closing_stock", 0),
-            },
+    async def get_stock_for_date(self, report_date: date) -> dict:
+        """Get complete LDO stock data with unit-wise AND tank-wise breakdown"""
+        try:
+            tanks = await self._get_tanks()
+            tank1 = tanks[0] if len(tanks) > 0 else None
+            tank2 = tanks[1] if len(tanks) > 1 else None
             
-            "tank2": {
-                "initial_stock": tank2_daily.get("initial_stock", 0),
-                "receipt_today": tank2_daily.get("receipt", 0),
-                "receipt_month": tank2_monthly.get("total_receipt", 0),
-                "receipt_year": tank2_yearly.get("total_receipt", 0),
-                "closing_stock": tank2_daily.get("closing_stock", 0),
-            },
+            # Calculate daily, monthly, yearly for tanks
+            tank1_daily = await self._calculate_daily_stock(tank1, report_date) if tank1 else {}
+            tank2_daily = await self._calculate_daily_stock(tank2, report_date) if tank2 else {}
             
-            # ✅ Usage Data with UNIT and TANK breakdown
-            "usage": {
-                # Day - by unit and tank
+            tank1_monthly = await self._calculate_monthly_stock(tank1, report_date) if tank1 else {}
+            tank2_monthly = await self._calculate_monthly_stock(tank2, report_date) if tank2 else {}
+            
+            tank1_yearly = await self._calculate_yearly_stock(tank1, report_date) if tank1 else {}
+            tank2_yearly = await self._calculate_yearly_stock(tank2, report_date) if tank2 else {}
+            
+            # ✅ Get usage by UNIT and TANK - DAY
+            unit1_tank1_day = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-1", report_date, report_date)
+            unit1_tank2_day = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-2", report_date, report_date)
+            unit2_tank1_day = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-1", report_date, report_date)
+            unit2_tank2_day = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-2", report_date, report_date)
+            
+            print(f"DEBUG Day Usage - Unit1-Tank1: {unit1_tank1_day}, Unit1-Tank2: {unit1_tank2_day}")
+            print(f"DEBUG Day Usage - Unit2-Tank1: {unit2_tank1_day}, Unit2-Tank2: {unit2_tank2_day}")
+            
+            # Month
+            month_start = report_date.replace(day=1)
+            unit1_tank1_month = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-1", month_start, report_date)
+            unit1_tank2_month = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-2", month_start, report_date)
+            unit2_tank1_month = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-1", month_start, report_date)
+            unit2_tank2_month = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-2", month_start, report_date)
+            
+            # Year
+            year_start = self._get_financial_year_start(report_date)
+            unit1_tank1_year = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-1", year_start, report_date)
+            unit1_tank2_year = await self._get_usage_by_unit_and_tank("Unit-1", "Tank-2", year_start, report_date)
+            unit2_tank1_year = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-1", year_start, report_date)
+            unit2_tank2_year = await self._get_usage_by_unit_and_tank("Unit-2", "Tank-2", year_start, report_date)
+            
+            usage_data = {
+                # ✅ Day - by unit and tank (individual values)
                 "unit1_tank1_day": unit1_tank1_day,
                 "unit1_tank2_day": unit1_tank2_day,
                 "unit2_tank1_day": unit2_tank1_day,
                 "unit2_tank2_day": unit2_tank2_day,
                 
-                # Day - tank totals
-                "tank1_total_day": unit1_tank1_day + unit2_tank1_day,
-                "tank2_total_day": unit1_tank2_day + unit2_tank2_day,
-                "total_day": unit1_tank1_day + unit1_tank2_day + unit2_tank1_day + unit2_tank2_day,
+                # Day - tank totals (sum of both units per tank)
+                "tank1_total_day": round(unit1_tank1_day + unit2_tank1_day, 2),
+                "tank2_total_day": round(unit1_tank2_day + unit2_tank2_day, 2),
+                "total_day": round(unit1_tank1_day + unit1_tank2_day + unit2_tank1_day + unit2_tank2_day, 2),
                 
                 # Month - by unit and tank
                 "unit1_tank1_month": unit1_tank1_month,
@@ -87,9 +71,9 @@ async def get_stock_for_date(self, report_date: date) -> dict:
                 "unit2_tank2_month": unit2_tank2_month,
                 
                 # Month - tank totals
-                "tank1_total_month": unit1_tank1_month + unit2_tank1_month,
-                "tank2_total_month": unit1_tank2_month + unit2_tank2_month,
-                "total_month": unit1_tank1_month + unit1_tank2_month + unit2_tank1_month + unit2_tank2_month,
+                "tank1_total_month": round(unit1_tank1_month + unit2_tank1_month, 2),
+                "tank2_total_month": round(unit1_tank2_month + unit2_tank2_month, 2),
+                "total_month": round(unit1_tank1_month + unit1_tank2_month + unit2_tank1_month + unit2_tank2_month, 2),
                 
                 # Year - by unit and tank
                 "unit1_tank1_year": unit1_tank1_year,
@@ -98,35 +82,51 @@ async def get_stock_for_date(self, report_date: date) -> dict:
                 "unit2_tank2_year": unit2_tank2_year,
                 
                 # Year - tank totals
-                "tank1_total_year": unit1_tank1_year + unit2_tank1_year,
-                "tank2_total_year": unit1_tank2_year + unit2_tank2_year,
-                "total_year": unit1_tank1_year + unit1_tank2_year + unit2_tank1_year + unit2_tank2_year,
-            },
-        }
-        
-    except Exception as e:
-        print(f"Error calculating LDO stock: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return self._empty_stock_data()
-
-# ✅ Add this method
-async def _get_usage_by_unit_and_tank(self, unit: str, tank_name: str, start_date: date, end_date: date) -> float:
-    """Get usage for specific unit AND specific tank between dates"""
-    result = await self.db.execute(
-        select(func.coalesce(func.sum(FuelConsumption.kl_consumed), 0))
-        .where(
-            and_(
-                FuelConsumption.plant == self.plant,
-                FuelConsumption.oil_type == self.oil_type,
-                FuelConsumption.unit == unit,  # Filter by unit
-                FuelConsumption.tank_name == tank_name,  # Filter by tank
-                FuelConsumption.consumption_date >= start_date,
-                FuelConsumption.consumption_date <= end_date
-            )
-        )
-    )
-    return round(result.scalar() or 0.0, 2)
+                "tank1_total_year": round(unit1_tank1_year + unit2_tank1_year, 2),
+                "tank2_total_year": round(unit1_tank2_year + unit2_tank2_year, 2),
+                "total_year": round(unit1_tank1_year + unit1_tank2_year + unit2_tank1_year + unit2_tank2_year, 2),
+            }
+            
+            print(f"DEBUG Usage Data Structure: {usage_data}")
+            
+            return {
+                "tank1": {
+                    "initial_stock": tank1_daily.get("initial_stock", 0),
+                    "receipt_today": tank1_daily.get("receipt", 0),
+                    "receipt_month": tank1_monthly.get("total_receipt", 0),
+                    "receipt_year": tank1_yearly.get("total_receipt", 0),
+                    "closing_stock": tank1_daily.get("closing_stock", 0),
+                },
+                
+                "tank2": {
+                    "initial_stock": tank2_daily.get("initial_stock", 0),
+                    "receipt_today": tank2_daily.get("receipt", 0),
+                    "receipt_month": tank2_monthly.get("total_receipt", 0),
+                    "receipt_year": tank2_yearly.get("total_receipt", 0),
+                    "closing_stock": tank2_daily.get("closing_stock", 0),
+                },
+                
+                "usage": usage_data,
+                
+                "totals": {
+                    "initial_stock": (tank1_daily.get("initial_stock", 0) + 
+                                     tank2_daily.get("initial_stock", 0)),
+                    "receipt_today": (tank1_daily.get("receipt", 0) + 
+                                     tank2_daily.get("receipt", 0)),
+                    "receipt_month": (tank1_monthly.get("total_receipt", 0) + 
+                                     tank2_monthly.get("total_receipt", 0)),
+                    "receipt_year": (tank1_yearly.get("total_receipt", 0) + 
+                                    tank2_yearly.get("total_receipt", 0)),
+                    "closing_stock": (tank1_daily.get("closing_stock", 0) + 
+                                     tank2_daily.get("closing_stock", 0)),
+                }
+            }
+            
+        except Exception as e:
+            print(f"Error calculating LDO stock: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            return self._empty_stock_data()
     
     async def _get_tanks(self):
         """Get Tank-1 and Tank-2"""
@@ -160,7 +160,7 @@ async def _get_usage_by_unit_and_tank(self, unit: str, tank_name: str, start_dat
         # Get usage for this date
         usage = await self._get_usage_for_date(tank.tank_name, report_date, report_date)
         
-        # Calculate closing stock
+        # ✅ CORRECT FORMULA: Closing = Initial + Receipt - Usage
         closing_stock = initial_stock + receipt - usage
         
         return {
@@ -251,6 +251,7 @@ async def _get_usage_by_unit_and_tank(self, unit: str, tank_name: str, start_dat
         )
         total_consumption = consumption_result.scalar() or 0
         
+        # ✅ Closing = Receipts - Consumption
         return total_receipts - total_consumption
     
     async def _get_receipts_for_date(self, tank_name: str, start_date: date, end_date: date) -> float:
@@ -300,29 +301,50 @@ async def _get_usage_by_unit_and_tank(self, unit: str, tank_name: str, start_dat
         )
         return result.scalar() or 0.0
     
-    async def _get_usage_by_unit(
-        self,
-        unit: str,
-        start_date: date,
-        end_date: date
-    ) -> float:
-        """
-        Get LDO usage for a specific unit (Unit-1 / Unit-2)
-        between given dates
-        """
-        result = await self.db.execute(
-            select(func.coalesce(func.sum(FuelConsumption.kl_consumed), 0))
-            .where(
-                and_(
-                    FuelConsumption.plant == self.plant,
-                    FuelConsumption.oil_type == self.oil_type,
-                    FuelConsumption.unit == unit,
-                    FuelConsumption.consumption_date >= start_date,
-                    FuelConsumption.consumption_date <= end_date,
+    async def _get_usage_by_unit_and_tank(self, unit: str, tank_name: str, start_date: date, end_date: date) -> float:
+        """Get usage for specific unit AND specific tank between dates"""
+        try:
+            # First, check if any records exist for debugging
+            all_records = await self.db.execute(
+                select(FuelConsumption)
+                .where(
+                    and_(
+                        FuelConsumption.plant == self.plant,
+                        FuelConsumption.oil_type == self.oil_type,
+                        FuelConsumption.tank_name == tank_name,
+                        FuelConsumption.consumption_date >= start_date,
+                        FuelConsumption.consumption_date <= end_date
+                    )
                 )
             )
-        )
-        return round(result.scalar() or 0.0, 2)
+            all_recs = all_records.scalars().all()
+            print(f"DEBUG: Found {len(all_recs)} total consumption records for {tank_name} between {start_date} and {end_date}")
+            
+            for rec in all_recs:
+                print(f"  - Record ID {rec.id}: unit={rec.unit}, tank={rec.tank_name}, kl={rec.kl_consumed}, date={rec.consumption_date}")
+            
+            # Now get filtered by unit
+            result = await self.db.execute(
+                select(func.coalesce(func.sum(FuelConsumption.kl_consumed), 0))
+                .where(
+                    and_(
+                        FuelConsumption.plant == self.plant,
+                        FuelConsumption.oil_type == self.oil_type,
+                        FuelConsumption.unit == unit,  # Filter by unit
+                        FuelConsumption.tank_name == tank_name,  # Filter by tank
+                        FuelConsumption.consumption_date >= start_date,
+                        FuelConsumption.consumption_date <= end_date
+                    )
+                )
+            )
+            value = round(result.scalar() or 0.0, 2)
+            print(f"DEBUG: Unit={unit}, Tank={tank_name}, Usage={value}")
+            return value
+        except Exception as e:
+            print(f"Error in _get_usage_by_unit_and_tank: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            return 0.0
     
     def _empty_stock_data(self) -> dict:
         """Return empty stock data structure"""
@@ -342,14 +364,26 @@ async def _get_usage_by_unit_and_tank(self, unit: str, tank_name: str, start_dat
                 "closing_stock": 0,
             },
             "usage": {
-                "unit1_day": 0,
-                "unit2_day": 0,
+                "unit1_tank1_day": 0,
+                "unit1_tank2_day": 0,
+                "unit2_tank1_day": 0,
+                "unit2_tank2_day": 0,
+                "tank1_total_day": 0,
+                "tank2_total_day": 0,
                 "total_day": 0,
-                "unit1_month": 0,
-                "unit2_month": 0,
+                "unit1_tank1_month": 0,
+                "unit1_tank2_month": 0,
+                "unit2_tank1_month": 0,
+                "unit2_tank2_month": 0,
+                "tank1_total_month": 0,
+                "tank2_total_month": 0,
                 "total_month": 0,
-                "unit1_year": 0,
-                "unit2_year": 0,
+                "unit1_tank1_year": 0,
+                "unit1_tank2_year": 0,
+                "unit2_tank1_year": 0,
+                "unit2_tank2_year": 0,
+                "tank1_total_year": 0,
+                "tank2_total_year": 0,
                 "total_year": 0,
             },
             "totals": {

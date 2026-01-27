@@ -54,28 +54,28 @@ export default function Login({ onLogin }) {
   ];
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 relative overflow-hidden">
+    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 relative overflow-hidden py-4">
       
       {/* Animated Background Patterns */}
-      <div className="absolute inset-0 opacity-20">
+      <div className="absolute inset-0 opacity-30">
         <div className="absolute inset-0" style={{
-          backgroundImage: `radial-gradient(circle at 2px 2px, rgba(255,255,255,0.15) 1px, transparent 0)`,
+          backgroundImage: `radial-gradient(circle at 2px 2px, rgba(99, 102, 241, 0.1) 1px, transparent 0)`,
           backgroundSize: '40px 40px'
         }}></div>
       </div>
 
-      {/* Floating Orbs with Animation */}
-      <div className="absolute top-[-10%] right-[-5%] w-96 h-96 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float"></div>
-      <div className="absolute bottom-[-10%] left-[-5%] w-96 h-96 bg-gradient-to-br from-gray-600 to-gray-700 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float-delayed"></div>
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 bg-gradient-to-br from-orange-400 to-orange-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow"></div>
+      {/* Floating Orbs with Animation - Light Colors */}
+      <div className="absolute top-[-10%] right-[-5%] w-96 h-96 bg-gradient-to-br from-orange-200 to-orange-300 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-float"></div>
+      <div className="absolute bottom-[-10%] left-[-5%] w-96 h-96 bg-gradient-to-br from-blue-200 to-indigo-300 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-float-delayed"></div>
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 bg-gradient-to-br from-purple-200 to-pink-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-pulse-slow"></div>
 
       {/* Main Card */}
       <div className={`relative z-10 w-full max-w-4xl mx-4 transition-all duration-1000 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-        <div className="bg-white/10 backdrop-blur-2xl rounded-2xl shadow-2xl border border-white/20 overflow-hidden">
-          <div className="flex flex-col md:flex-row min-h-[480px]">
+        <div className="bg-white/80 backdrop-blur-2xl rounded-2xl shadow-2xl border border-white/60 overflow-hidden">
+          <div className="flex flex-col md:flex-row min-h-[420px]">
             
             {/* Left Panel - Features */}
-            <div className="hidden md:flex md:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-black relative overflow-hidden border-r border-white/10">
+            <div className="hidden md:flex md:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 relative overflow-hidden border-r border-gray-700/50">
               
               {/* Animated Grid Background */}
               <div className="absolute inset-0 opacity-10">
@@ -95,43 +95,43 @@ export default function Login({ onLogin }) {
               <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-orange-500 to-transparent animate-shimmer-delayed"></div>
 
               {/* Content */}
-              <div className="relative z-10 w-full p-8 flex flex-col justify-center">
+              <div className="relative z-10 w-full p-6 flex flex-col justify-center">
                 
                 {/* Header */}
-                <div className="mb-6 space-y-3">
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/30 backdrop-blur-sm">
+                <div className="mb-4 space-y-2">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 backdrop-blur-sm">
                     <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse"></div>
                     <span className="text-orange-400 text-[10px] font-bold tracking-wider">SYSTEM ONLINE</span>
                   </div>
                   
-                  <h3 className="text-3xl font-black text-white tracking-tight leading-tight">
+                  <h3 className="text-2xl font-black text-white tracking-tight leading-tight">
                     JSL-CPP
                     <br />
                     <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 animate-gradient">
                       PIMS
                     </span>
                   </h3>
-                  <p className="text-gray-400 text-xs font-medium max-w-sm leading-relaxed">
+                  <p className="text-gray-400 text-[11px] font-medium max-w-sm leading-relaxed">
                      Plant information management system
                   </p>
                 </div>
 
                 {/* Features List */}
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   {features.map((item, index) => (
                     <div 
                       key={index}
-                      className={`group flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm hover:bg-white/10 hover:border-orange-500/50 transition-all duration-500 hover:shadow-lg hover:shadow-orange-500/10 hover:-translate-x-2 cursor-pointer ${mounted ? 'animate-slide-in-left' : 'opacity-0'}`}
+                      className={`group flex items-center gap-2.5 p-2.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm hover:bg-white/10 hover:border-orange-500/50 transition-all duration-500 hover:shadow-lg hover:shadow-orange-500/10 hover:-translate-x-2 cursor-pointer ${mounted ? 'animate-slide-in-left' : 'opacity-0'}`}
                       style={{ animationDelay: `${index * 100}ms` }}
                     >
-                      <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500/20 to-orange-600/20 border border-orange-500/30 flex items-center justify-center group-hover:scale-110 group-hover:rotate-6 transition-transform duration-500">
-                        <item.icon className="w-5 h-5 text-orange-400 group-hover:text-orange-300" />
+                      <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-gradient-to-br from-orange-500/20 to-orange-600/20 border border-orange-500/30 flex items-center justify-center group-hover:scale-110 group-hover:rotate-6 transition-transform duration-500">
+                        <item.icon className="w-4 h-4 text-orange-400 group-hover:text-orange-300" />
                       </div>
                       <div>
-                        <h4 className="text-white font-bold text-xs tracking-wide group-hover:text-orange-300 transition-colors">
+                        <h4 className="text-white font-bold text-[11px] tracking-wide group-hover:text-orange-300 transition-colors">
                           {item.title}
                         </h4>
-                        <p className="text-gray-500 text-[10px] font-medium mt-0.5 group-hover:text-gray-400 transition-colors">
+                        <p className="text-gray-500 text-[10px] font-medium group-hover:text-gray-400 transition-colors">
                           {item.desc}
                         </p>
                       </div>
@@ -140,12 +140,12 @@ export default function Login({ onLogin }) {
                 </div>
 
                 {/* Bottom Accent */}
-                <div className="mt-6 pt-4 border-t border-white/10">
+                <div className="mt-4 pt-3 border-t border-white/10">
                   <div className="flex items-center gap-2 text-gray-500 text-[10px]">
                     <div className="flex -space-x-2">
-                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 border-2 border-gray-900"></div>
-                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-gray-400 to-gray-600 border-2 border-gray-900"></div>
-                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-orange-300 to-orange-500 border-2 border-gray-900"></div>
+                      <div className="w-5 h-5 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 border-2 border-gray-900"></div>
+                      <div className="w-5 h-5 rounded-full bg-gradient-to-br from-gray-400 to-gray-600 border-2 border-gray-900"></div>
+                      <div className="w-5 h-5 rounded-full bg-gradient-to-br from-orange-300 to-orange-500 border-2 border-gray-900"></div>
                     </div>
                     <span className="font-medium"></span>
                   </div>
@@ -154,44 +154,44 @@ export default function Login({ onLogin }) {
             </div>
 
             {/* Right Panel - Login Form */}
-            <div className="w-full md:w-1/2 p-6 md:p-8 flex flex-col justify-center bg-gradient-to-br from-white via-gray-50 to-gray-100 relative">
+            <div className="w-full md:w-1/2 p-5 md:p-6 flex flex-col justify-center bg-gradient-to-br from-white via-gray-50 to-blue-50/30 relative">
               
               {/* Top Accent Line */}
-              <div className="absolute top-0 right-0 w-full h-1 bg-gradient-to-r from-gray-500 via-orange-500 to-orange-600"></div>
+              <div className="absolute top-0 right-0 w-full h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500"></div>
 
               {/* Decorative Elements */}
-              <div className="absolute top-6 right-6 w-20 h-20 bg-gradient-to-br from-orange-500/10 to-transparent rounded-full blur-2xl"></div>
-              <div className="absolute bottom-6 left-6 w-24 h-24 bg-gradient-to-tr from-gray-500/10 to-transparent rounded-full blur-2xl"></div>
+              <div className="absolute top-6 right-6 w-20 h-20 bg-gradient-to-br from-orange-400/20 to-transparent rounded-full blur-2xl"></div>
+              <div className="absolute bottom-6 left-6 w-24 h-24 bg-gradient-to-tr from-blue-400/20 to-transparent rounded-full blur-2xl"></div>
 
               {/* Content */}
               <div className={`relative z-10 transition-all duration-1000 delay-300 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
                 
                 {/* Logo & Brand */}
-                <div className="mb-6">
-                  <div className="flex items-center gap-2.5 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/30">
-                      <span className="text-white font-black text-lg">J</span>
+                <div className="mb-4">
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/30">
+                      <span className="text-white font-black text-base">J</span>
                     </div>
                     <div>
-                      <h1 className="text-xl font-black text-gray-900 tracking-tight">JSL PIMS</h1>
-                      <p className="text-[10px] text-gray-500 font-semibold">Plant Information Management</p>
+                      <h1 className="text-lg font-black text-gray-900 tracking-tight">JSL PIMS</h1>
+                      <p className="text-[10px] text-gray-600 font-semibold">Plant Information Management</p>
                     </div>
                   </div>
                   
-                  <h2 className="text-2xl font-black text-gray-900 mb-1.5 tracking-tight">
+                  <h2 className="text-xl font-black text-gray-900 mb-1 tracking-tight">
                     Welcome <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-500 to-orange-600">Back</span>
                   </h2>
-                  <p className="text-gray-600 text-xs font-medium">
+                  <p className="text-gray-700 text-xs font-medium">
                     Sign in to access your dashboard
                   </p>
                 </div>
 
                 {/* Login Form */}
-                <div className="space-y-4">
+                <div className="space-y-3">
                   
                   {/* Username Field */}
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
                       <div className="w-1 h-3 bg-orange-500 rounded-full"></div>
                       User ID
                     </label>
@@ -201,7 +201,7 @@ export default function Login({ onLogin }) {
                         placeholder="Enter your ID"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        className="w-full px-3 py-2.5 bg-white border-2 border-gray-300 rounded-lg text-gray-900 placeholder-gray-400 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/20 transition-all outline-none font-semibold text-sm shadow-sm group-hover:border-gray-400"
+                        className="w-full px-3 py-2 bg-white border-2 border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/20 transition-all outline-none font-semibold text-sm shadow-sm group-hover:border-gray-400"
                         required
                       />
                       <div className="absolute inset-0 rounded-lg bg-gradient-to-r from-orange-500/0 via-orange-500/5 to-orange-500/0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
@@ -209,8 +209,8 @@ export default function Login({ onLogin }) {
                   </div>
 
                   {/* Password Field */}
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
                       <div className="w-1 h-3 bg-orange-500 rounded-full"></div>
                       Password
                     </label>
@@ -220,13 +220,13 @@ export default function Login({ onLogin }) {
                         placeholder="••••••••"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full px-3 py-2.5 bg-white border-2 border-gray-300 rounded-lg text-gray-900 placeholder-gray-400 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/20 transition-all outline-none font-semibold pr-10 text-sm shadow-sm group-hover:border-gray-400"
+                        className="w-full px-3 py-2 bg-white border-2 border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/20 transition-all outline-none font-semibold pr-10 text-sm shadow-sm group-hover:border-gray-400"
                         required
                       />
                       <button
                         type="button"
                         onClick={() => setShowPass(!showPass)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-orange-600 transition-colors"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-orange-600 transition-colors"
                       >
                         {showPass ? <EyeSlashIcon className="h-4 w-4"/> : <EyeIcon className="h-4 w-4"/>}
                       </button>
@@ -243,8 +243,8 @@ export default function Login({ onLogin }) {
                   )}
 
                   {/* Remember Me & Forgot Password */}
-                  <div className="flex items-center justify-between pt-1">
-                    <label className="flex items-center text-xs text-gray-700 cursor-pointer hover:text-gray-900 transition group">
+                  <div className="flex items-center justify-between pt-0.5">
+                    <label className="flex items-center text-xs text-gray-800 cursor-pointer hover:text-gray-900 transition group">
                       <input type="checkbox" className="mr-1.5 accent-orange-600 w-3.5 h-3.5 rounded border-gray-300 cursor-pointer" />
                       <span className="font-medium group-hover:text-orange-600 transition-colors">Remember me</span>
                     </label>
@@ -257,7 +257,7 @@ export default function Login({ onLogin }) {
                   <button
                     onClick={handleLogin}
                     disabled={loading}
-                    className="group relative w-full py-3 bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 hover:from-orange-500 hover:via-orange-600 hover:to-orange-500 text-white font-bold text-xs tracking-wider rounded-lg shadow-lg hover:shadow-2xl hover:shadow-orange-500/50 transform active:scale-[0.98] transition-all duration-300 overflow-hidden"
+                    className="group relative w-full py-2.5 bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 hover:from-orange-500 hover:via-orange-600 hover:to-orange-500 text-white font-bold text-xs tracking-wider rounded-lg shadow-lg hover:shadow-2xl hover:shadow-orange-500/50 transform active:scale-[0.98] transition-all duration-300 overflow-hidden"
                   >
                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                     <span className="relative flex items-center justify-center gap-2">
@@ -279,8 +279,8 @@ export default function Login({ onLogin }) {
                 </div>
 
                 {/* Security Badge */}
-                <div className="mt-5 pt-4 border-t border-gray-200">
-                  <div className="flex items-center justify-center gap-2 text-gray-500 text-[10px]">
+                <div className="mt-3 pt-3 border-t border-gray-300">
+                  <div className="flex items-center justify-center gap-2 text-gray-600 text-[10px]">
                     <svg className="w-3.5 h-3.5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                     </svg>
@@ -295,7 +295,7 @@ export default function Login({ onLogin }) {
       </div>
 
       {/* Footer */}
-      <div className="absolute bottom-6 text-gray-400 text-xs text-center w-full font-medium tracking-wider">
+      <div className="absolute bottom-4 text-gray-700 text-xs text-center w-full font-medium tracking-wider">
         © 2025 JSL Industries. All rights reserved.
       </div>
 
@@ -314,8 +314,8 @@ export default function Login({ onLogin }) {
         }
         
         @keyframes pulse-slow {
-          0%, 100% { opacity: 0.2; transform: scale(1); }
-          50% { opacity: 0.3; transform: scale(1.05); }
+          0%, 100% { opacity: 0.3; transform: scale(1); }
+          50% { opacity: 0.5; transform: scale(1.05); }
         }
         
         @keyframes shimmer {

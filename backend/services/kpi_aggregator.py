@@ -82,7 +82,22 @@ class KPIAggregator:
                     if value is not None:
                         values.append(float(value))
                 
-                # Perform aggregation
+                # ✅ Special handling for stack_emission in Station
+                # Stack emission for station should be None if no data
+                if kpi_name == "stack_emission" and unit == "Station":
+                    if not values:
+                        result[unit][kpi_name] = None
+                        continue
+                    # Filter out None/zero values for stack emission
+                    valid_values = [v for v in values if v is not None and v > 0]
+                    if not valid_values:
+                        result[unit][kpi_name] = None
+                        continue
+                    # Average of valid values only
+                    result[unit][kpi_name] = round(sum(valid_values) / len(valid_values), 2)
+                    continue
+                
+                # Perform aggregation for other KPIs
                 if not values:
                     result[unit][kpi_name] = None
                     continue
