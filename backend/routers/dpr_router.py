@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, time as dt_time
 from utils.timezone_utils import now_ist
 from typing import Dict, Any
 import logging
+from sqlalchemy.orm import Session
 
 from database import get_db
 from models import UserDB, ShutdownRecordDB, UnitInceptionMetricsDB, TotalizerReadingDB,KPIRecordDB,DPRRemarksDB 
@@ -601,3 +602,85 @@ async def save_dpr_kpis(
         "date": payload["date"],
         "remarks_saved": bool(remarks)
     }
+
+@router.get("/remarks")
+async def get_dpr_remarks(
+    date: str = Query(..., description="Date in YYYY-MM-DD format"),
+    current_user = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get remarks for a specific date"""
+    try:
+        report_date = datetime.strptime(date, "%Y-%m-%d").date()
+        
+        # Query using SQLAlchemy 2.0 style
+        stmt = select(DPRRemarksDB).where(DPRRemarksDB.report_date == report_date)
+        result = await db.execute(stmt)
+        remark = result.scalar_one_or_none()
+        
+        if not remark:
+            return {"remarks": ""}
+        
+        return {"remarks": remark.remarks}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+    except Exception as e:
+        logger.error(f"Error fetching remarks: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch remarks: {str(e)}")
+
+
+@router.post("/remarks/save")
+async def save_dpr_remarks(
+    payload: dict,
+    current_user = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Save or update remarks for a specific date"""
+    try:
+        date_str = payload.get("date")
+        remarks_text = payload.get("remarks", "")
+        
+        if not date_str:
+            raise HTTPException(status_code=400, detail="Date is required")
+        
+        report_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+        
+        # Check if remark already exists for this date
+        stmt = select(DPRRemarksDB).where(DPRRemarksDB.report_date == report_date)
+        result = await db.execute(stmt)
+        existing = result.scalar_one_or_none()
+        
+        # Get username - handle both UserDB object and dict
+        username = getattr(current_user, 'username', None) or \
+                   getattr(current_user, 'email', None) or \
+                   'system'
+        
+        if existing:
+            # Update existing remark
+            existing.remarks = remarks_text
+            existing.updated_at = datetime.now()
+            logger.info(f"Updated remark for date {report_date}")
+        else:
+            # Create new remark
+            new_remark = DPRRemarksDB(
+                report_date=report_date,
+                remarks=remarks_text,
+                created_by=username
+            )
+            db.add(new_remark)
+            logger.info(f"Created new remark for date {report_date}")
+        
+        await db.commit()
+        
+        return {
+            "status": "success", 
+            "message": "Remarks saved successfully",
+            "date": date_str
+        }
+        
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+    except Exception as e:
+        logger.error(f"Error saving remarks: {e}")
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to save remarks: {str(e)}")

@@ -381,7 +381,7 @@ class DPRRemarksDB(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     report_date = Column(Date, nullable=False, unique=True, index=True)
-    remarks = Column(Text, nullable=False)
+    remarks = Column(Text, nullable=False, default="")  # Added default
     
     created_by = Column(String, nullable=True)
     created_at = Column(DateTime, default=now_ist)
