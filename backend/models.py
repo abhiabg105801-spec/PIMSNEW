@@ -386,3 +386,63 @@ class DPRRemarksDB(Base):
     created_by = Column(String, nullable=True)
     created_at = Column(DateTime, default=now_ist)
     updated_at = Column(DateTime, default=now_ist, onupdate=now_ist)
+
+# models.py
+
+class MonthlyKPIDB(Base):
+    """Store monthly aggregated KPIs"""
+    __tablename__ = "monthly_kpis"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    year = Column(Integer, nullable=False, index=True)
+    month = Column(Integer, nullable=False, index=True)  # 1-12
+    plant_name = Column(String, nullable=False, index=True)  # "Unit-1", "Unit-2", "Station"
+    kpi_name = Column(String, nullable=False, index=True)
+    kpi_value = Column(Float, nullable=True)
+    kpi_unit = Column(String, nullable=True)
+    
+    # Metadata
+    period_start = Column(Date, nullable=False)  # First day of month
+    period_end = Column(Date, nullable=False)    # Last day covered
+    days_in_period = Column(Integer, nullable=False)  # Number of days aggregated
+    
+    username = Column(String, nullable=True)
+    created_at = Column(DateTime, default=now_ist)
+    updated_at = Column(DateTime, default=now_ist, onupdate=now_ist)
+    
+    __table_args__ = (
+        UniqueConstraint(
+            "year", "month", "plant_name", "kpi_name",
+            name="uq_monthly_kpi"
+        ),
+        Index("idx_monthly_period", "year", "month", "plant_name"),
+    )
+
+
+class YearlyKPIDB(Base):
+    """Store yearly (financial year) aggregated KPIs"""
+    __tablename__ = "yearly_kpis"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    financial_year = Column(Integer, nullable=False, index=True)  # e.g., 2024 for FY 2024-25
+    plant_name = Column(String, nullable=False, index=True)
+    kpi_name = Column(String, nullable=False, index=True)
+    kpi_value = Column(Float, nullable=True)
+    kpi_unit = Column(String, nullable=True)
+    
+    # Metadata
+    period_start = Column(Date, nullable=False)  # April 1st
+    period_end = Column(Date, nullable=False)    # Last day covered
+    days_in_period = Column(Integer, nullable=False)
+    
+    username = Column(String, nullable=True)
+    created_at = Column(DateTime, default=now_ist)
+    updated_at = Column(DateTime, default=now_ist, onupdate=now_ist)
+    
+    __table_args__ = (
+        UniqueConstraint(
+            "financial_year", "plant_name", "kpi_name",
+            name="uq_yearly_kpi"
+        ),
+        Index("idx_yearly_period", "financial_year", "plant_name"),
+    )

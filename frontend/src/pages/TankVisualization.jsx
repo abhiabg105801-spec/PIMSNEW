@@ -130,27 +130,33 @@ export default function TankVisualization({ tankStatus, selectedOilType }) {
 
   return (
     <div className="space-y-6">
-      {/* ================= SUMMARY CARD ================= */}
-      <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-6 text-white shadow-xl">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-sm font-medium opacity-90 mb-1">
-              Total {selectedOilType} Stock
-            </div>
-            <div className="text-4xl font-bold">
-              {tankStatus.total_kl.toFixed(2)} KL
-            </div>
-            <div className="text-xs opacity-75 mt-1">
-              Last Updated:{" "}
-              {new Date(tankStatus.last_updated).toLocaleString()}
-            </div>
-          </div>
+     {/* ================= COMPACT SUMMARY CARD ================= */}
+<div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-xl px-4 py-3 text-white shadow-md">
+  <div className="flex items-center justify-between gap-4">
 
-          <div className="p-4 bg-white bg-opacity-20 rounded-xl">
-            <Droplet size={40} />
-          </div>
-        </div>
-      </div>
+    {/* Left: Label */}
+    <div className="text-sm font-medium opacity-90 whitespace-nowrap">
+      Total LDO Stock
+    </div>
+
+    {/* Center: Value */}
+    <div className="text-2xl font-bold whitespace-nowrap">
+      {tankStatus.total_kl.toFixed(2)} KL
+    </div>
+
+    {/* Right: Time */}
+    <div className="text-xs opacity-75 whitespace-nowrap">
+      Updated: {new Date(tankStatus.last_updated).toLocaleString()}
+    </div>
+
+    {/* Icon */}
+    <div className="p-2 bg-white bg-opacity-20 rounded-lg">
+      <Droplet size={22} />
+    </div>
+
+  </div>
+</div>
+
 
       {/* ================= TANK LIST ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

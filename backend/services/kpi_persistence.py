@@ -183,18 +183,22 @@ def get_affected_kpis(changed_totalizer_ids: Set[int]) -> Set[str]:
     
     return affected
 
+# services/kpi_persistence.py
 
 async def load_kpis_from_db(
     db: AsyncSession,
     report_date: date
 ) -> Dict[str, Dict[str, float]]:
     """
-    Load ALL KPIs from database (both auto and manual)
-    Returns: {"Unit-1": {...}, "Unit-2": {...}, "Station": {...}}
+    Load ALL KPIs from database (auto, manual, and dpr_saved)
+    Priority: dpr_saved > manual > auto
     """
     
     stmt = select(KPIRecordDB).where(
         KPIRecordDB.report_date == report_date
+    ).order_by(
+        # ✅ Sort so dpr_saved comes last (overwrites others)
+        KPIRecordDB.kpi_type.asc()  # "auto" < "dpr_saved" < "manual"
     )
     
     result = await db.execute(stmt)
@@ -206,12 +210,21 @@ async def load_kpis_from_db(
         "Station": {}
     }
     
+    # Apply in order: auto → dpr_saved → manual (manual has highest priority)
     for record in records:
         plant = record.plant_name
         kpi_name = record.kpi_name
         kpi_value = float(record.kpi_value) if record.kpi_value is not None else None
         
         if plant in kpis:
-            kpis[plant][kpi_name] = kpi_value
+            # ✅ Manual KPIs always override
+            if record.kpi_type == "manual":
+                kpis[plant][kpi_name] = kpi_value
+            # ✅ DPR-saved overrides auto
+            elif record.kpi_type == "dpr_saved" and kpi_name not in kpis[plant]:
+                kpis[plant][kpi_name] = kpi_value
+            # ✅ Auto is the base
+            elif record.kpi_type == "auto" and kpi_name not in kpis[plant]:
+                kpis[plant][kpi_name] = kpi_value
     
     return kpis

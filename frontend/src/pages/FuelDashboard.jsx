@@ -86,21 +86,10 @@ export default function FuelDashboard({ auth }) {
               </div>
               CPP Fuel Management System
             </h1>
-            <p className="text-sm text-zinc-600 mt-1">
-              2x125 MW Combined Power Plant - JSLO
-            </p>
+           
           </div>
 
-          <div className="flex gap-2">
-            <select
-              value={selectedOilType}
-              onChange={(e) => setSelectedOilType(e.target.value)}
-              className="px-4 py-2 border border-zinc-300 rounded-lg bg-white text-sm font-medium"
-            >
-              <option value="LDO">LDO</option>
-              <option value="HSD">HSD</option>
-            </select>
-          </div>
+          
         </div>
 
         {/* TAB NAVIGATION */}

@@ -12,7 +12,7 @@ import logging
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import UserDB, ShutdownRecordDB, UnitInceptionMetricsDB, TotalizerReadingDB,KPIRecordDB,DPRRemarksDB 
+from models import UserDB, ShutdownRecordDB, UnitInceptionMetricsDB, TotalizerReadingDB,KPIRecordDB,DPRRemarksDB , MonthlyKPIDB, YearlyKPIDB
 from auth import get_current_user
 from services.kpi_calculator import KPICalculator
 from services.kpi_persistence import load_kpis_from_db
@@ -441,7 +441,7 @@ async def dpr_kpi_preview(
         for kpi_name in ["running_hour", "planned_outage_hour", "strategic_outage_hour"]:
             unit1_val = result["Unit-1"].get(kpi_name, {}).get(period, 0) or 0
             unit2_val = result["Unit-2"].get(kpi_name, {}).get(period, 0) or 0
-            station_kpis[kpi_name] = round(unit1_val + unit2_val, 2)
+            station_kpis[kpi_name] = round((unit1_val + unit2_val) / 2, 2)
         
         # For percentages: AVERAGE of both units
         for kpi_name in ["plant_availability_percent", "planned_outage_percent"]:
@@ -557,7 +557,7 @@ async def dpr_kpi_preview(
     }
 
 
-# routers/dpr_router.py
+
 
 @router.post("/kpi/save")
 async def save_dpr_kpis(
@@ -565,42 +565,251 @@ async def save_dpr_kpis(
     db: AsyncSession = Depends(get_db),
     current_user: UserDB = Depends(get_current_user),
 ):
-    """Save DPR data including remarks"""
+    """
+    Save complete DPR data:
+    - Daily KPIs in kpi_records
+    - Monthly aggregated KPIs in monthly_kpis
+    - Yearly aggregated KPIs in yearly_kpis
+    - Remarks
+    """
     
     try:
         report_date = date.fromisoformat(payload["date"])
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format")
     
-    logger.info(f"💾 Saving DPR for {report_date}")
+    logger.info(f"💾 Saving complete DPR for {report_date}")
     
-    # ✅ Save remarks in dedicated table
+    username = current_user.username or current_user.full_name or "system"
+    
+    # ============================================================================
+    # STEP 1: Save DAILY KPIs
+    # ============================================================================
+    
+    computed_kpis = payload.get("computed_kpis", {})
+    daily_saved = 0
+    daily_updated = 0
+    
+    for unit_name in ["Unit-1", "Unit-2", "Station"]:
+        unit_kpis = computed_kpis.get(unit_name, {})
+        
+        for kpi_name, kpi_value in unit_kpis.items():
+            if kpi_value is None or kpi_value == "" or kpi_value == "—":
+                continue
+            
+            try:
+                kpi_value_float = float(kpi_value)
+            except (ValueError, TypeError):
+                continue
+            
+            # Check if daily KPI exists
+            stmt = select(KPIRecordDB).where(
+                KPIRecordDB.report_date == report_date,
+                KPIRecordDB.plant_name == unit_name,
+                KPIRecordDB.kpi_name == kpi_name,
+                KPIRecordDB.kpi_type == "dpr_saved"
+            )
+            
+            result = await db.execute(stmt)
+            existing = result.scalars().first()
+            
+            if existing:
+                existing.kpi_value = kpi_value_float
+                existing.username = username
+                existing.updated_at = now_ist()
+                daily_updated += 1
+            else:
+                new_kpi = KPIRecordDB(
+                    report_date=report_date,
+                    kpi_type="dpr_saved",
+                    plant_name=unit_name,
+                    kpi_name=kpi_name,
+                    kpi_value=kpi_value_float,
+                    username=username,
+                    created_at=now_ist(),
+                    updated_at=now_ist(),
+                )
+                db.add(new_kpi)
+                daily_saved += 1
+    
+    # ============================================================================
+    # STEP 2: Save MONTHLY KPIs
+    # ============================================================================
+    
+    monthly_kpis = payload.get("monthly_kpis", {})  # From frontend
+    monthly_saved = 0
+    monthly_updated = 0
+    
+    # Calculate month boundaries
+    month_start_date = report_date.replace(day=1)
+    year = report_date.year
+    month = report_date.month
+    
+    # Calculate days in period (from month start to report date)
+    days_in_month_period = (report_date - month_start_date).days + 1
+    
+    for unit_name in ["Unit-1", "Unit-2", "Station"]:
+        unit_monthly = monthly_kpis.get(unit_name, {})
+        
+        for kpi_name, kpi_value in unit_monthly.items():
+            if kpi_value is None or kpi_value == "" or kpi_value == "—":
+                continue
+            
+            try:
+                kpi_value_float = float(kpi_value)
+            except (ValueError, TypeError):
+                continue
+            
+            # Check if monthly KPI exists
+            stmt = select(MonthlyKPIDB).where(
+                MonthlyKPIDB.year == year,
+                MonthlyKPIDB.month == month,
+                MonthlyKPIDB.plant_name == unit_name,
+                MonthlyKPIDB.kpi_name == kpi_name
+            )
+            
+            result = await db.execute(stmt)
+            existing_monthly = result.scalars().first()
+            
+            if existing_monthly:
+                existing_monthly.kpi_value = kpi_value_float
+                existing_monthly.period_end = report_date
+                existing_monthly.days_in_period = days_in_month_period
+                existing_monthly.username = username
+                existing_monthly.updated_at = now_ist()
+                monthly_updated += 1
+            else:
+                new_monthly = MonthlyKPIDB(
+                    year=year,
+                    month=month,
+                    plant_name=unit_name,
+                    kpi_name=kpi_name,
+                    kpi_value=kpi_value_float,
+                    period_start=month_start_date,
+                    period_end=report_date,
+                    days_in_period=days_in_month_period,
+                    username=username,
+                    created_at=now_ist(),
+                    updated_at=now_ist(),
+                )
+                db.add(new_monthly)
+                monthly_saved += 1
+    
+    # ============================================================================
+    # STEP 3: Save YEARLY KPIs
+    # ============================================================================
+    
+    yearly_kpis = payload.get("yearly_kpis", {})  # From frontend
+    yearly_saved = 0
+    yearly_updated = 0
+    
+    # Calculate financial year boundaries
+    fy_start_date = fy_start(report_date)
+    financial_year = fy_start_date.year
+    
+    # Calculate days in year period
+    days_in_year_period = (report_date - fy_start_date).days + 1
+    
+    for unit_name in ["Unit-1", "Unit-2", "Station"]:
+        unit_yearly = yearly_kpis.get(unit_name, {})
+        
+        for kpi_name, kpi_value in unit_yearly.items():
+            if kpi_value is None or kpi_value == "" or kpi_value == "—":
+                continue
+            
+            try:
+                kpi_value_float = float(kpi_value)
+            except (ValueError, TypeError):
+                continue
+            
+            # Check if yearly KPI exists
+            stmt = select(YearlyKPIDB).where(
+                YearlyKPIDB.financial_year == financial_year,
+                YearlyKPIDB.plant_name == unit_name,
+                YearlyKPIDB.kpi_name == kpi_name
+            )
+            
+            result = await db.execute(stmt)
+            existing_yearly = result.scalars().first()
+            
+            if existing_yearly:
+                existing_yearly.kpi_value = kpi_value_float
+                existing_yearly.period_end = report_date
+                existing_yearly.days_in_period = days_in_year_period
+                existing_yearly.username = username
+                existing_yearly.updated_at = now_ist()
+                yearly_updated += 1
+            else:
+                new_yearly = YearlyKPIDB(
+                    financial_year=financial_year,
+                    plant_name=unit_name,
+                    kpi_name=kpi_name,
+                    kpi_value=kpi_value_float,
+                    period_start=fy_start_date,
+                    period_end=report_date,
+                    days_in_period=days_in_year_period,
+                    username=username,
+                    created_at=now_ist(),
+                    updated_at=now_ist(),
+                )
+                db.add(new_yearly)
+                yearly_saved += 1
+    
+    # ============================================================================
+    # STEP 4: Save Remarks
+    # ============================================================================
+    
     remarks = payload.get("remarks", "")
+    remarks_saved = False
+    
     if remarks:
-        # Check if remarks exist
         stmt = select(DPRRemarksDB).where(DPRRemarksDB.report_date == report_date)
         result = await db.execute(stmt)
-        existing = result.scalars().first()
+        existing_remark = result.scalars().first()
         
-        if existing:
-            # Update existing
-            existing.remarks = remarks
-            existing.updated_at = datetime.now()
+        if existing_remark:
+            existing_remark.remarks = remarks
+            existing_remark.updated_at = now_ist()
         else:
-            # Create new
-            remarks_record = DPRRemarksDB(
+            new_remark = DPRRemarksDB(
                 report_date=report_date,
                 remarks=remarks,
-                created_by=current_user.username or current_user.full_name,
+                created_by=username,
+                created_at=now_ist(),
             )
-            db.add(remarks_record)
+            db.add(new_remark)
+        
+        remarks_saved = True
+    
+    # ============================================================================
+    # COMMIT ALL CHANGES
+    # ============================================================================
     
     await db.commit()
     
+    logger.info(f"✅ DPR Save Complete:")
+    logger.info(f"   📅 Daily KPIs: {daily_saved} created, {daily_updated} updated")
+    logger.info(f"   📆 Monthly KPIs: {monthly_saved} created, {monthly_updated} updated")
+    logger.info(f"   📊 Yearly KPIs: {yearly_saved} created, {yearly_updated} updated")
+    logger.info(f"   📝 Remarks: {'Saved' if remarks_saved else 'None'}")
+    
     return {
-        "message": "DPR data saved successfully",
+        "status": "success",
+        "message": "DPR saved successfully",
         "date": payload["date"],
-        "remarks_saved": bool(remarks)
+        "daily": {
+            "created": daily_saved,
+            "updated": daily_updated
+        },
+        "monthly": {
+            "created": monthly_saved,
+            "updated": monthly_updated
+        },
+        "yearly": {
+            "created": yearly_saved,
+            "updated": yearly_updated
+        },
+        "remarks_saved": remarks_saved,
     }
 
 @router.get("/remarks")

@@ -76,7 +76,7 @@ const PimsTableInput = ({
 
 /* ================= COMPACT SECTION HEADER ================= */
 const SectionHeader = ({ title, icon: Icon, right }) => (
-  <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-orange-500 to-orange-600 border-b border-orange-700">
+  <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-gray-600 to-gray-700 border-b border-gray-700">
     <div className="flex items-center gap-2">
       <Icon size={14} className="text-white" strokeWidth={2.5} />
       <h3 className="text-xs font-bold text-white uppercase">{title}</h3>

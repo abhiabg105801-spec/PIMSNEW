@@ -32,14 +32,6 @@ class KPIAggregator:
     ) -> Dict[str, Dict[str, float]]:
         """
         Aggregate daily KPI data for a period
-        
-        Args:
-            daily_data: List of daily KPI dictionaries
-                       Format: [{"Unit-1": {...}, "Unit-2": {...}, "Station": {...}}, ...]
-            period: Aggregation period ("day", "month", "year")
-        
-        Returns:
-            Aggregated KPIs in same format
         """
         
         result = {
@@ -66,11 +58,8 @@ class KPIAggregator:
         }
         
         # Aggregate each KPI for each unit
-        for unit in ["Unit-1", "Unit-2", "Station"]:
+        for unit in ["Unit-1", "Unit-2"]:  # ✅ Process units first
             for kpi_name in all_kpis:
-                
-                # Get KPI configuration
-                config = KPI_REGISTRY.get(kpi_name)
                 
                 # Collect values for this KPI
                 values = []
@@ -83,13 +72,14 @@ class KPIAggregator:
                     if value is not None:
                         values.append(float(value))
                 
-                # ✅ Special handling for stack_emission in Station
-                # Stack emission for station should be None if no data
-                if kpi_name == "stack_emission" and unit == "Station":
-                    if not values:
-                        result[unit][kpi_name] = None
-                        continue
-                    # Filter out None/zero values for stack emission
+                # Perform aggregation
+                if not values:
+                    result[unit][kpi_name] = None
+                    continue
+                
+                # ✅ Special handling for stack_emission
+                if kpi_name == "stack_emission":
+                    # Filter out zeros for stack emission
                     valid_values = [v for v in values if v is not None and v > 0]
                     if not valid_values:
                         result[unit][kpi_name] = None
@@ -98,42 +88,51 @@ class KPIAggregator:
                     result[unit][kpi_name] = round(sum(valid_values) / len(valid_values), 2)
                     continue
                 
-                # Perform aggregation for other KPIs
-                if not values:
-                    result[unit][kpi_name] = None
+                # Use simple logic for other KPIs
+                if kpi_name in AVG_KPIS:
+                    result[unit][kpi_name] = round(sum(values) / len(values), 3)
+                else:
+                    result[unit][kpi_name] = round(sum(values), 3)
+        
+        # ✅ Now process Station KPIs
+        for kpi_name in all_kpis:
+            
+            # Special handling for stack_emission in Station
+            if kpi_name == "stack_emission":
+                u1_emission = result["Unit-1"].get("stack_emission")
+                u2_emission = result["Unit-2"].get("stack_emission")
+                
+                valid_emissions = []
+                if u1_emission is not None and u1_emission > 0:
+                    valid_emissions.append(u1_emission)
+                if u2_emission is not None and u2_emission > 0:
+                    valid_emissions.append(u2_emission)
+                
+                if valid_emissions:
+                    result["Station"]["stack_emission"] = round(sum(valid_emissions) / len(valid_emissions), 2)
+                    logger.debug(f"  🏭 Station stack_emission (avg of units): {result['Station']['stack_emission']:.2f} mg/Nm³")
+                else:
+                    result["Station"]["stack_emission"] = None
+                continue
+            
+            # For other Station KPIs, aggregate from daily data
+            values = []
+            for day in daily_data:
+                station_data = day.get("Station", {})
+                if not isinstance(station_data, dict):
                     continue
                 
-                # Determine how to aggregate
-                if config:
-                    # Use config-based aggregation
-                    if period == "day":
-                        agg_type = config.day_aggregation
-                    elif period == "month":
-                        agg_type = config.month_aggregation
-                    else:  # year
-                        agg_type = config.year_aggregation
-                    
-                    if agg_type == AggregationType.SUM:
-                        aggregated = sum(values)
-                    elif agg_type == AggregationType.AVERAGE:
-                        aggregated = sum(values) / len(values)
-                    elif agg_type == AggregationType.WEIGHTED_AVG:
-                        # For weighted avg, use simple average if weights not available
-                        aggregated = sum(values) / len(values)
-                    elif agg_type == AggregationType.MAX:
-                        aggregated = max(values)
-                    elif agg_type == AggregationType.MIN:
-                        aggregated = min(values)
-                    else:
-                        aggregated = sum(values)
-                    
-                    result[unit][kpi_name] = round(aggregated, config.decimals)
-                else:
-                    # Fallback: Use simple logic
-                    if kpi_name in AVG_KPIS:
-                        result[unit][kpi_name] = round(sum(values) / len(values), 3)
-                    else:
-                        result[unit][kpi_name] = round(sum(values), 3)
+                value = station_data.get(kpi_name)
+                if value is not None:
+                    values.append(float(value))
+            
+            # Aggregate
+            if not values:
+                result["Station"][kpi_name] = None
+            elif kpi_name in AVG_KPIS:
+                result["Station"][kpi_name] = round(sum(values) / len(values), 3)
+            else:
+                result["Station"][kpi_name] = round(sum(values), 3)
         
         return result
     
