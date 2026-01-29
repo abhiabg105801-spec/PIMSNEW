@@ -42,6 +42,26 @@ export default function DPRPageComplete({ auth }) {
     clarifier_level: "",
   });
 
+  // ✅ Reset all data when date changes
+  const resetAllData = () => {
+    setKpis({});
+    setLdoStock(null);
+    setShutdownDetails([]);
+    setRemarks("");
+    setOffsetsApplied({});
+    setStationManualData({
+      stn_net_export_exbus: "",
+      avg_raw_water_used: "",
+      sp_raw_water_used: "",
+      ro_running_hour: "",
+      ro_production_cum: "",
+      coal_indonesian_percent: "",
+      coal_southafrica_percent: "",
+      coal_domestic_percent: "",
+      clarifier_level: "",
+    });
+  };
+
   const loadPreview = async () => {
     setLoading(true);
     try {
@@ -58,6 +78,8 @@ export default function DPRPageComplete({ auth }) {
       
     } catch (err) {
       console.error("Preview load failed", err);
+      // Reset on error
+      resetAllData();
     } finally {
       setLoading(false);
     }
@@ -82,7 +104,9 @@ export default function DPRPageComplete({ auth }) {
     }
   };
 
+  // ✅ Reset data immediately when date changes
   useEffect(() => {
+    resetAllData(); // Clear everything first
     loadRemarks();
     if (autoCalculate) {
       loadPreview();
@@ -94,6 +118,12 @@ export default function DPRPageComplete({ auth }) {
       loadPreview();
     }
   }, [autoCalculate]);
+
+  // ✅ Handle date change with explicit reset
+  const handleDateChange = (newDate) => {
+    setReportDate(newDate);
+    resetAllData(); // Immediate reset
+  };
 
   const saveRemarks = async () => {
     setSavingRemarks(true);
@@ -120,92 +150,92 @@ export default function DPRPageComplete({ auth }) {
   };
 
   const saveDPR = async () => {
-  setSaving(true);
-  try {
-    // Helper to build KPIs for a specific period
-    const buildKPIsForPeriod = (unit, period) => {
-      const kpiData = {};
-      
-      const allKPIs = [
-        "generation", "plf_percent", "running_hour", "plant_availability_percent",
-        "planned_outage_hour", "planned_outage_percent", "strategic_outage_hour",
-        "coal_consumption", "specific_coal", "gcv", "heat_rate",
-        "oil_consumption", "specific_oil", "aux_power", "aux_power_percent",
-        "stack_emission", "steam_generation", "specific_steam",
-        "dm_water", "specific_dm_percent",
-        "total_raw_water_used_m3", "avg_raw_water_m3_per_hr", "sp_raw_water_l_per_kwh",
-        "total_dm_water_used_m3", "stn_net_export_mu",
-        "ro_running_hour", "ro_production_cum",
-        "clarifier_level", "coal_indonesian_percent", 
-        "coal_southafrica_percent", "coal_domestic_percent"
-      ];
-      
-      allKPIs.forEach(kpi => {
-        const value = kpis?.[unit]?.[kpi]?.[period];
-        if (value !== undefined && value !== null && value !== "—") {
-          kpiData[kpi] = value;
-        }
+    setSaving(true);
+    try {
+      // Helper to build KPIs for a specific period
+      const buildKPIsForPeriod = (unit, period) => {
+        const kpiData = {};
+        
+        const allKPIs = [
+          "generation", "plf_percent", "running_hour", "plant_availability_percent",
+          "planned_outage_hour", "planned_outage_percent", "strategic_outage_hour",
+          "coal_consumption", "specific_coal", "gcv", "heat_rate",
+          "oil_consumption", "specific_oil", "aux_power", "aux_power_percent",
+          "stack_emission", "steam_generation", "specific_steam",
+          "dm_water", "specific_dm_percent",
+          "total_raw_water_used_m3", "avg_raw_water_m3_per_hr", "sp_raw_water_l_per_kwh",
+          "total_dm_water_used_m3", "stn_net_export_mu",
+          "ro_running_hour", "ro_production_cum",
+          "clarifier_level", "coal_indonesian_percent", 
+          "coal_southafrica_percent", "coal_domestic_percent"
+        ];
+        
+        allKPIs.forEach(kpi => {
+          const value = kpis?.[unit]?.[kpi]?.[period];
+          if (value !== undefined && value !== null && value !== "—") {
+            kpiData[kpi] = value;
+          }
+        });
+        
+        return kpiData;
+      };
+
+      const payload = {
+        date: reportDate,
+        remarks: remarks,
+        
+        // ✅ Daily KPIs
+        computed_kpis: {
+          "Unit-1": buildKPIsForPeriod("Unit-1", "day"),
+          "Unit-2": buildKPIsForPeriod("Unit-2", "day"),
+          "Station": buildKPIsForPeriod("Station", "day"),
+        },
+        
+        // ✅ Monthly KPIs
+        monthly_kpis: {
+          "Unit-1": buildKPIsForPeriod("Unit-1", "month"),
+          "Unit-2": buildKPIsForPeriod("Unit-2", "month"),
+          "Station": buildKPIsForPeriod("Station", "month"),
+        },
+        
+        // ✅ Yearly KPIs
+        yearly_kpis: {
+          "Unit-1": buildKPIsForPeriod("Unit-1", "year"),
+          "Unit-2": buildKPIsForPeriod("Unit-2", "year"),
+          "Station": buildKPIsForPeriod("Station", "year"),
+        },
+        
+        ldo_stock: ldoStock,
+        shutdown_details: shutdownDetails,
+      };
+
+      const response = await fetch(`${API_URL}/dpr/kpi/save`, {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
       });
-      
-      return kpiData;
-    };
 
-    const payload = {
-      date: reportDate,
-      remarks: remarks,
-      
-      // ✅ Daily KPIs
-      computed_kpis: {
-        "Unit-1": buildKPIsForPeriod("Unit-1", "day"),
-        "Unit-2": buildKPIsForPeriod("Unit-2", "day"),
-        "Station": buildKPIsForPeriod("Station", "day"),
-      },
-      
-      // ✅ Monthly KPIs
-      monthly_kpis: {
-        "Unit-1": buildKPIsForPeriod("Unit-1", "month"),
-        "Unit-2": buildKPIsForPeriod("Unit-2", "month"),
-        "Station": buildKPIsForPeriod("Station", "month"),
-      },
-      
-      // ✅ Yearly KPIs
-      yearly_kpis: {
-        "Unit-1": buildKPIsForPeriod("Unit-1", "year"),
-        "Unit-2": buildKPIsForPeriod("Unit-2", "year"),
-        "Station": buildKPIsForPeriod("Station", "year"),
-      },
-      
-      ldo_stock: ldoStock,
-      shutdown_details: shutdownDetails,
-    };
+      const result = await response.json();
 
-    const response = await fetch(`${API_URL}/dpr/kpi/save`, {
-      method: "POST",
-      headers: {
-        Authorization: authHeader,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const result = await response.json();
-
-    if (response.ok) {
-      alert(`✅ DPR saved successfully!\n\n` +
-            `Daily KPIs: ${result.daily.created} created, ${result.daily.updated} updated\n` +
-            `Monthly KPIs: ${result.monthly.created} created, ${result.monthly.updated} updated\n` +
-            `Yearly KPIs: ${result.yearly.created} created, ${result.yearly.updated} updated\n` +
-            `Remarks: ${result.remarks_saved ? 'Saved' : 'Not provided'}`);
-    } else {
-      throw new Error(result.detail || "Save failed");
+      if (response.ok) {
+        alert(`✅ DPR saved successfully!\n\n` +
+              `Daily KPIs: ${result.daily.created} created, ${result.daily.updated} updated\n` +
+              `Monthly KPIs: ${result.monthly.created} created, ${result.monthly.updated} updated\n` +
+              `Yearly KPIs: ${result.yearly.created} created, ${result.yearly.updated} updated\n` +
+              `Remarks: ${result.remarks_saved ? 'Saved' : 'Not provided'}`);
+      } else {
+        throw new Error(result.detail || "Save failed");
+      }
+    } catch (err) {
+      console.error("Save failed", err);
+      alert(`❌ Failed to save DPR: ${err.message}`);
+    } finally {
+      setSaving(false);
     }
-  } catch (err) {
-    console.error("Save failed", err);
-    alert(`❌ Failed to save DPR: ${err.message}`);
-  } finally {
-    setSaving(false);
-  }
-};
+  };
 
   const v = (unit, kpi, period, d = 2) => {
     const val = kpis?.[unit]?.[kpi]?.[period];
@@ -244,208 +274,149 @@ export default function DPRPageComplete({ auth }) {
   };
 
   const Row = ({ label, kpi, unit = "", decimals = 2 }) => (
-  <tr className="border-b border-gray-200 hover:bg-orange-50/30 transition-all duration-150">
-    <td className="py-1.5 px-3 text-left font-semibold text-gray-800 text-[10px] bg-gradient-to-r from-gray-50 to-gray-100 border-r-2 border-gray-200">
-      {label}
-      {unit && <span className="text-[9px] text-gray-500 ml-1 font-medium">({unit})</span>}
-    </td>
-
-    {/* Station First */}
-    {["day", "month", "year"].map((p) => (
-      <td
-        key={`${kpi}-Station-${p}`}
-        className="py-1 px-2 text-center text-[10px]  font-bold text-gray-700 tabular-nums bg-white border-r border-gray-200"
-      >
-        {v("Station", kpi, p, decimals)}
+    <tr className="border-b border-gray-200 hover:bg-orange-50/30 transition-all duration-150">
+      <td className="py-1.5 px-3 text-left font-semibold text-gray-800 text-[10px] bg-gradient-to-r from-gray-50 to-gray-100 border-r-2 border-gray-200">
+        {label}
+        {unit && <span className="text-[9px] text-gray-500 ml-1 font-medium">({unit})</span>}
       </td>
-    ))}
 
-    {/* Unit-1 */}
-    {["day", "month", "year"].map((p) => (
-      <td
-        key={`${kpi}-Unit-1-${p}`}
-        className="py-1 px-2 text-center text-[10px] font-bold text-gray-700 tabular-nums bg-white border-r border-gray-200"
-      >
-        {v("Unit-1", kpi, p, decimals)}
-      </td>
-    ))}
+      {/* Station First */}
+      {["day", "month", "year"].map((p) => (
+        <td
+          key={`${kpi}-Station-${p}`}
+          className="py-1 px-2 text-center text-[10px] font-bold text-gray-700 tabular-nums bg-white border-r border-gray-200"
+        >
+          {v("Station", kpi, p, decimals)}
+        </td>
+      ))}
 
-    {/* Unit-2 */}
-    {["day", "month", "year"].map((p) => (
-      <td
-        key={`${kpi}-Unit-2-${p}`}
-        className="py-1 px-2 text-center text-[10px] font-bold text-gray-700 tabular-nums bg-white border-r border-gray-200"
-      >
-        {v("Unit-2", kpi, p, decimals)}
-      </td>
-    ))}
-  </tr>
-);
+      {/* Unit-1 */}
+      {["day", "month", "year"].map((p) => (
+        <td
+          key={`${kpi}-Unit-1-${p}`}
+          className="py-1 px-2 text-center text-[10px] font-bold text-gray-700 tabular-nums bg-white border-r border-gray-200"
+        >
+          {v("Unit-1", kpi, p, decimals)}
+        </td>
+      ))}
+
+      {/* Unit-2 */}
+      {["day", "month", "year"].map((p) => (
+        <td
+          key={`${kpi}-Unit-2-${p}`}
+          className="py-1 px-2 text-center text-[10px] font-bold text-gray-700 tabular-nums bg-white border-r border-gray-200"
+        >
+          {v("Unit-2", kpi, p, decimals)}
+        </td>
+      ))}
+    </tr>
+  );
 
   return (
-  <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-orange-50 p-1">
-    <div className="max-w-[98%] mx-auto bg-white rounded-xl shadow-xl overflow-hidden border border-gray-200">
-      {/* Compact Header */}
-      <div className="bg-gradient-to-b from-orange-500 via-orange-500 to-orange-500 text-white px-6 py-2 shadow-lg">
+  <div className="min-h-screen bg-gray-100 p-1">
+    <div className="max-w-[98%] mx-auto bg-white rounded-lg shadow-lg overflow-hidden border border-gray-300">
+
+      {/* ================= HEADER ================= */}
+      <div className="bg-orange-500 text-white px-5 py-2 border-b border-orange-600">
         <div className="flex justify-between items-center">
-          <div className="flex-1">
-            <h1 className="text-base font-bold tracking-tight">
-              PLANT PERFORMANCE REPORT FOR THE DATE:{" "}
-              {new Date(reportDate).toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
-            </h1>
-            
-          </div>
+          <h1 className="text-sm font-bold tracking-tight">
+            PLANT PERFORMANCE REPORT FOR THE DATE:{" "}
+            {new Date(reportDate).toLocaleDateString("en-US", {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })}
+          </h1>
 
           <div className="flex gap-2 items-center">
             <input
               type="date"
               value={reportDate}
-              onChange={(e) => setReportDate(e.target.value)}
-              className="px-3 py-2 text-xs border-2 border-white rounded-lg bg-white text-gray-800 font-semibold focus:outline-none focus:ring-2 focus:ring-orange-300 shadow-md"
+              onChange={(e) => handleDateChange(e.target.value)}
+              className="px-2 py-1 text-xs border border-gray-300 rounded bg-white text-gray-800 font-semibold"
             />
 
             <button
               onClick={loadPreview}
               disabled={loading}
-              className="px-4 py-2 bg-white text-orange-600 rounded-lg font-bold text-xs hover:bg-orange-50 disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg flex items-center gap-1.5 min-w-[100px] justify-center"
+              className="px-3 py-1 bg-white text-orange-600 rounded text-xs font-bold border border-gray-300 hover:bg-orange-50 disabled:opacity-60 min-w-[90px]"
             >
-              {loading ? (
-                <>
-                  <div className="w-3 h-3 border-2 border-orange-600 border-t-transparent rounded-full animate-spin"></div>
-                  <span>Calculating</span>
-                </>
-              ) : (
-                <>
-                  <span>🔄</span>
-                  <span>Calculate</span>
-                </>
-              )}
+              {loading ? "Calculating…" : "Calculate"}
             </button>
 
-            <label className="flex items-center gap-1.5 cursor-pointer bg-white/20 px-3 py-2 rounded-lg backdrop-blur-sm border border-white/30">
+            <label className="flex items-center gap-1 px-2 py-1 border border-white/40 rounded text-xs font-bold">
               <input
                 type="checkbox"
                 checked={autoCalculate}
                 onChange={(e) => setAutoCalculate(e.target.checked)}
-                className="w-4 h-4 accent-orange-500"
+                className="accent-orange-500"
               />
-              <span className="text-xs font-bold">Auto</span>
+              Auto
             </label>
 
             <button
               onClick={downloadPDF}
               disabled={generating || loading}
-              className="px-4 py-2 bg-white text-green-600 rounded-lg font-bold text-xs hover:bg-green-50 disabled:opacity-60 transition-all shadow-md flex items-center gap-1.5 min-w-[100px] justify-center"
+              className="px-3 py-1 bg-white text-gray-700 rounded text-xs font-bold border border-gray-300 hover:bg-gray-50 min-w-[80px]"
             >
-              {generating ? (
-                <>
-                  <div className="w-3 h-3 border-2 border-green-600 border-t-transparent rounded-full animate-spin"></div>
-                  <span>Generating</span>
-                </>
-              ) : (
-                <>
-                  <span>📄</span>
-                  <span>PDF</span>
-                </>
-              )}
+              {generating ? "Generating…" : "PDF"}
             </button>
 
             <button
               onClick={saveDPR}
               disabled={saving}
-              className="px-4 py-2 bg-white text-orange-600 rounded-lg font-bold text-xs hover:bg-orange-50 disabled:opacity-60 transition-all shadow-md border border-white flex items-center gap-1.5 min-w-[100px] justify-center"
+              className="px-3 py-1 bg-white text-orange-600 rounded text-xs font-bold border border-gray-300 hover:bg-orange-50 min-w-[90px]"
             >
-              {saving ? (
-                <>
-                  <div className="w-3 h-3 border-2 border-orange-600 border-t-transparent rounded-full animate-spin"></div>
-                  <span>Saving</span>
-                </>
-              ) : (
-                <>
-                  <span>💾</span>
-                  <span>Save DPR</span>
-                </>
-              )}
+              {saving ? "Saving…" : "Save DPR"}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* ================= MAIN CONTENT ================= */}
       {loading && Object.keys(kpis).length === 0 ? (
-        <div className="text-center py-24">
-          <div className="w-12 h-12 border-4 border-gray-200 border-t-orange-500 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600 text-sm font-semibold">Loading KPIs…</p>
+        <div className="text-center py-20 text-sm text-gray-600 font-semibold">
+          Loading KPIs…
         </div>
       ) : (
         <>
-          {/* Main Tables Container */}
           <div className="p-2 space-y-3">
-            {/* Main KPI Table - Compact */}
-            <div className="border border-gray-300 rounded-lg overflow-hidden shadow">
-            
-              
+
+            {/* ================= KPI TABLE ================= */}
+            <div className="border border-gray-300 rounded overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-[10px] border-collapse">
                   <thead>
                     <tr>
                       <th
                         rowSpan="2"
-                        className="bg-gradient-to-b from-gray-700 to-gray-600 text-white py-2 px-3 text-left font-bold min-w-[200px] border-r-2 border-gray-600 sticky left-0 z-20 shadow-lg"
+                        className="bg-gray-700 text-white px-3 py-2 text-left font-bold sticky left-0 z-20 border-r"
                       >
                         Parameters
                       </th>
-                      <th
-                        colSpan="3"
-                        className="bg-gradient-to-b from-gray-500 to-gray-600 text-white py-2 px-3 font-black border-r-2 border-gray-400"
-                      >
-                        STATION
-                      </th>
-                      <th
-                        colSpan="3"
-                        className="bg-gradient-to-b from-gray-500 to-gray-600 text-white py-2 px-3 font-black border-r-2 border-gray-400"
-                      >
-                        UNIT-1
-                      </th>
-                      <th
-                        colSpan="3"
-                        className="bg-gradient-to-b from-gray-500 to-gray-600 text-white py-2 px-3 font-black"
-                      >
-                        UNIT-2
-                      </th>
+                      {["STATION", "UNIT-1", "UNIT-2"].map((u) => (
+                        <th
+                          key={u}
+                          colSpan="3"
+                          className="bg-orange-500 text-white py-2 font-bold border-r border-white"
+                        >
+                          {u}
+                        </th>
+                      ))}
                     </tr>
                     <tr>
-                      {/* Station Headers */}
-                      {["Day", "Month", "Year"].map((h) => (
-                        <th
-                          key={`st-${h}`}
-                          className="bg-gray-400 text-white py-1.5 px-2 font-bold text-[10px] border-r border-orange-300"
-                        >
-                          {h}
-                        </th>
-                      ))}
-                      {/* Unit-1 Headers */}
-                      {["Day", "Month", "Year"].map((h) => (
-                        <th
-                          key={`u1-${h}`}
-                          className="bg-gray-400 text-white py-1.5 px-2 font-bold text-[10px] border-r border-gray-300"
-                        >
-                          {h}
-                        </th>
-                      ))}
-                      {/* Unit-2 Headers */}
-                      {["Day", "Month", "Year"].map((h) => (
-                        <th
-                          key={`u2-${h}`}
-                          className="bg-gray-400 text-white py-1.5 px-2 font-bold text-[10px] border-r border-gray-300"
-                        >
-                          {h}
-                        </th>
-                      ))}
+                      {Array(3)
+                        .fill(null)
+                        .flatMap(() =>
+                          ["Day", "Month", "Year"].map((h) => (
+                            <th
+                              key={h}
+                              className="bg-gray-200 text-gray-700 py-1 px-2 font-bold border"
+                            >
+                              {h}
+                            </th>
+                          ))
+                        )}
                     </tr>
                   </thead>
 

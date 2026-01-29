@@ -9,18 +9,19 @@ const TankDisplay = ({ tank }) => {
   const isLow = fillPercentage < 20;
 
   return (
-    <div className="bg-white border-2 border-zinc-200 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-shadow">
+    <div className="bg-white border border-gray-300 rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
+
       {/* ================= HEADER ================= */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Droplet className="text-orange-600" size={20} />
-          <h3 className="text-lg font-bold text-zinc-800">
+          <Droplet className="text-orange-500" size={16} />
+          <h3 className="text-sm font-bold text-gray-800">
             {tank.tank_name}
           </h3>
         </div>
 
         {isLow && (
-          <div className="flex items-center gap-1 px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold">
+          <div className="flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 rounded text-[10px] font-bold">
             <AlertTriangle size={12} />
             LOW
           </div>
@@ -28,43 +29,40 @@ const TankDisplay = ({ tank }) => {
       </div>
 
       {/* ================= TANK VISUAL ================= */}
-      <div className="relative mb-4">
-        {/* Tank Container */}
-        <div className="w-full h-64 bg-zinc-100 rounded-lg border-4 border-zinc-300 overflow-hidden relative">
+      <div className="relative mb-3">
+        <div className="w-full h-40 bg-gray-100 border border-gray-300 rounded overflow-hidden relative">
+
           {/* Liquid */}
           <div
-            className={`absolute bottom-0 w-full transition-all duration-1000 ease-out ${
+            className={`absolute bottom-0 w-full transition-all duration-700 ${
               isLow
-                ? "bg-gradient-to-t from-red-400 to-red-300"
-                : "bg-gradient-to-t from-orange-500 to-orange-400"
+                ? "bg-red-400"
+                : "bg-orange-500"
             }`}
             style={{ height: `${fillPercentage}%` }}
-          >
-            {/* Liquid Surface Animation */}
-            <div className="absolute top-0 w-full h-2 bg-white opacity-30 animate-pulse" />
-          </div>
+          />
 
-          {/* Level Marks */}
+          {/* Level markers */}
           {[25, 50, 75].map((mark) => (
             <div
               key={mark}
-              className="absolute w-full border-t border-dashed border-zinc-400 opacity-50"
+              className="absolute w-full border-t border-dashed border-gray-400"
               style={{ bottom: `${mark}%` }}
             >
-              <span className="absolute right-2 -top-2 text-[10px] font-bold text-zinc-500">
+              <span className="absolute right-1 -top-2 text-[9px] text-gray-500 font-semibold">
                 {mark}%
               </span>
             </div>
           ))}
 
-          {/* Current Level Indicator */}
+          {/* Current level */}
           <div
-            className="absolute w-full transition-all duration-1000"
+            className="absolute w-full"
             style={{ bottom: `${fillPercentage}%` }}
           >
             <div className="flex items-center">
-              <div className="flex-1 border-t-2 border-orange-700" />
-              <div className="px-2 py-0.5 bg-orange-700 text-white text-xs font-bold rounded">
+              <div className="flex-1 border-t border-orange-700" />
+              <div className="px-1.5 py-0.5 bg-orange-700 text-white text-[10px] font-bold rounded">
                 {fillPercentage.toFixed(1)}%
               </div>
             </div>
@@ -73,44 +71,44 @@ const TankDisplay = ({ tank }) => {
       </div>
 
       {/* ================= TANK STATS ================= */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-zinc-50 rounded-lg p-3 border border-zinc-200">
-          <div className="text-[10px] font-bold uppercase text-zinc-500 mb-1">
-            Current Level
+      <div className="grid grid-cols-2 gap-2 text-[11px]">
+
+        <div className="bg-gray-50 border border-gray-200 rounded px-2 py-1.5">
+          <div className="text-gray-500 font-semibold uppercase text-[9px]">
+            Level
           </div>
-          <div className="text-xl font-bold text-zinc-800">
-            {(tank.current_meter_level ?? 0).toFixed(2)}
+          <div className="font-bold text-gray-800">
+            {(tank.current_meter_level ?? 0).toFixed(2)} m
           </div>
-          <div className="text-xs text-zinc-600">meters</div>
         </div>
 
-        <div className="bg-orange-50 rounded-lg p-3 border border-orange-200">
-          <div className="text-[10px] font-bold uppercase text-orange-700 mb-1">
+        <div className="bg-orange-50 border border-orange-200 rounded px-2 py-1.5">
+          <div className="text-orange-600 font-semibold uppercase text-[9px]">
             Volume
           </div>
-          <div className="text-xl font-bold text-orange-700">
-            {(tank.current_kl ?? 0).toFixed(2)}
+          <div className="font-bold text-orange-700">
+            {(tank.current_kl ?? 0).toFixed(2)} KL
           </div>
-          <div className="text-xs text-orange-600">KL</div>
         </div>
 
-        <div className="bg-zinc-50 rounded-lg p-3 border border-zinc-200">
-          <div className="text-[10px] font-bold uppercase text-zinc-500 mb-1">
-            KL per Meter
+        <div className="bg-gray-50 border border-gray-200 rounded px-2 py-1.5">
+          <div className="text-gray-500 font-semibold uppercase text-[9px]">
+            KL / Meter
           </div>
-          <div className="text-lg font-bold text-zinc-800">
+          <div className="font-bold text-gray-800">
             {tank.kl_per_meter}
           </div>
         </div>
 
-        <div className="bg-zinc-50 rounded-lg p-3 border border-zinc-200">
-          <div className="text-[10px] font-bold uppercase text-zinc-500 mb-1">
+        <div className="bg-gray-50 border border-gray-200 rounded px-2 py-1.5">
+          <div className="text-gray-500 font-semibold uppercase text-[9px]">
             Capacity
           </div>
-          <div className="text-lg font-bold text-zinc-800">
+          <div className="font-bold text-gray-800">
             {tank.capacity_kl} KL
           </div>
         </div>
+
       </div>
     </div>
   );
@@ -122,48 +120,42 @@ const TankDisplay = ({ tank }) => {
 export default function TankVisualization({ tankStatus, selectedOilType }) {
   if (!tankStatus) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-orange-500 border-t-transparent" />
+      <div className="flex items-center justify-center h-48">
+        <div className="animate-spin rounded-full h-8 w-8 border-4 border-orange-500 border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-     {/* ================= COMPACT SUMMARY CARD ================= */}
-<div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-xl px-4 py-3 text-white shadow-md">
-  <div className="flex items-center justify-between gap-4">
+    <div className="space-y-4">
 
-    {/* Left: Label */}
-    <div className="text-sm font-medium opacity-90 whitespace-nowrap">
-      Total LDO Stock
-    </div>
+      {/* ================= SUMMARY CARD ================= */}
+      <div className="bg-orange-500 rounded-lg px-4 py-2 text-white shadow-sm">
+        <div className="flex items-center justify-between gap-3 text-sm">
 
-    {/* Center: Value */}
-    <div className="text-2xl font-bold whitespace-nowrap">
-      {tankStatus.total_kl.toFixed(2)} KL
-    </div>
+          <div className="font-semibold whitespace-nowrap">
+            Total LDO Stock
+          </div>
 
-    {/* Right: Time */}
-    <div className="text-xs opacity-75 whitespace-nowrap">
-      Updated: {new Date(tankStatus.last_updated).toLocaleString()}
-    </div>
+          <div className="text-lg font-bold whitespace-nowrap">
+            {tankStatus.total_kl.toFixed(2)} KL
+          </div>
 
-    {/* Icon */}
-    <div className="p-2 bg-white bg-opacity-20 rounded-lg">
-      <Droplet size={22} />
-    </div>
+          <div className="text-[10px] opacity-80 whitespace-nowrap">
+            Updated: {new Date(tankStatus.last_updated).toLocaleString()}
+          </div>
 
-  </div>
-</div>
-
+          <Droplet size={18} className="opacity-90" />
+        </div>
+      </div>
 
       {/* ================= TANK LIST ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {tankStatus.tanks.map((tank) => (
           <TankDisplay key={tank.id} tank={tank} />
         ))}
       </div>
+
     </div>
   );
 }

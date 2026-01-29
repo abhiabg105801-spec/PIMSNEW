@@ -893,3 +893,218 @@ async def save_dpr_remarks(
         logger.error(f"Error saving remarks: {e}")
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"Failed to save remarks: {str(e)}")
+    
+@router.get("/monthly-summary")
+async def get_monthly_summary(
+    year: int = Query(..., description="Year"),
+    month: int = Query(..., ge=1, le=12, description="Month (1-12)"),
+    db: AsyncSession = Depends(get_db),
+    current_user: UserDB = Depends(get_current_user),
+):
+    """
+    Get monthly summary of plant performance.
+    Fetches saved daily KPIs from kpi_records table and displays them day by day.
+    Returns daily data plus monthly averages/sums.
+    """
+    
+    logger.info(f"📊 Monthly Summary Request: {year}-{month:02d}")
+    
+    try:
+        # Validate month
+        if month < 1 or month > 12:
+            raise HTTPException(status_code=400, detail="Invalid month. Must be between 1 and 12.")
+        
+        # Calculate date range for the month
+        import calendar
+        month_start_date = date(year, month, 1)
+        last_day = calendar.monthrange(year, month)[1]
+        month_end_date = date(year, month, last_day)
+        
+        logger.info(f"   Date range: {month_start_date} to {month_end_date}")
+        
+        # ============================================================================
+        # STEP 1: Fetch all daily KPIs for the month from kpi_records
+        # ============================================================================
+        
+        stmt = select(KPIRecordDB).where(
+            KPIRecordDB.report_date >= month_start_date,
+            KPIRecordDB.report_date <= month_end_date,
+            KPIRecordDB.kpi_type == "dpr_saved"
+        ).order_by(KPIRecordDB.report_date, KPIRecordDB.plant_name)
+        
+        result = await db.execute(stmt)
+        kpi_records = result.scalars().all()
+        
+        logger.info(f"   Found {len(kpi_records)} KPI records")
+        
+        if not kpi_records:
+            logger.warning(f"No KPI data found for {year}-{month:02d}")
+            return {
+                "year": year,
+                "month": month,
+                "daily_data": [],
+                "monthly_average": {
+                    "Unit-1": {"paf_percent": None, "plf_percent": None, "apc_percent": None, "scc": None, "run_hrs": None},
+                    "Unit-2": {"paf_percent": None, "plf_percent": None, "apc_percent": None, "scc": None, "run_hrs": None},
+                    "Station": {"paf_percent": None, "plf_percent": None, "apc_percent": None, "scc": None, "run_hrs": None}
+                }
+            }
+        
+        # ============================================================================
+        # STEP 2: Organize data by date and plant (FIXED)
+        # ============================================================================
+        
+        # Group by date - using nested dict structure
+        daily_data_dict = {}
+        
+        for record in kpi_records:
+            date_key = record.report_date.isoformat()
+            plant = record.plant_name  # "Unit-1", "Unit-2", or "Station"
+            kpi_name = record.kpi_name
+            kpi_value = float(record.kpi_value) if record.kpi_value is not None else 0.0
+            
+            # Initialize date entry if not exists
+            if date_key not in daily_data_dict:
+                daily_data_dict[date_key] = {
+                    "date": date_key,
+                    "Unit-1": {
+                        "plant_availability_percent": None,
+                        "plf_percent": None,
+                        "aux_power_percent": None,
+                        "specific_coal": None,
+                        "running_hour": None
+                    },
+                    "Unit-2": {
+                        "plant_availability_percent": None,
+                        "plf_percent": None,
+                        "aux_power_percent": None,
+                        "specific_coal": None,
+                        "running_hour": None
+                    },
+                    "Station": {
+                        "plant_availability_percent": None,
+                        "plf_percent": None,
+                        "aux_power_percent": None,
+                        "specific_coal": None,
+                        "running_hour": None
+                    }
+                }
+            
+            # Store the KPI value for this specific plant and date
+            if plant in daily_data_dict[date_key]:
+                daily_data_dict[date_key][plant][kpi_name] = kpi_value
+                
+                # Debug logging
+                logger.debug(f"   {date_key} | {plant} | {kpi_name} = {kpi_value}")
+        
+        # ============================================================================
+        # STEP 3: Transform to frontend format with proper KPI mapping
+        # ============================================================================
+        
+        # KPI name mapping from database to display format
+        KPI_MAPPING = {
+            "plant_availability_percent": "paf_percent",  # PAF %
+            "plf_percent": "plf_percent",                 # PLF %
+            "aux_power_percent": "apc_percent",           # APC %
+            "specific_coal": "scc",                       # SCC
+            "running_hour": "run_hrs"                     # Run Hours
+        }
+        
+        daily_data_list = []
+        
+        # Sort dates to ensure chronological order
+        sorted_dates = sorted(daily_data_dict.keys())
+        
+        for date_key in sorted_dates:
+            day_data = daily_data_dict[date_key]
+            
+            # Transform each unit's data
+            transformed_day = {
+                "date": date_key,
+                "Unit-1": {
+                    "paf_percent": 0.0,
+                    "plf_percent": 0.0,
+                    "apc_percent": 0.0,
+                    "scc": 0.0,
+                    "run_hrs": 0.0
+                },
+                "Unit-2": {
+                    "paf_percent": 0.0,
+                    "plf_percent": 0.0,
+                    "apc_percent": 0.0,
+                    "scc": 0.0,
+                    "run_hrs": 0.0
+                },
+                "Station": {
+                    "paf_percent": 0.0,
+                    "plf_percent": 0.0,
+                    "apc_percent": 0.0,
+                    "scc": 0.0,
+                    "run_hrs": 0.0
+                }
+            }
+            
+            for unit in ["Unit-1", "Unit-2", "Station"]:
+                unit_kpis = day_data[unit]
+                
+                # Map each KPI from database name to display name
+                for db_name, display_name in KPI_MAPPING.items():
+                    value = unit_kpis.get(db_name)
+                    if value is not None:
+                        transformed_day[unit][display_name] = float(value)
+                    else:
+                        transformed_day[unit][display_name] = 0.0
+                
+                # Log the transformed data for debugging
+                logger.debug(f"   Transformed {date_key} {unit}: {transformed_day[unit]}")
+            
+            daily_data_list.append(transformed_day)
+        
+        logger.info(f"   Transformed {len(daily_data_list)} days of data")
+        
+        # ============================================================================
+        # STEP 4: Calculate monthly averages/sums
+        # ============================================================================
+        
+        num_days = len(daily_data_list)
+        
+        monthly_avg = {
+            "Unit-1": {"paf_percent": 0.0, "plf_percent": 0.0, "apc_percent": 0.0, "scc": 0.0, "run_hrs": 0.0},
+            "Unit-2": {"paf_percent": 0.0, "plf_percent": 0.0, "apc_percent": 0.0, "scc": 0.0, "run_hrs": 0.0},
+            "Station": {"paf_percent": 0.0, "plf_percent": 0.0, "apc_percent": 0.0, "scc": 0.0, "run_hrs": 0.0}
+        }
+        
+        if num_days > 0:
+            for day in daily_data_list:
+                for unit in ["Unit-1", "Unit-2", "Station"]:
+                    monthly_avg[unit]["paf_percent"] += day[unit].get("paf_percent", 0.0)
+                    monthly_avg[unit]["plf_percent"] += day[unit].get("plf_percent", 0.0)
+                    monthly_avg[unit]["apc_percent"] += day[unit].get("apc_percent", 0.0)
+                    monthly_avg[unit]["scc"] += day[unit].get("scc", 0.0)
+                    monthly_avg[unit]["run_hrs"] += day[unit].get("run_hrs", 0.0)
+            
+            # Calculate averages for percentages and SCC, sum for run_hrs
+            for unit in ["Unit-1", "Unit-2", "Station"]:
+                monthly_avg[unit]["paf_percent"] = round(monthly_avg[unit]["paf_percent"] / num_days, 2)
+                monthly_avg[unit]["plf_percent"] = round(monthly_avg[unit]["plf_percent"] / num_days, 2)
+                monthly_avg[unit]["apc_percent"] = round(monthly_avg[unit]["apc_percent"] / num_days, 2)
+                monthly_avg[unit]["scc"] = round(monthly_avg[unit]["scc"] / num_days, 3)
+                monthly_avg[unit]["run_hrs"] = round(monthly_avg[unit]["run_hrs"], 2)
+        
+        logger.info(f"   ✅ Monthly summary complete: {num_days} days processed")
+        logger.info(f"   Sample day 1: {daily_data_list[0] if daily_data_list else 'No data'}")
+        if len(daily_data_list) > 1:
+            logger.info(f"   Sample day 2: {daily_data_list[1]}")
+        
+        return {
+            "year": year,
+            "month": month,
+            "daily_data": daily_data_list,
+            "monthly_average": monthly_avg
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Error fetching monthly summary: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Error fetching monthly summary: {str(e)}")
