@@ -21,6 +21,7 @@ try:
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak, KeepTogether
+    from reportlab.lib.colors import HexColor
     from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
     REPORTLAB_AVAILABLE = True
 except ImportError:
@@ -110,15 +111,15 @@ def create_dpr_pdf(
     try:
         # A4 Portrait with minimal margins
         page_width, page_height = A4
-        COMPANY_LOGO_PATH = "./JSL.png" 
+        COMPANY_LOGO_PATH = "./jsl-logo-guide.png" 
         
         doc = SimpleDocTemplate(
             temp_filename,
             pagesize=A4,
-            rightMargin=8*mm,
-            leftMargin=8*mm,
+            rightMargin=6*mm,
+            leftMargin=6*mm,
             topMargin=2*mm,
-            bottomMargin=2*mm
+            bottomMargin=1*mm
         )
         
         elements = []
@@ -135,12 +136,17 @@ def create_dpr_pdf(
         COLOR_LIGHT = colors.HexColor('#f3f4f6')
         COLOR_BLUE = colors.HexColor('#3b82f6')
         COLOR_PURPLE = colors.HexColor('#a855f7')
+
+        COLOR_ORANGE = HexColor("#F97316")   # Corporate orange
+        COLOR_GRAY_DARK = HexColor("#374151") # Dark gray text
+        COLOR_GRAY_MED = HexColor("#6B7280")  # Secondary gray
+        COLOR_GRAY_LIGHT = HexColor("#F3F4F6")# Header backgroun
         
         # Calculate available width
-        available_width = page_width - 16*mm
+        available_width = page_width - 12*mm
 
         # ===============================
-        # STYLISH HEADER (ORANGE THEME)
+        # STYLISH HEADER (GRAY–ORANGE–WHITE)
         # ===============================
 
         header_table_data = []
@@ -148,33 +154,36 @@ def create_dpr_pdf(
         # Load logo safely
         if os.path.exists(COMPANY_LOGO_PATH):
             logo = Image(COMPANY_LOGO_PATH)
-            logo.drawHeight = 18 * mm
-            logo.drawWidth = 26 * mm
+            logo.drawHeight = 13 * mm
+            logo.drawWidth = 35 * mm
         else:
             logo = ""
 
+        # ---------- Text Styles ----------
         title_style = ParagraphStyle(
             'HeaderTitle',
-            fontSize=16,
-            textColor=COLOR_PRIMARY,
+            fontSize=14,
+            textColor=COLOR_ORANGE,
             fontName='Helvetica-Bold',
-            leading=14
+            leading=20,
+            spaceAfter=2
         )
 
         subtitle_style = ParagraphStyle(
             'HeaderSubtitle',
-            fontSize=9,
-            textColor=COLOR_SECONDARY,
+            fontSize=10,
+            textColor=COLOR_GRAY_MED,
             fontName='Helvetica',
-            leading=9
+            leading=14,
+            spaceAfter=3
         )
 
         date_style = ParagraphStyle(
             'HeaderDate',
-            fontSize=6.5,
-            textColor=COLOR_DARK,
+            fontSize=8,
+            textColor=COLOR_GRAY_DARK,
             fontName='Helvetica-Bold',
-            leading=8
+            leading=12
         )
 
         header_text = [
@@ -190,28 +199,35 @@ def create_dpr_pdf(
 
         header_table = Table(
             header_table_data,
-            colWidths=[30*mm, available_width - 30*mm]
+            colWidths=[32 * mm, available_width - 32 * mm],
+            rowHeights=[20 * mm]
         )
 
         header_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), COLOR_GRAY_LIGHT),
+            
+
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('LEFTPADDING', (0, 0), (-1, -1), 4),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-            ('TOPPADDING', (0, 0), (-1, -1), 2),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+
+            # GLOBAL padding
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+
+            # 👇 KEY SPACING CONTROL
+            ('LEFTPADDING', (0, 0), (0, -1), 10),    # logo left
+            ('RIGHTPADDING', (0, 0), (0, -1), 60),  # 🔥 space after logo
+            ('LEFTPADDING', (1, 0), (1, -1), 40),    # text left
+            ('RIGHTPADDING', (1, 0), (1, -1), 10),
+
+            ('LINEBELOW', (0, -1), (-1, -1), 0.5, COLOR_GRAY_MED),
         ]))
+        
 
         elements.append(header_table)
+        elements.append(Spacer(1, 3*mm))
 
-        # Orange divider
-        elements.append(Spacer(1, 1))
-        elements.append(Table(
-            [[""]],
-            colWidths=[available_width],
-            rowHeights=[2],
-            style=[('BACKGROUND', (0, 0), (-1, -1), COLOR_PRIMARY)]
-        ))
-        elements.append(Spacer(1, 3))
+
+        
 
         # =====================================================
         # MAIN KPI TABLE - Same structure as web view
@@ -274,7 +290,7 @@ def create_dpr_pdf(
 
             # Header backgrounds - STATION | UNIT-1 | UNIT-2
             ('BACKGROUND', (0, 0), (0, 1), COLOR_DARK),
-            ('BACKGROUND', (1, 0), (3, 0), COLOR_SECONDARY),  # Station
+            ('BACKGROUND', (1, 0), (3, 0), COLOR_PRIMARY),  # Station
             ('BACKGROUND', (4, 0), (9, 0), COLOR_PRIMARY),    # Units
             ('BACKGROUND', (1, 1), (9, 1), colors.HexColor('#9ca3af')),
 
@@ -307,7 +323,7 @@ def create_dpr_pdf(
         ]))
 
         elements.append(table)
-        elements.append(Spacer(1, 4*mm))
+        elements.append(Spacer(1, 2*mm))
         
         # =====================================================
         # THREE COLUMN LAYOUT: STATION | LDO | INCEPTION
@@ -361,9 +377,9 @@ def create_dpr_pdf(
             ('BACKGROUND', (0, 1), (3, 1), COLOR_SECONDARY),
             ('TEXTCOLOR', (0, 0), (3, 1), COLOR_WHITE),
             ('FONTNAME', (0, 0), (3, 1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (3, 0), 7),
-            ('FONTSIZE', (0, 1), (3, 1), 6),
-            ('FONTSIZE', (0, 2), (3, -1), 5.5),
+            ('FONTSIZE', (0, 0), (3, 0), 8),
+            ('FONTSIZE', (0, 1), (3, 1), 7),
+            ('FONTSIZE', (0, 2), (3, -1), 7),
             ('ALIGN', (0, 0), (3, 0), 'CENTER'),
             ('ALIGN', (1, 1), (3, -1), 'CENTER'),
             ('ALIGN', (0, 2), (0, -1), 'LEFT'),
@@ -403,9 +419,9 @@ def create_dpr_pdf(
             ('BACKGROUND', (0, 1), (2, 1), COLOR_SECONDARY),
             ('TEXTCOLOR', (0, 0), (2, 1), COLOR_WHITE),
             ('FONTNAME', (0, 0), (2, 1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (2, 0), 7),
-            ('FONTSIZE', (0, 1), (2, 1), 6),
-            ('FONTSIZE', (0, 2), (2, -1), 5.5),
+            ('FONTSIZE', (0, 0), (2, 0), 8),
+            ('FONTSIZE', (0, 1), (2, 1), 7),
+            ('FONTSIZE', (0, 2), (2, -1), 7),
             ('ALIGN', (0, 0), (2, 0), 'CENTER'),
             ('ALIGN', (1, 1), (2, -1), 'CENTER'),
             ('ALIGN', (0, 2), (0, -1), 'LEFT'),
@@ -459,40 +475,40 @@ def create_dpr_pdf(
             ('BACKGROUND', (0, 0), (2, 0), COLOR_PURPLE),
             ('TEXTCOLOR', (0, 0), (2, 0), COLOR_WHITE),
             ('FONTNAME', (0, 0), (2, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (2, 0), 7),
+            ('FONTSIZE', (0, 0), (2, 0), 8),
             ('ALIGN', (0, 0), (2, 0), 'CENTER'),
             
             # Column headers
             ('BACKGROUND', (0, 1), (2, 1), COLOR_SECONDARY),
             ('TEXTCOLOR', (0, 1), (2, 1), COLOR_WHITE),
             ('FONTNAME', (0, 1), (2, 1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 1), (2, 1), 6),
+            ('FONTSIZE', (0, 1), (2, 1), 7),
             ('ALIGN', (0, 1), (2, 1), 'CENTER'),
             
             # Data rows - Unit-1 data (row 2)
             ('BACKGROUND', (0, 2), (0, 2), COLOR_LIGHT),
             ('FONTNAME', (0, 2), (0, 2), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 2), (2, 2), 5.5),
+            ('FONTSIZE', (0, 2), (2, 2), 7),
             ('ALIGN', (0, 2), (0, 2), 'LEFT'),
             ('ALIGN', (1, 2), (2, 2), 'CENTER'),
             
             # Status row - Unit-1 (row 3) - MERGED
             ('SPAN', (0, 3), (2, 3)),
             ('BACKGROUND', (0, 3), (2, 3), colors.HexColor('#f0f0f0')),
-            ('FONTSIZE', (0, 3), (2, 3), 5),
+            ('FONTSIZE', (0, 3), (2, 3), 7),
             ('ALIGN', (0, 3), (2, 3), 'CENTER'),
             
             # Data rows - Unit-2 data (row 4)
             ('BACKGROUND', (0, 4), (0, 4), COLOR_LIGHT),
             ('FONTNAME', (0, 4), (0, 4), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 4), (2, 4), 5.5),
+            ('FONTSIZE', (0, 4), (2, 4), 7),
             ('ALIGN', (0, 4), (0, 4), 'LEFT'),
             ('ALIGN', (1, 4), (2, 4), 'CENTER'),
             
             # Status row - Unit-2 (row 5) - MERGED
             ('SPAN', (0, 5), (2, 5)),
             ('BACKGROUND', (0, 5), (2, 5), colors.HexColor('#f0f0f0')),
-            ('FONTSIZE', (0, 5), (2, 5), 5),
+            ('FONTSIZE', (0, 5), (2, 5), 7),
             ('ALIGN', (0, 5), (2, 5), 'CENTER'),
             
             # Grid
@@ -514,7 +530,7 @@ def create_dpr_pdf(
         ]))
         
         elements.append(three_col_table)
-        elements.append(Spacer(1, 3*mm))
+        elements.append(Spacer(1, 2*mm))
         
         # =====================================================
         # SHUTDOWN DETAILS TABLE (stays on page 1)
@@ -628,17 +644,31 @@ def create_dpr_pdf(
                     date_style
                 )
             ]
-            
-            header_table_p2 = Table([[logo, header_text_p2]], colWidths=[30*mm, available_width - 30*mm])
+
+            header_table_p2 = Table(
+                [[logo, header_text_p2]],
+                colWidths=[32 * mm, available_width - 32 * mm],
+                rowHeights=[26 * mm]
+            )
+
             header_table_p2.setStyle(TableStyle([
                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('LEFTPADDING', (0, 0), (-1, -1), 4),
-                ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-                ('TOPPADDING', (0, 0), (-1, -1), 2),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+
+                # Global vertical padding
+                ('TOPPADDING', (0, 0), (-1, -1), 6),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+
+                # 🔥 KEY: spacing between logo and text
+                ('LEFTPADDING', (0, 0), (0, -1), 8),     # logo left
+                ('RIGHTPADDING', (0, 0), (0, -1), 60),   # 👈 space after logo
+
+                ('LEFTPADDING', (1, 0), (1, -1), 60),     # text left
+                ('RIGHTPADDING', (1, 0), (1, -1), 8),    # text right
             ]))
-            
+
             elements.append(header_table_p2)
+
+            # Separator line (keep as-is, clean)
             elements.append(Spacer(1, 1))
             elements.append(Table(
                 [[""]],
@@ -646,7 +676,7 @@ def create_dpr_pdf(
                 rowHeights=[2],
                 style=[('BACKGROUND', (0, 0), (-1, -1), COLOR_PRIMARY)]
             ))
-            elements.append(Spacer(1, 3))
+            elements.append(Spacer(1, 6))
             
             # Monthly summary table
             monthly_data = [
