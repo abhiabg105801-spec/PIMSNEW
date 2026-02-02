@@ -5,6 +5,16 @@ import axios from "axios";
 const API_BASE_URL = "http://localhost:8080";
 const API_URL = `${API_BASE_URL}/api/shutdowns`;
 
+// --- Agency Options ---
+const AGENCY_OPTIONS = [
+  "MMD",
+  "EMD",
+  "C&I",
+  "MRSS",
+  "OPERATION",
+  "OTHER"
+];
+
 // --- Icons ---
 const Icons = {
   Plus: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>,
@@ -18,25 +28,24 @@ const Icons = {
   Clock: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
   Filter: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>,
   Search: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>,
-  Power: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+  Power: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>,
+  Eye: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
 };
 
-// --- Totalizer Theme ---
+// --- Theme ---
 const THEME = {
-  primary: "bg-orange-500 hover:bg-orange-600 text-white shadow transition-all text-xs font-bold",
-  secondary: "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 transition-all text-xs font-semibold",
-  input: "w-full bg-white border border-gray-300 text-gray-800 text-xs rounded px-2 py-1.5 focus:ring-1 focus:ring-orange-400 focus:border-orange-400 outline-none transition-all placeholder-gray-400 disabled:bg-gray-100",
-  label: "block text-[10px] font-bold text-gray-600 uppercase tracking-wide mb-1",
-  card: "bg-white rounded shadow border border-gray-300 overflow-hidden",
-  tableHeader: "px-3 py-2 text-left text-[10px] font-bold text-gray-700 uppercase bg-gray-100 border-b border-gray-300",
-  tableCell: "px-3 py-2 text-xs border-b border-gray-200 text-gray-700",
+  primary: "bg-orange-500 hover:bg-orange-600 text-white shadow-sm transition-all text-xs font-bold",
+  secondary: "bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-all text-xs font-bold",
+  input: "w-full bg-white border-2 border-gray-300 text-gray-800 text-xs rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-all placeholder-gray-400 disabled:bg-gray-100 font-semibold",
+  label: "block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5",
+  card: "bg-white rounded-lg shadow-sm border-2 border-gray-200 overflow-hidden",
 };
 
 /* ---------------------- Shared UI Components ---------------------- */
 const Toast = ({ show, type = "success", message }) => {
   if (!show) return null;
   return (
-    <div className={`fixed top-6 right-6 px-4 py-2 rounded shadow-lg text-white text-sm font-bold flex items-center gap-2 z-[60] animate-fadeIn ${type === "error" ? "bg-red-500" : "bg-emerald-500"}`}>
+    <div className={`fixed top-6 right-6 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-bold flex items-center gap-2 z-[60] animate-fadeIn ${type === "error" ? "bg-red-500" : "bg-green-500"}`}>
       {type === "error" ? "❌" : <Icons.Check />} {message}
     </div>
   );
@@ -45,13 +54,13 @@ const Toast = ({ show, type = "success", message }) => {
 const Modal = ({ open, onClose, title, children }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className={`${THEME.card} w-full max-w-3xl max-h-[90vh] overflow-y-auto flex flex-col animate-scaleIn shadow-xl`}>
-        <div className="flex justify-between items-center px-4 py-2.5 border-b border-gray-300 bg-gradient-to-r from-orange-500 to-orange-600">
-          <h3 className="text-xs font-bold text-white uppercase tracking-wide">{title}</h3>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+      <div className={`${THEME.card} w-full max-w-4xl max-h-[90vh] overflow-y-auto flex flex-col animate-scaleIn`}>
+        <div className="flex justify-between items-center px-5 py-3 border-b-2 border-gray-200 bg-gradient-to-r from-orange-500 to-orange-600">
+          <h3 className="text-sm font-bold text-white uppercase tracking-wide">{title}</h3>
           <button onClick={onClose} className="text-white hover:text-red-200 transition-colors"><Icons.Close /></button>
         </div>
-        <div className="p-4">{children}</div>
+        <div className="p-5">{children}</div>
       </div>
     </div>
   );
@@ -74,10 +83,7 @@ const CompactSelect = ({ label, children, className = "", ...props }) => (
 const CompactTextArea = ({ label, className = "", ...props }) => (
   <div className={className}>
     <label className={THEME.label}>{label}</label>
-    <textarea
-      className={`${THEME.input} resize both min-h-[60px]`}
-      {...props}
-    />
+    <textarea className={`${THEME.input} resize-y min-h-[70px]`} {...props} />
   </div>
 );
 
@@ -102,7 +108,9 @@ export default function ShutdownLogPage({ auth }) {
   const [filters, setFilters] = useState({
     startDate: weekAgo,
     endDate: today,
-    unit: "All"
+    unit: "All",
+    outageType: "All",
+    agency: "All"
   });
 
   // Modals
@@ -111,9 +119,20 @@ export default function ShutdownLogPage({ auth }) {
 
   // Forms
   const emptyShutdown = {
-    unit: "Unit-1", shutdown_type: "Forced Outage", datetime_from: "", responsible_agency: "", 
-    reason: "", remarks: "", shift_incharge: "", pretrip_status: "", first_cause: "",
-    action_taken: "", restoration_sequence: "", notification_no: "", why_why_done: false
+    unit: "Unit-1", 
+    shutdown_type: "Forced Outage", 
+    datetime_from: "", 
+    responsible_agency: "", 
+    agency_other: "",
+    reason: "", 
+    remarks: "", 
+    shift_incharge: "", 
+    pretrip_status: "", 
+    first_cause: "",
+    action_taken: "", 
+    restoration_sequence: "", 
+    notification_no: "", 
+    why_why_done: false
   };
   const [formData, setFormData] = useState(emptyShutdown);
   const [editId, setEditId] = useState(null);
@@ -121,8 +140,13 @@ export default function ShutdownLogPage({ auth }) {
   const [rcaFile, setRcaFile] = useState(null);
 
   const emptySync = { 
-    sync_datetime: "", sync_shift_incharge: "", oil_used_kl: "", coal_t: "", 
-    oil_stabilization_kl: "", import_percent: "", sync_notes: "" 
+    sync_datetime: "", 
+    sync_shift_incharge: "", 
+    oil_used_kl: "", 
+    coal_t: "", 
+    oil_stabilization_kl: "", 
+    import_percent: "", 
+    sync_notes: "" 
   };
   const [syncData, setSyncData] = useState(emptySync);
 
@@ -157,7 +181,23 @@ export default function ShutdownLogPage({ auth }) {
     if(!formData.datetime_from) return notify("Date required", "error");
     
     const fd = new FormData();
-    Object.entries(formData).forEach(([k,v]) => fd.append(k, k === "datetime_from" ? normalizeDT(v) : v));
+    
+    // Handle agency field - use "OTHER" text if selected
+    const agencyValue = formData.responsible_agency === "OTHER" 
+      ? formData.agency_other 
+      : formData.responsible_agency;
+    
+    Object.entries(formData).forEach(([k,v]) => {
+      if (k === 'agency_other') return; // Skip this field
+      if (k === 'responsible_agency') {
+        fd.append(k, agencyValue);
+      } else if (k === "datetime_from") {
+        fd.append(k, normalizeDT(v));
+      } else {
+        fd.append(k, v);
+      }
+    });
+    
     if(rcaFile) fd.append("rca_file", rcaFile);
 
     try {
@@ -192,7 +232,16 @@ export default function ShutdownLogPage({ auth }) {
   };
 
   const startEdit = (rec) => {
-    setFormData({ ...emptyShutdown, ...rec, datetime_from: rec.datetime_from?.slice(0, 16) || "" });
+    // Check if agency is in predefined list, otherwise set to OTHER
+    const isStandardAgency = AGENCY_OPTIONS.slice(0, -1).includes(rec.responsible_agency);
+    
+    setFormData({ 
+      ...emptyShutdown, 
+      ...rec, 
+      datetime_from: rec.datetime_from?.slice(0, 16) || "",
+      responsible_agency: isStandardAgency ? rec.responsible_agency : "OTHER",
+      agency_other: isStandardAgency ? "" : rec.responsible_agency
+    });
     setEditId(rec.id);
     setFormOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -228,50 +277,62 @@ export default function ShutdownLogPage({ auth }) {
   };
 
   // Filter data
-  const filteredData = history;
+  const filteredData = history.filter(record => {
+    if (filters.outageType !== "All" && record.shutdown_type !== filters.outageType) return false;
+    if (filters.agency !== "All" && record.responsible_agency !== filters.agency) return false;
+    return true;
+  });
 
   return (
-    <div className="min-h-screen bg-gray-100 p-4">
+    <div className="min-h-screen bg-gray-50 p-5">
       <Toast {...toast} />
 
-      <div className="max-w-7xl mx-auto space-y-4">
+      <div className="max-w-7xl mx-auto space-y-5">
         
         {/* --- HEADER --- */}
-        <div className="flex items-center justify-between bg-white p-3 rounded shadow border border-gray-300">
-          <div className="flex items-center gap-2">
-             <div className="bg-gradient-to-br from-orange-500 to-orange-600 p-2 rounded text-white shadow">
-               <Icons.Power />
-             </div>
-             <div>
-               <h1 className="text-sm font-bold text-gray-900">Shutdown & Synchronisation Log</h1>
-               <p className="text-[10px] text-gray-500 font-semibold uppercase tracking-wide">Plant Availability Tracking System</p>
-             </div>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={() => { setFormData(emptyShutdown); setEditId(null); setFormOpen(!formOpen); }} className={`${THEME.primary} px-3 py-1.5 rounded flex items-center gap-1`}>
-              <Icons.Plus /> New Entry
-            </button>
-            <button onClick={loadData} className={`${THEME.secondary} px-3 py-1.5 rounded flex items-center gap-1`}>
-              <Icons.Refresh /> Refresh
-            </button>
+        <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center shadow-md">
+                <Icons.Power className="text-white" />
+              </div>
+              <div>
+                <h1 className="text-base font-bold text-gray-900">Shutdown & Synchronisation Log</h1>
+                <p className="text-xs text-gray-600 font-semibold">Plant Availability Tracking System</p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button 
+                onClick={() => { setFormData(emptyShutdown); setEditId(null); setFormOpen(!formOpen); }} 
+                className={`${THEME.primary} px-4 py-2 rounded-lg flex items-center gap-2`}
+              >
+                <Icons.Plus /> New Entry
+              </button>
+              <button 
+                onClick={loadData} 
+                className={`${THEME.secondary} px-4 py-2 rounded-lg flex items-center gap-2`}
+              >
+                <Icons.Refresh /> Refresh
+              </button>
+            </div>
           </div>
         </div>
 
         {/* --- FILTER PANEL --- */}
-        <div className={`${THEME.card} border-t-4 border-t-blue-500`}>
+        <div className={THEME.card}>
           <div 
-            className="flex items-center justify-between px-4 py-2 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200 cursor-pointer"
+            className="flex items-center justify-between px-5 py-3 bg-gray-100 border-b-2 border-gray-200 cursor-pointer hover:bg-gray-200 transition-colors"
             onClick={() => setFilterOpen(!filterOpen)}
           >
-            <span className="text-xs font-bold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+            <span className="text-xs font-bold text-gray-800 uppercase tracking-wide flex items-center gap-2">
               <Icons.Filter /> Filter Records
             </span>
-            <button className="text-gray-400 hover:text-gray-600">{filterOpen ? <Icons.Minus /> : <Icons.Plus />}</button>
+            <button className="text-gray-500 hover:text-gray-700">{filterOpen ? <Icons.Minus /> : <Icons.Plus />}</button>
           </div>
           
           {filterOpen && (
-            <div className="p-4 bg-white">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <div className="p-5 bg-white">
+              <div className="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
                 <CompactInput 
                   type="date" 
                   label="From Date" 
@@ -293,16 +354,36 @@ export default function ShutdownLogPage({ auth }) {
                   <option value="Unit-1">Unit-1</option>
                   <option value="Unit-2">Unit-2</option>
                 </CompactSelect>
+                <CompactSelect 
+                  label="Outage Type" 
+                  value={filters.outageType}
+                  onChange={e => setFilters({...filters, outageType: e.target.value})}
+                >
+                  <option value="All">All Types</option>
+                  <option value="Forced Outage">Forced Outage</option>
+                  <option value="Planned Outage">Planned Outage</option>
+                  <option value="Strategic Outage">Strategic Outage</option>
+                </CompactSelect>
+                <CompactSelect 
+                  label="Agency" 
+                  value={filters.agency}
+                  onChange={e => setFilters({...filters, agency: e.target.value})}
+                >
+                  <option value="All">All Agencies</option>
+                  {AGENCY_OPTIONS.map(agency => (
+                    <option key={agency} value={agency}>{agency}</option>
+                  ))}
+                </CompactSelect>
                 <div className="flex gap-2">
                   <button 
                     onClick={loadData} 
-                    className={`${THEME.primary} px-4 py-2 rounded flex items-center gap-1 flex-1`}
+                    className={`${THEME.primary} px-4 py-2.5 rounded-lg flex items-center gap-2 flex-1`}
                   >
-                    <Icons.Search /> Apply Filter
+                    <Icons.Search /> Apply
                   </button>
                   <button 
                     onClick={downloadPDF} 
-                    className={`${THEME.secondary} px-4 py-2 rounded flex items-center gap-1`}
+                    className={`${THEME.secondary} px-4 py-2.5 rounded-lg flex items-center gap-2`}
                     title="Download PDF"
                   >
                     <Icons.Download />
@@ -311,22 +392,22 @@ export default function ShutdownLogPage({ auth }) {
               </div>
 
               {/* Summary Stats */}
-              <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div className="bg-blue-50 border border-blue-200 rounded px-3 py-2">
-                  <div className="text-[10px] font-bold text-blue-600 uppercase">Total Records</div>
-                  <div className="text-lg font-bold text-blue-700">{filteredData.length}</div>
+              <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-white border-2 border-gray-200 rounded-lg px-4 py-3 hover:border-orange-500 transition-colors group">
+                  <div className="text-xs font-bold text-gray-600 uppercase mb-1">Total Records</div>
+                  <div className="text-2xl font-bold text-gray-900">{filteredData.length}</div>
                 </div>
-                <div className="bg-red-50 border border-red-200 rounded px-3 py-2">
-                  <div className="text-[10px] font-bold text-red-600 uppercase">Open Outages</div>
-                  <div className="text-lg font-bold text-red-700">{filteredData.filter(r => !r.datetime_to).length}</div>
+                <div className="bg-white border-2 border-red-200 rounded-lg px-4 py-3 hover:border-red-500 transition-colors group">
+                  <div className="text-xs font-bold text-red-600 uppercase mb-1">Open Outages</div>
+                  <div className="text-2xl font-bold text-red-700">{filteredData.filter(r => !r.datetime_to).length}</div>
                 </div>
-                <div className="bg-emerald-50 border border-emerald-200 rounded px-3 py-2">
-                  <div className="text-[10px] font-bold text-emerald-600 uppercase">Synced</div>
-                  <div className="text-lg font-bold text-emerald-700">{filteredData.filter(r => r.datetime_to).length}</div>
+                <div className="bg-white border-2 border-green-200 rounded-lg px-4 py-3 hover:border-green-500 transition-colors group">
+                  <div className="text-xs font-bold text-green-600 uppercase mb-1">Synced</div>
+                  <div className="text-2xl font-bold text-green-700">{filteredData.filter(r => r.datetime_to).length}</div>
                 </div>
-                <div className="bg-orange-50 border border-orange-200 rounded px-3 py-2">
-                  <div className="text-[10px] font-bold text-orange-600 uppercase">Forced Outages</div>
-                  <div className="text-lg font-bold text-orange-700">{filteredData.filter(r => r.shutdown_type === "Forced Outage").length}</div>
+                <div className="bg-white border-2 border-orange-200 rounded-lg px-4 py-3 hover:border-orange-500 transition-colors group">
+                  <div className="text-xs font-bold text-orange-600 uppercase mb-1">Forced Outages</div>
+                  <div className="text-2xl font-bold text-orange-700">{filteredData.filter(r => r.shutdown_type === "Forced Outage").length}</div>
                 </div>
               </div>
             </div>
@@ -335,9 +416,9 @@ export default function ShutdownLogPage({ auth }) {
 
         {/* --- LOG ENTRY FORM --- */}
         {formOpen && (
-          <div className={`${THEME.card} border-t-4 ${editId ? "border-t-blue-500" : "border-t-orange-500"} animate-fadeIn`}>
-            <div className="flex items-center justify-between px-4 py-2 bg-gradient-to-r from-orange-500 to-orange-600 border-b border-orange-700">
-              <span className="text-xs font-bold text-white uppercase tracking-wide">
+          <div className={`${THEME.card} animate-fadeIn`}>
+            <div className="flex items-center justify-between px-5 py-3 bg-gradient-to-r from-orange-500 to-orange-600 border-b-2 border-orange-700">
+              <span className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
                 {editId ? "✏️ Edit Shutdown Record" : "📝 Log New Shutdown"}
               </span>
               <button onClick={() => setFormOpen(false)} className="text-white hover:text-red-200">
@@ -345,8 +426,8 @@ export default function ShutdownLogPage({ auth }) {
               </button>
             </div>
             
-            <form onSubmit={handleShutdownSubmit} className="p-4">
-              <div className="grid grid-cols-12 gap-3">
+            <form onSubmit={handleShutdownSubmit} className="p-5">
+              <div className="grid grid-cols-12 gap-4">
                 
                 {/* Row 1: Basic Info */}
                 <CompactSelect className="col-span-6 md:col-span-2" label="Unit" name="unit" value={formData.unit} onChange={e => setFormData({...formData, unit: e.target.value})} required>
@@ -362,11 +443,28 @@ export default function ShutdownLogPage({ auth }) {
 
                 <CompactInput className="col-span-12 md:col-span-4" type="datetime-local" label="Outage Start" value={formData.datetime_from} onChange={e => setFormData({...formData, datetime_from: e.target.value})} required />
                 
-                <CompactInput className="col-span-6 md:col-span-3" label="Notification No." value={formData.notification_no} onChange={e => setFormData({...formData, notification_no: e.target.value})} />
+                <CompactInput className="col-span-12 md:col-span-3" label="Notification No." value={formData.notification_no} onChange={e => setFormData({...formData, notification_no: e.target.value})} />
 
-                {/* Row 2: Personnel & Status */}
+                {/* Row 2: Personnel & Agency */}
                 <CompactInput className="col-span-6 md:col-span-3" label="Shift Incharge" value={formData.shift_incharge} onChange={e => setFormData({...formData, shift_incharge: e.target.value})} />
-                <CompactInput className="col-span-6 md:col-span-3" label="Responsible Agency" value={formData.responsible_agency} onChange={e => setFormData({...formData, responsible_agency: e.target.value})} />
+                
+                <CompactSelect className="col-span-6 md:col-span-3" label="Responsible Agency" value={formData.responsible_agency} onChange={e => setFormData({...formData, responsible_agency: e.target.value, agency_other: ""})}>
+                  {AGENCY_OPTIONS.map(agency => (
+                    <option key={agency} value={agency}>{agency}</option>
+                  ))}
+                </CompactSelect>
+
+                {formData.responsible_agency === "OTHER" && (
+                  <CompactInput 
+                    className="col-span-12 md:col-span-3" 
+                    label="Specify Agency" 
+                    value={formData.agency_other} 
+                    onChange={e => setFormData({...formData, agency_other: e.target.value})}
+                    placeholder="Enter agency name"
+                    required
+                  />
+                )}
+
                 <CompactTextArea className="col-span-6 md:col-span-3" label="Pre-Trip Status" value={formData.pretrip_status} onChange={e => setFormData({...formData, pretrip_status: e.target.value})} />
                 <CompactTextArea className="col-span-6 md:col-span-3" label="First Cause" value={formData.first_cause} onChange={e => setFormData({...formData, first_cause: e.target.value})} />
 
@@ -379,100 +477,119 @@ export default function ShutdownLogPage({ auth }) {
                 <CompactTextArea className="col-span-12 md:col-span-6" label="Remarks / Observations" value={formData.remarks} onChange={e => setFormData({...formData, remarks: e.target.value})} />
                 
                 {/* Footer */}
-                <div className="col-span-12 flex items-center justify-between pt-2 border-t border-gray-200">
-                  <div className="flex items-center gap-3">
+                <div className="col-span-12 flex items-center justify-between pt-3 border-t-2 border-gray-200">
+                  <div className="flex items-center gap-4">
                     <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" checked={formData.why_why_done} onChange={e => setFormData({...formData, why_why_done: e.target.checked})} className="rounded text-orange-600 focus:ring-orange-500" />
-                      <span className="text-[11px] font-bold text-gray-600 uppercase">RCA Completed</span>
+                      <input 
+                        type="checkbox" 
+                        checked={formData.why_why_done} 
+                        onChange={e => setFormData({...formData, why_why_done: e.target.checked})} 
+                        className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 border-2 border-gray-300" 
+                      />
+                      <span className="text-xs font-bold text-gray-700 uppercase">RCA Completed</span>
                     </label>
-                    <input type="file" ref={fileInputRef} onChange={e => setRcaFile(e.target.files[0])} className="text-[10px] text-gray-500" />
-                  </div>
-                  
-                  <div className="flex gap-2">
-                    {editId && <button type="button" onClick={() => {setEditId(null); setFormData(emptyShutdown); setFormOpen(false);}} className="text-xs text-red-500 hover:underline">Cancel</button>}
-                    <button type="submit" className={`${THEME.primary} px-5 py-2 rounded`}>
-                      {editId ? "Update Record" : "Save Record"}
-                    </button>
-                  </div>
-                </div>
+                    <div>
+                      <input 
+                        type="file" 
+                        ref={fileInputRef} 
+                        onChange={e => setRcaFile(e.target.files[0])} 
+                        className="text-xs text-gray-600 font-medium file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-2 file:border-gray-300 file:text-xs file:font-bold file:bg-white file:text-gray-700 hover:file:bg-gray-50 file:cursor-pointer" 
+                      />
+                    </div>              </div>
+              
+              <div className="flex gap-2">
+                {editId && (
+                  <button 
+                    type="button" 
+                    onClick={() => {setEditId(null); setFormData(emptyShutdown); setFormOpen(false);}} 
+                    className="text-xs font-bold text-red-600 hover:underline px-3"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+                <button type="submit" className={`${THEME.primary} px-6 py-2.5 rounded-lg`}>
+                  {editId ? "Update Record" : "Save Record"}
+                </button>
               </div>
-            </form>
+            </div>
           </div>
-        )}
+        </form>
+      </div>
+    )}
 
-        {/* --- DATA TABLE --- */}
-        <div className={THEME.card}>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr>
-                  <th className="w-1 bg-gray-100 border-b-2 border-gray-300"></th>
-                  <th className={THEME.tableHeader}>Status</th>
-                  <th className={THEME.tableHeader}>Unit / Type</th>
-                  <th className={THEME.tableHeader}>Outage Start</th>
-                  <th className={THEME.tableHeader}>Sync Time</th>
-                  <th className={THEME.tableHeader}>Duration</th>
-                  <th className={THEME.tableHeader}>Reason</th>
-                  <th className={THEME.tableHeader}>Agency</th>
-                  <th className={`${THEME.tableHeader} text-right`}>Actions</th>
+    {/* --- DATA TABLE --- */}
+    <div className={THEME.card}>
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead>
+            <tr className="bg-gray-100 border-b-2 border-gray-300">
+              <th className="w-1"></th>
+              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Status</th>
+              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Unit / Type</th>
+              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Outage Start</th>
+              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Sync Time</th>
+              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wide">Duration</th>
+              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Reason</th>
+              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Agency</th>
+              <th className="px-4 py-3 text-right text-xs font-bold text-gray-700 uppercase tracking-wide">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan="9" className="p-8 text-center text-sm text-gray-500 font-semibold">Loading...</td></tr>
+            ) : filteredData.length === 0 ? (
+              <tr><td colSpan="9" className="p-8 text-center text-sm text-gray-500 font-semibold">No records found for selected filters.</td></tr>
+            ) : (
+              filteredData.map(row => (
+                <tr key={row.id} className="border-b border-gray-200 hover:bg-orange-50 group transition-colors">
+                  <td className={`w-1 ${row.datetime_to ? 'bg-green-500' : 'bg-red-500'}`}></td>
+                  <td className="px-4 py-3">
+                    {row.datetime_to ? 
+                      <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-bold bg-green-100 text-green-700 uppercase border border-green-200">✓ Synced</span> : 
+                      <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-bold bg-red-100 text-red-700 uppercase animate-pulse border border-red-200">● Open</span>
+                    }
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-bold text-sm text-gray-900">{row.unit}</div>
+                    <div className="text-xs text-gray-600 font-semibold">{row.shutdown_type}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-mono text-xs text-gray-700 font-semibold">{fmt(row.datetime_from)}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-mono text-xs text-gray-600 font-semibold">{fmt(row.datetime_to)}</div>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <span className="font-mono font-bold text-sm text-orange-600">{row.duration || "-"}</span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="truncate max-w-[200px] text-xs text-gray-700" title={row.reason}>{row.reason || "-"}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="truncate max-w-[120px] text-xs font-semibold text-gray-700" title={row.responsible_agency}>{row.responsible_agency || "-"}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button onClick={() => { setDetailModal({open:true, record:row}) }} className="p-2 hover:bg-gray-100 rounded-lg text-gray-600 border border-transparent hover:border-gray-300 transition-all" title="Details">
+                        <Icons.Eye />
+                      </button>
+                      <button onClick={() => startEdit(row)} className="p-2 hover:bg-orange-100 rounded-lg text-orange-600 border border-transparent hover:border-orange-300 transition-all" title="Edit">
+                        <Icons.Edit />
+                      </button>
+                      <button onClick={() => startSync(row)} className="p-2 hover:bg-green-100 rounded-lg text-green-600 border border-transparent hover:border-green-300 transition-all" title="Sync">
+                        <Icons.Sync />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan="9" className="p-6 text-center text-xs text-gray-400 font-medium">Loading...</td></tr>
-                ) : filteredData.length === 0 ? (
-                  <tr><td colSpan="9" className="p-6 text-center text-xs text-gray-400 font-medium">No records found for selected filters.</td></tr>
-                ) : (
-                  filteredData.map(row => (
-                    <tr key={row.id} className="hover:bg-orange-50/50 group transition-colors">
-                      <td className={`w-1 ${row.datetime_to ? 'bg-emerald-500' : 'bg-red-500'}`}></td>
-                      <td className={THEME.tableCell}>
-                        {row.datetime_to ? 
-                          <span className="inline-flex px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 uppercase">✓ Synced</span> : 
-                          <span className="inline-flex px-2 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 uppercase animate-pulse">● Open</span>
-                        }
-                      </td>
-                      <td className={THEME.tableCell}>
-                        <div className="font-bold text-gray-800">{row.unit}</div>
-                        <div className="text-[9px] text-gray-500 uppercase">{row.shutdown_type}</div>
-                      </td>
-                      <td className={THEME.tableCell}>
-                        <div className="font-mono text-[11px] text-gray-700">{fmt(row.datetime_from)}</div>
-                      </td>
-                      <td className={THEME.tableCell}>
-                        <div className="font-mono text-[11px] text-gray-600">{fmt(row.datetime_to)}</div>
-                      </td>
-                      <td className={THEME.tableCell}>
-                        <span className="font-mono font-semibold text-orange-600">{row.duration || "-"}</span>
-                      </td>
-                      <td className={THEME.tableCell}>
-                        <div className="truncate max-w-[150px]" title={row.reason}>{row.reason || "-"}</div>
-                      </td>
-                      <td className={THEME.tableCell}>
-                        <div className="truncate max-w-[100px]" title={row.responsible_agency}>{row.responsible_agency || "-"}</div>
-                      </td>
-                      <td className={`${THEME.tableCell} text-right`}>
-                        <div className="flex justify-end gap-1 opacity-50 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => { setDetailModal({open:true, record:row}) }} className="p-1 hover:bg-blue-50 rounded text-blue-600" title="Details">
-                            <Icons.Search />
-                          </button>
-                          <button onClick={() => startEdit(row)} className="p-1 hover:bg-orange-50 rounded text-orange-600" title="Edit">
-<Icons.Edit />
-</button>
-<button onClick={() => startSync(row)} className="p-1 hover:bg-emerald-50 rounded text-emerald-600" title="Sync">
-<Icons.Sync />
-</button>
-</div>
-</td>
-</tr>
-))
-)}
-</tbody>
-</table>
-</div>
-      {/* Table Footer with Count */}
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {/* Table Footer */}
       {filteredData.length > 0 && (
-        <div className="px-4 py-2 bg-gray-50 border-t border-gray-300 text-[10px] text-gray-600 font-semibold flex justify-between items-center">
+        <div className="px-5 py-3 bg-gray-100 border-t-2 border-gray-300 text-xs text-gray-700 font-bold flex justify-between items-center">
           <span>Showing {filteredData.length} record(s)</span>
           <span>From {filters.startDate} to {filters.endDate}</span>
         </div>
@@ -484,12 +601,12 @@ export default function ShutdownLogPage({ auth }) {
   
   {/* SYNC MODAL */}
   <Modal open={syncModal.open} onClose={() => setSyncModal({open:false, record:null})} title="Update Synchronization">
-    <form onSubmit={handleSyncSubmit} className="space-y-3">
+    <form onSubmit={handleSyncSubmit} className="space-y-4">
       <CompactInput type="datetime-local" label="Synchronization Date & Time" value={syncData.sync_datetime} onChange={e => setSyncData({...syncData, sync_datetime: e.target.value})} required />
       
-      <div className="border-t border-gray-200 pt-2 mt-2">
-        <div className="text-[10px] font-bold text-gray-500 uppercase mb-2">Consumption Data</div>
-        <div className="grid grid-cols-2 gap-3">
+      <div className="border-t-2 border-gray-200 pt-4 mt-4">
+        <div className="text-xs font-bold text-gray-600 uppercase mb-3">Consumption Data</div>
+        <div className="grid grid-cols-2 gap-4">
           <CompactInput label="Oil Used (KL)" type="number" step="0.01" value={syncData.oil_used_kl} onChange={e => setSyncData({...syncData, oil_used_kl: e.target.value})} />
           <CompactInput label="Coal Used (T)" type="number" step="0.01" value={syncData.coal_t} onChange={e => setSyncData({...syncData, coal_t: e.target.value})} />
           <CompactInput label="Oil Stabilization (KL)" type="number" step="0.01" value={syncData.oil_stabilization_kl} onChange={e => setSyncData({...syncData, oil_stabilization_kl: e.target.value})} />
@@ -500,9 +617,9 @@ export default function ShutdownLogPage({ auth }) {
       <CompactInput label="Sync Shift Incharge" value={syncData.sync_shift_incharge} onChange={e => setSyncData({...syncData, sync_shift_incharge: e.target.value})} />
       <CompactTextArea label="Sync Notes" value={syncData.sync_notes} onChange={e => setSyncData({...syncData, sync_notes: e.target.value})} />
       
-      <div className="pt-2 flex justify-end gap-2">
-        <button type="button" onClick={() => setSyncModal({open:false, record:null})} className={`${THEME.secondary} px-4 py-2 rounded`}>Cancel</button>
-        <button type="submit" className={`${THEME.primary} px-5 py-2 rounded`}>Save & Sync</button>
+      <div className="pt-3 flex justify-end gap-2 border-t-2 border-gray-200">
+        <button type="button" onClick={() => setSyncModal({open:false, record:null})} className={`${THEME.secondary} px-5 py-2.5 rounded-lg`}>Cancel</button>
+        <button type="submit" className={`${THEME.primary} px-6 py-2.5 rounded-lg`}>Save & Sync</button>
       </div>
     </form>
   </Modal>
@@ -510,48 +627,65 @@ export default function ShutdownLogPage({ auth }) {
   {/* DETAILS MODAL */}
   <Modal open={detailModal.open} onClose={() => setDetailModal({open:false, record:null})} title="Shutdown Record Details">
     {detailModal.record && (
-      <div className="space-y-4 text-xs">
-        <div className="flex justify-between items-start bg-gradient-to-r from-orange-50 to-white p-3 rounded border border-orange-200">
+      <div className="space-y-5 text-sm">
+        <div className="flex justify-between items-start bg-gradient-to-r from-orange-50 to-white p-4 rounded-lg border-2 border-orange-200">
           <div>
-            <div className="text-[10px] font-bold text-gray-500 uppercase">Unit & Type</div>
-            <div className="font-bold text-lg text-gray-800">{detailModal.record.unit}</div>
-            <div className="text-xs text-orange-600 font-semibold">{detailModal.record.shutdown_type}</div>
+            <div className="text-xs font-bold text-gray-600 uppercase mb-1">Unit & Type</div>
+            <div className="font-bold text-xl text-gray-900">{detailModal.record.unit}</div>
+            <div className="text-sm text-orange-600 font-bold">{detailModal.record.shutdown_type}</div>
           </div>
           <div className="text-right">
-            <div className="text-[10px] font-bold text-gray-500 uppercase">Total Duration</div>
-            <div className="font-mono font-bold text-lg text-orange-600">{detailModal.record.duration || "Ongoing"}</div>
+            <div className="text-xs font-bold text-gray-600 uppercase mb-1">Total Duration</div>
+            <div className="font-mono font-bold text-xl text-orange-600">{detailModal.record.duration || "Ongoing"}</div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-5">
           <div>
-            <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Timeline</div>
-            <div className="space-y-1 text-xs bg-gray-50 p-2 rounded border border-gray-200">
-              <div className="flex justify-between"><span className="text-gray-500">Start:</span> <span className="font-mono">{fmt(detailModal.record.datetime_from)}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Sync:</span> <span className="font-mono">{fmt(detailModal.record.datetime_to)}</span></div>
+            <div className="text-xs font-bold text-gray-600 uppercase mb-2">Timeline</div>
+            <div className="space-y-2 text-sm bg-gray-50 p-3 rounded-lg border-2 border-gray-200">
+              <div className="flex justify-between">
+                <span className="text-gray-600 font-semibold">Start:</span> 
+                <span className="font-mono font-bold">{fmt(detailModal.record.datetime_from)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-600 font-semibold">Sync:</span> 
+                <span className="font-mono font-bold">{fmt(detailModal.record.datetime_to)}</span>
+              </div>
             </div>
           </div>
           <div>
-            <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Personnel</div>
-            <div className="space-y-1 text-xs bg-gray-50 p-2 rounded border border-gray-200">
-              <div className="flex justify-between"><span className="text-gray-500">Agency:</span> <span>{detailModal.record.responsible_agency || "-"}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Incharge:</span> <span>{detailModal.record.shift_incharge || "-"}</span></div>
+            <div className="text-xs font-bold text-gray-600 uppercase mb-2">Personnel</div>
+            <div className="space-y-2 text-sm bg-gray-50 p-3 rounded-lg border-2 border-gray-200">
+              <div className="flex justify-between">
+                <span className="text-gray-600 font-semibold">Agency:</span> 
+                <span className="font-bold">{detailModal.record.responsible_agency || "-"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-600 font-semibold">Incharge:</span> 
+                <span className="font-bold">{detailModal.record.shift_incharge || "-"}</span>
+              </div>
             </div>
           </div>
         </div>
 
         <div>
-          <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Reason</div>
-          <div className="bg-gray-50 p-2 rounded border border-gray-200 text-gray-700">{detailModal.record.reason || "-"}</div>
+          <div className="text-xs font-bold text-gray-600 uppercase mb-2">Reason</div>
+          <div className="bg-gray-50 p-3 rounded-lg border-2 border-gray-200 text-gray-800 font-medium">{detailModal.record.reason || "-"}</div>
         </div>
 
         <div>
-          <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Remarks</div>
-          <div className="bg-gray-50 p-2 rounded border border-gray-200 text-gray-700">{detailModal.record.remarks || "-"}</div>
+          <div className="text-xs font-bold text-gray-600 uppercase mb-2">Remarks</div>
+          <div className="bg-gray-50 p-3 rounded-lg border-2 border-gray-200 text-gray-800 font-medium">{detailModal.record.remarks || "-"}</div>
         </div>
 
         {detailModal.record.rca_file_path && (
-          <a href={`${API_BASE_URL}/${detailModal.record.rca_file_path}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-blue-600 hover:underline text-xs font-bold uppercase mt-2">
+          <a 
+            href={`${API_BASE_URL}/${detailModal.record.rca_file_path}`} 
+            target="_blank" 
+            rel="noreferrer" 
+            className="flex items-center gap-2 text-orange-600 hover:text-orange-700 hover:underline text-sm font-bold uppercase mt-3"
+          >
             <Icons.Download /> Download RCA Document
           </a>
         )}
@@ -559,6 +693,18 @@ export default function ShutdownLogPage({ auth }) {
     )}
   </Modal>
 
+  <style>{`
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-fadeIn { animation: fadeIn 0.3s ease-out; }
+    .animate-scaleIn { animation: scaleIn 0.2s ease-out; }
+  `}</style>
 </div>
 );
 }

@@ -125,28 +125,26 @@ def create_dpr_pdf(
         elements = []
         styles = getSampleStyleSheet()
         
-        # Professional color palette
-        COLOR_PRIMARY = colors.HexColor('#f97316')   # Orange
-        COLOR_SECONDARY = colors.HexColor("#626364") # Dark Grey
-        COLOR_ACCENT = colors.HexColor('#9ca3af')    # Medium Grey
-        COLOR_DARK = colors.HexColor("#494B51")      # Almost Black
+        # Professional color palette - Orange, Gray, White theme
+        COLOR_PRIMARY = colors.HexColor('#f97316')      # Orange
+        COLOR_SECONDARY = colors.HexColor("#6B7280")    # Gray
+        COLOR_DARK = colors.HexColor("#374151")         # Dark Gray
         COLOR_WHITE = colors.white
+        COLOR_LIGHT = colors.HexColor('#f3f4f6')        # Light Gray
+        COLOR_ACCENT = colors.HexColor('#9ca3af')       # Medium Gray
         COLOR_SUCCESS = colors.HexColor('#16a34a')
         COLOR_DANGER = colors.HexColor('#dc2626')
-        COLOR_LIGHT = colors.HexColor('#f3f4f6')
-        COLOR_BLUE = colors.HexColor('#3b82f6')
-        COLOR_PURPLE = colors.HexColor('#a855f7')
 
-        COLOR_ORANGE = HexColor("#F97316")   # Corporate orange
-        COLOR_GRAY_DARK = HexColor("#374151") # Dark gray text
-        COLOR_GRAY_MED = HexColor("#6B7280")  # Secondary gray
-        COLOR_GRAY_LIGHT = HexColor("#F3F4F6")# Header backgroun
+        COLOR_ORANGE = HexColor("#F97316")
+        COLOR_GRAY_DARK = HexColor("#374151")
+        COLOR_GRAY_MED = HexColor("#6B7280")
+        COLOR_GRAY_LIGHT = HexColor("#F3F4F6")
         
         # Calculate available width
         available_width = page_width - 12*mm
 
         # ===============================
-        # STYLISH HEADER (GRAY–ORANGE–WHITE)
+        # HEADER - Orange & Gray Theme
         # ===============================
 
         header_table_data = []
@@ -159,7 +157,7 @@ def create_dpr_pdf(
         else:
             logo = ""
 
-        # ---------- Text Styles ----------
+        # Header text styles
         title_style = ParagraphStyle(
             'HeaderTitle',
             fontSize=14,
@@ -205,73 +203,62 @@ def create_dpr_pdf(
 
         header_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, -1), COLOR_GRAY_LIGHT),
-            
-
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-
-            # GLOBAL padding
             ('TOPPADDING', (0, 0), (-1, -1), 4),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-
-            # 👇 KEY SPACING CONTROL
-            ('LEFTPADDING', (0, 0), (0, -1), 10),    # logo left
-            ('RIGHTPADDING', (0, 0), (0, -1), 60),  # 🔥 space after logo
-            ('LEFTPADDING', (1, 0), (1, -1), 40),    # text left
+            ('LEFTPADDING', (0, 0), (0, -1), 10),
+            ('RIGHTPADDING', (0, 0), (0, -1), 60),
+            ('LEFTPADDING', (1, 0), (1, -1), 40),
             ('RIGHTPADDING', (1, 0), (1, -1), 10),
-
             ('LINEBELOW', (0, -1), (-1, -1), 0.5, COLOR_GRAY_MED),
         ]))
-        
 
         elements.append(header_table)
         elements.append(Spacer(1, 3*mm))
 
-
-        
-
         # =====================================================
-        # MAIN KPI TABLE - Same structure as web view
+        # MAIN KPI TABLE - UNIT-1, UNIT-2, STATION order
         # =====================================================
         kpi_rows = [
-            ("Generation in MU", "generation", 3),
-            ("PLF %", "plf_percent", 2),
-            ("Running Hour", "running_hour", 2),
-            ("Plant Availability Factor %", "plant_availability_percent", 2),
-            ("Planned Outage in Hour", "planned_outage_hour", 2),
-            ("Planned Outage %", "planned_outage_percent", 2),
-            ("Strategic Outage in Hour", "strategic_outage_hour", 2),
-            ("Coal Consumption in T", "coal_consumption", 3),
-            ("Sp. Coal (kg/kWh)", "specific_coal", 3),
-            ("Avg GCV (kcal/kg)", "gcv", 2),
-            ("Heat Rate (kcal/kWh)", "heat_rate", 2),
-            ("LDO/HSD (KL)", "oil_consumption", 3),
-            ("Sp. Oil (ml/kWh)", "specific_oil", 3),
-            ("Aux Power (MU)", "aux_power", 3),
-            ("Aux Power (%)", "aux_power_percent", 2),
-            ("Stack Emission (mg/Nm³)", "stack_emission", 2),
-            ("Steam Gen (T)", "steam_generation", 3),
-            ("Sp. Steam (T/MWh)", "specific_steam", 3),
-            ("DM Water (Cu.M)", "dm_water", 3),
-            ("Sp. DM Water (%)", "specific_dm_percent", 2),
+            ("Generation", "generation", "MU", 3),
+            ("PLF", "plf_percent", "%", 2),
+            ("Running Hour", "running_hour", "Hr", 2),
+            ("Plant Availability Factor", "plant_availability_percent", "%", 2),
+            ("Planned Outage", "planned_outage_hour", "Hr", 2),
+            ("Planned Outage", "planned_outage_percent", "%", 2),
+            ("Strategic Outage", "strategic_outage_hour", "Hr", 2),
+            ("Coal Consumption", "coal_consumption", "T", 3),
+            ("Sp. Coal Consumption", "specific_coal", "kg/kWh", 3),
+            ("Avg GCV of Coal", "gcv", "kcal/kg", 2),
+            ("Heat Rate", "heat_rate", "kcal/kWh", 2),
+            ("LDO/HSD Consumption", "oil_consumption", "KL", 3),
+            ("Sp. Oil Consumption", "specific_oil", "ml/kWh", 3),
+            ("Aux Power Consumption", "aux_power", "MU", 3),
+            ("Aux Power Consumption", "aux_power_percent", "%", 2),
+            ("Stack Emission (SPM)", "stack_emission", "mg/Nm³", 2),
+            ("Steam Generation", "steam_generation", "T", 3),
+            ("Sp. Steam Consumption", "specific_steam", "T/MWh", 3),
+            ("DM Water Consumption", "dm_water", "Cu.M", 3),
+            ("Sp. DM Water Consumption", "specific_dm_percent", "%", 2),
         ]
         
-        # Updated table structure: STATION | UNIT-1 | UNIT-2
+        # Updated table structure: UNIT-1 | UNIT-2 | STATION
         table_data = [
-            ["Key Plant Parameters", "STATION", "", "", "UNIT-1", "", "", "UNIT-2", "", ""],
+            ["Key Plant Parameters", "UNIT-1", "", "", "UNIT-2", "", "", "STATION", "", ""],
             ["", "Day", "Mth", "Yr", "Day", "Mth", "Yr", "Day", "Mth", "Yr"]
         ]
         
-        for label, kpi_name, decimals in kpi_rows:
-            row = [label]
-            # Station first
-            for period in ["day", "month", "year"]:
-                row.append(format_value(kpi_data.get("Station", {}).get(kpi_name, {}).get(period), decimals))
-            # Unit-1
+        for label, kpi_name, unit, decimals in kpi_rows:
+            row = [f"{label} ({unit})"]
+            # Unit-1 first
             for period in ["day", "month", "year"]:
                 row.append(format_value(kpi_data.get("Unit-1", {}).get(kpi_name, {}).get(period), decimals))
             # Unit-2
             for period in ["day", "month", "year"]:
                 row.append(format_value(kpi_data.get("Unit-2", {}).get(kpi_name, {}).get(period), decimals))
+            # Station last
+            for period in ["day", "month", "year"]:
+                row.append(format_value(kpi_data.get("Station", {}).get(kpi_name, {}).get(period), decimals))
             table_data.append(row)
         
         # Column widths
@@ -288,11 +275,11 @@ def create_dpr_pdf(
             ('SPAN', (4, 0), (6, 0)),
             ('SPAN', (7, 0), (9, 0)),
 
-            # Header backgrounds - STATION | UNIT-1 | UNIT-2
+            # Header backgrounds - UNIT-1 | UNIT-2 | STATION (Orange theme)
             ('BACKGROUND', (0, 0), (0, 1), COLOR_DARK),
-            ('BACKGROUND', (1, 0), (3, 0), COLOR_PRIMARY),  # Station
-            ('BACKGROUND', (4, 0), (9, 0), COLOR_PRIMARY),    # Units
-            ('BACKGROUND', (1, 1), (9, 1), colors.HexColor('#9ca3af')),
+            ('BACKGROUND', (1, 0), (6, 0), COLOR_PRIMARY),  # Units in orange
+            ('BACKGROUND', (7, 0), (9, 0), COLOR_SECONDARY),  # Station in gray
+            ('BACKGROUND', (1, 1), (9, 1), COLOR_ACCENT),
 
             ('TEXTCOLOR', (0, 0), (9, 1), COLOR_WHITE),
             ('FONTNAME', (0, 0), (9, 1), 'Helvetica-Bold'),
@@ -327,7 +314,6 @@ def create_dpr_pdf(
         
         # =====================================================
         # THREE COLUMN LAYOUT: STATION | LDO | INCEPTION
-        # (Aligned with main table columns)
         # =====================================================
         
         def station_val(kpi, period, decimals=2):
@@ -345,26 +331,25 @@ def create_dpr_pdf(
             except:
                 return "0.00"
         
-        # Calculate column widths matching main table
-        # Main table: label (30%) + Station (3 cols) + Unit-1 (3 cols) + Unit-2 (3 cols)
+        # Calculate column widths
         label_width = available_width * 0.30
-        station_section_width = (available_width - label_width) * (3/9)  # 3 out of 9 data columns
-        unit_section_width = (available_width - label_width) * (3/9)     # 3 out of 9 data columns
+        unit_section_width = (available_width - label_width) * (3/9)
+        station_section_width = (available_width - label_width) * (3/9)
         
-        # ========== STATION PARAMETERS (aligned with Station column) ==========
+        # ========== STATION PARAMETERS ==========
         station_data = [
             ["STATION PARAMETERS", "", "", ""],
             ["Parameter", "Day", "Month", "Year"],
             ["Stn. net Export (Ex-Bus), MU", station_val("stn_net_export_mu", "day", 3), station_val("stn_net_export_mu", "month", 3), station_val("stn_net_export_mu", "year", 3)],
-            ["Avg. Raw Water (Cu.M/Hr)", station_val("avg_raw_water_m3_per_hr", "day", 2), station_val("avg_raw_water_m3_per_hr", "month", 2), station_val("avg_raw_water_m3_per_hr", "year", 2)],
-            ["Total Raw Water (Cu.M)", station_val("total_raw_water_used_m3", "day", 2), station_val("total_raw_water_used_m3", "month", 2), station_val("total_raw_water_used_m3", "year", 2)],
-            ["Sp. Raw Water (L/kWh)", station_val("sp_raw_water_l_per_kwh", "day", 3), station_val("sp_raw_water_l_per_kwh", "month", 3), station_val("sp_raw_water_l_per_kwh", "year", 3)],
+            ["Avg. Raw Water, Cu.M/Hr", station_val("avg_raw_water_m3_per_hr", "day", 2), station_val("avg_raw_water_m3_per_hr", "month", 2), station_val("avg_raw_water_m3_per_hr", "year", 2)],
+            ["Total Raw Water, Cu.M", station_val("total_raw_water_used_m3", "day", 2), station_val("total_raw_water_used_m3", "month", 2), station_val("total_raw_water_used_m3", "year", 2)],
+            ["Sp. Raw Water, L/kWh", station_val("sp_raw_water_l_per_kwh", "day", 3), station_val("sp_raw_water_l_per_kwh", "month", 3), station_val("sp_raw_water_l_per_kwh", "year", 3)],
             ["RO Running Hour", station_val("ro_running_hour", "day", 2), station_val("ro_running_hour", "month", 2), station_val("ro_running_hour", "year", 2)],
-            ["RO Production (Cu.M)", station_val("ro_production_cum", "day", 2), station_val("ro_production_cum", "month", 2), station_val("ro_production_cum", "year", 2)],
+            ["RO Production, Cu.M", station_val("ro_production_cum", "day", 2), station_val("ro_production_cum", "month", 2), station_val("ro_production_cum", "year", 2)],
             ["Indonesian Coal %", station_val("coal_indonesian_percent", "day", 2), station_val("coal_indonesian_percent", "month", 2), station_val("coal_indonesian_percent", "year", 2)],
             ["South African Coal %", station_val("coal_southafrica_percent", "day", 2), station_val("coal_southafrica_percent", "month", 2), station_val("coal_southafrica_percent", "year", 2)],
             ["Domestic Coal %", station_val("coal_domestic_percent", "day", 2), station_val("coal_domestic_percent", "month", 2), station_val("coal_domestic_percent", "year", 2)],
-            ["Clarifier Level %", station_val("clarifier_level", "day", 2), station_val("clarifier_level", "month", 2), station_val("clarifier_level", "year", 2)],
+            ["Clarifier Reservoir Lvl %", station_val("clarifier_level", "day", 2), station_val("clarifier_level", "month", 2), station_val("clarifier_level", "year", 2)],
         ]
         
         data_col_width = station_section_width / 3
@@ -392,7 +377,7 @@ def create_dpr_pdf(
             ('BOTTOMPADDING', (0, 0), (3, -1), 2),
         ]))
         
-        # ========== LDO STATUS (aligned with Unit-1 column) ==========
+        # ========== LDO STATUS ==========
         ldo_data = [
             ["LDO STATUS", "", ""],
             ["Description", "Tank 1", "Tank 2"],
@@ -415,8 +400,8 @@ def create_dpr_pdf(
         ldo_table = Table(ldo_data, colWidths=ldo_col_widths)
         ldo_table.setStyle(TableStyle([
             ('SPAN', (0, 0), (2, 0)),
-            ('BACKGROUND', (0, 0), (2, 0), COLOR_BLUE),
-            ('BACKGROUND', (0, 1), (2, 1), COLOR_SECONDARY),
+            ('BACKGROUND', (0, 0), (2, 0), COLOR_SECONDARY),
+            ('BACKGROUND', (0, 1), (2, 1), COLOR_ACCENT),
             ('TEXTCOLOR', (0, 0), (2, 1), COLOR_WHITE),
             ('FONTNAME', (0, 0), (2, 1), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (2, 0), 8),
@@ -434,94 +419,187 @@ def create_dpr_pdf(
             ('BOTTOMPADDING', (0, 0), (2, -1), 2),
         ]))
         
-        # ========== SINCE INCEPTION (aligned with Unit-2 column) ==========
-        inception_data = [
-            ["SINCE INCEPTION", "", ""],
-            ["Unit", "Gen MU", "Run Hrs"],
+        # ========== UNIT STATUS SINCE INCEPTION (Card-based design) ==========
+        
+        # Calculate column widths for inception cards
+        inception_card_label = unit_section_width * 0.45
+        inception_card_data = unit_section_width * 0.55
+        
+        # Unit-1 Card
+        unit1_inception = kpi_data.get("Unit-1", {}).get("inception", {})
+        unit1_status = unit1_inception.get("running_since_status", "—")
+        unit1_time = unit1_inception.get("running_since_datetime", "")
+        
+        unit1_data = [
+            ["UNIT - 1"],
+            ["Total Generation", f"{format_value(unit1_inception.get('gen_mu_since_inception'), 3)} MU"],
+            ["Total Running Hours", f"{format_value(unit1_inception.get('running_hours_since_inception'), 2)} Hrs"],
+            ["Current Status:", unit1_status],
         ]
         
-        # Unit-1 data
-        unit1_inception = kpi_data.get("Unit-1", {}).get("inception", {})
-        inception_data.append([
-            "Unit-1",
-            format_value(unit1_inception.get("gen_mu_since_inception"), 3),
-            format_value(unit1_inception.get("running_hours_since_inception"), 2)
-        ])
+        if unit1_time:
+            try:
+                dt = datetime.fromisoformat(unit1_time)
+                unit1_data.append(["Since:", dt.strftime('%d %b %Y, %H:%M')])
+            except:
+                pass
         
-        # Unit-1 status (as separate row, not merged)
-        unit1_status = unit1_inception.get("running_since_status", "—")
-        inception_data.append([unit1_status, "", ""])
+        unit1_table = Table(unit1_data, colWidths=[inception_card_label, inception_card_data])
         
-        # Unit-2 data
-        unit2_inception = kpi_data.get("Unit-2", {}).get("inception", {})
-        inception_data.append([
-            "Unit-2",
-            format_value(unit2_inception.get("gen_mu_since_inception"), 3),
-            format_value(unit2_inception.get("running_hours_since_inception"), 2)
-        ])
+        # Determine status color
+        status_bg_u1 = colors.HexColor('#dcfce7') if unit1_status == "RUNNING" else colors.HexColor('#fed7aa')
+        status_text_u1 = colors.HexColor('#166534') if unit1_status == "RUNNING" else colors.HexColor('#c2410c')
         
-        # Unit-2 status (as separate row, not merged)
-        unit2_status = unit2_inception.get("running_since_status", "—")
-        inception_data.append([unit2_status, "", ""])
-        
-        inception_label_width = unit_section_width * 0.35
-        inception_data_width = unit_section_width * 0.325
-        inception_col_widths = [inception_label_width, inception_data_width, inception_data_width]
-        
-        inception_table = Table(inception_data, colWidths=inception_col_widths)
-        inception_table.setStyle(TableStyle([
+        unit1_table.setStyle(TableStyle([
             # Header
-            ('SPAN', (0, 0), (2, 0)),
-            ('BACKGROUND', (0, 0), (2, 0), COLOR_PURPLE),
-            ('TEXTCOLOR', (0, 0), (2, 0), COLOR_WHITE),
-            ('FONTNAME', (0, 0), (2, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (2, 0), 8),
-            ('ALIGN', (0, 0), (2, 0), 'CENTER'),
+            ('SPAN', (0, 0), (1, 0)),
+            ('BACKGROUND', (0, 0), (1, 0), COLOR_PRIMARY),
+            ('TEXTCOLOR', (0, 0), (1, 0), COLOR_WHITE),
+            ('FONTNAME', (0, 0), (1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (1, 0), 8),
+            ('ALIGN', (0, 0), (1, 0), 'CENTER'),
             
-            # Column headers
-            ('BACKGROUND', (0, 1), (2, 1), COLOR_SECONDARY),
-            ('TEXTCOLOR', (0, 1), (2, 1), COLOR_WHITE),
-            ('FONTNAME', (0, 1), (2, 1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 1), (2, 1), 7),
-            ('ALIGN', (0, 1), (2, 1), 'CENTER'),
+            # Data rows
+            ('FONTSIZE', (0, 1), (1, -1), 7),
+            ('ALIGN', (0, 1), (0, -1), 'LEFT'),
+            ('ALIGN', (1, 1), (1, 2), 'RIGHT'),
+            ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
+            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_SECONDARY),
+            ('TEXTCOLOR', (1, 1), (1, 2), COLOR_DARK),
+            ('FONTNAME', (1, 1), (1, 2), 'Helvetica-Bold'),
             
-            # Data rows - Unit-1 data (row 2)
-            ('BACKGROUND', (0, 2), (0, 2), COLOR_LIGHT),
-            ('FONTNAME', (0, 2), (0, 2), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 2), (2, 2), 7),
-            ('ALIGN', (0, 2), (0, 2), 'LEFT'),
-            ('ALIGN', (1, 2), (2, 2), 'CENTER'),
+            # Status row
+            ('BACKGROUND', (1, 3), (1, 3), status_bg_u1),
+            ('TEXTCOLOR', (1, 3), (1, 3), status_text_u1),
+            ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
+            ('ALIGN', (1, 3), (1, 3), 'CENTER'),
             
-            # Status row - Unit-1 (row 3) - MERGED
-            ('SPAN', (0, 3), (2, 3)),
-            ('BACKGROUND', (0, 3), (2, 3), colors.HexColor('#f0f0f0')),
-            ('FONTSIZE', (0, 3), (2, 3), 7),
-            ('ALIGN', (0, 3), (2, 3), 'CENTER'),
+            # Since row (if exists)
+            ('FONTSIZE', (0, 4), (1, 4), 6) if len(unit1_data) > 4 else ('FONTSIZE', (0, 3), (1, 3), 7),
+            ('TEXTCOLOR', (1, 4), (1, 4), COLOR_DARK) if len(unit1_data) > 4 else ('TEXTCOLOR', (1, 3), (1, 3), COLOR_DARK),
+            ('FONTNAME', (1, 4), (1, 4), 'Helvetica-Bold') if len(unit1_data) > 4 else ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
             
-            # Data rows - Unit-2 data (row 4)
-            ('BACKGROUND', (0, 4), (0, 4), COLOR_LIGHT),
-            ('FONTNAME', (0, 4), (0, 4), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 4), (2, 4), 7),
-            ('ALIGN', (0, 4), (0, 4), 'LEFT'),
-            ('ALIGN', (1, 4), (2, 4), 'CENTER'),
-            
-            # Status row - Unit-2 (row 5) - MERGED
-            ('SPAN', (0, 5), (2, 5)),
-            ('BACKGROUND', (0, 5), (2, 5), colors.HexColor('#f0f0f0')),
-            ('FONTSIZE', (0, 5), (2, 5), 7),
-            ('ALIGN', (0, 5), (2, 5), 'CENTER'),
-            
-            # Grid
-            ('GRID', (0, 0), (2, -1), 0.3, COLOR_ACCENT),
+            # Borders
+            ('BOX', (0, 0), (1, -1), 0.3, COLOR_ACCENT),
+            ('LINEBELOW', (0, 0), (1, 0), 0.5, COLOR_PRIMARY),
+            ('LINEBELOW', (0, 2), (1, 2), 0.3, COLOR_ACCENT),
             
             # Padding
-            ('LEFTPADDING', (0, 0), (2, -1), 2),
-            ('RIGHTPADDING', (0, 0), (2, -1), 2),
-            ('TOPPADDING', (0, 0), (2, -1), 2),
-            ('BOTTOMPADDING', (0, 0), (2, -1), 2),
+            ('LEFTPADDING', (0, 0), (1, -1), 3),
+            ('RIGHTPADDING', (0, 0), (1, -1), 3),
+            ('TOPPADDING', (0, 0), (1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (1, -1), 2),
         ]))
+        
+        # Unit-2 Card
+        unit2_inception = kpi_data.get("Unit-2", {}).get("inception", {})
+        unit2_status = unit2_inception.get("running_since_status", "—")
+        unit2_time = unit2_inception.get("running_since_datetime", "")
+        
+        unit2_data = [
+            ["UNIT - 2"],
+            ["Total Generation", f"{format_value(unit2_inception.get('gen_mu_since_inception'), 3)} MU"],
+            ["Total Running Hours", f"{format_value(unit2_inception.get('running_hours_since_inception'), 2)} Hrs"],
+            ["Current Status:", unit2_status],
+        ]
+        
+        if unit2_time:
+            try:
+                dt = datetime.fromisoformat(unit2_time)
+                unit2_data.append(["Since:", dt.strftime('%d %b %Y, %H:%M')])
+            except:
+                pass
+        
+        unit2_table = Table(unit2_data, colWidths=[inception_card_label, inception_card_data])
+        
+        # Determine status color
+        status_bg_u2 = colors.HexColor('#dcfce7') if unit2_status == "RUNNING" else colors.HexColor('#fed7aa')
+        status_text_u2 = colors.HexColor('#166534') if unit2_status == "RUNNING" else colors.HexColor('#c2410c')
+        
+        unit2_table.setStyle(TableStyle([
+            # Header
+            ('SPAN', (0, 0), (1, 0)),
+            ('BACKGROUND', (0, 0), (1, 0), COLOR_PRIMARY),
+            ('TEXTCOLOR', (0, 0), (1, 0), COLOR_WHITE),
+            ('FONTNAME', (0, 0), (1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (1, 0), 8),
+            ('ALIGN', (0, 0), (1, 0), 'CENTER'),
+            
+            # Data rows
+            ('FONTSIZE', (0, 1), (1, -1), 7),
+            ('ALIGN', (0, 1), (0, -1), 'LEFT'),
+            ('ALIGN', (1, 1), (1, 2), 'RIGHT'),
+            ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
+            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_SECONDARY),
+            ('TEXTCOLOR', (1, 1), (1, 2), COLOR_DARK),
+            ('FONTNAME', (1, 1), (1, 2), 'Helvetica-Bold'),
+            
+            # Status row
+            ('BACKGROUND', (1, 3), (1, 3), status_bg_u2),
+            ('TEXTCOLOR', (1, 3), (1, 3), status_text_u2),
+            ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
+            ('ALIGN', (1, 3), (1, 3), 'CENTER'),
+            
+            # Since row (if exists)
+            ('FONTSIZE', (0, 4), (1, 4), 6) if len(unit2_data) > 4 else ('FONTSIZE', (0, 3), (1, 3), 7),
+            ('TEXTCOLOR', (1, 4), (1, 4), COLOR_DARK) if len(unit2_data) > 4 else ('TEXTCOLOR', (1, 3), (1, 3), COLOR_DARK),
+            ('FONTNAME', (1, 4), (1, 4), 'Helvetica-Bold') if len(unit2_data) > 4 else ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
+            
+            # Borders
+            ('BOX', (0, 0), (1, -1), 0.3, COLOR_ACCENT),
+            ('LINEBELOW', (0, 0), (1, 0), 0.5, COLOR_PRIMARY),
+            ('LINEBELOW', (0, 2), (1, 2), 0.3, COLOR_ACCENT),
+            
+            # Padding
+            ('LEFTPADDING', (0, 0), (1, -1), 3),
+            ('RIGHTPADDING', (0, 0), (1, -1), 3),
+            ('TOPPADDING', (0, 0), (1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (1, -1), 2),
+        ]))
+        
+        # Combine Unit-1 and Unit-2 cards vertically with header
+        inception_header_data = [["UNIT STATUS SINCE INCEPTION"]]
+        inception_header_table = Table(inception_header_data, colWidths=[unit_section_width])
+        inception_header_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (0, 0), COLOR_DARK),
+            ('TEXTCOLOR', (0, 0), (0, 0), COLOR_WHITE),
+            ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (0, 0), 8),
+            ('ALIGN', (0, 0), (0, 0), 'CENTER'),
+            ('LEFTPADDING', (0, 0), (0, 0), 2),
+            ('RIGHTPADDING', (0, 0), (0, 0), 2),
+            ('TOPPADDING', (0, 0), (0, 0), 2),
+            ('BOTTOMPADDING', (0, 0), (0, 0), 2),
+        ]))
+        
+        # Create a spacer between cards
+        card_spacer = Table([[""]], colWidths=[unit_section_width], rowHeights=[2*mm])
+        card_spacer.setStyle(TableStyle([
+            ('LEFTPADDING', (0, 0), (0, 0), 0),
+            ('RIGHTPADDING', (0, 0), (0, 0), 0),
+            ('TOPPADDING', (0, 0), (0, 0), 0),
+            ('BOTTOMPADDING', (0, 0), (0, 0), 0),
+        ]))
+        
+        # Stack header and cards vertically
+        inception_container_data = [
+            [inception_header_table],
+            [unit1_table],
+            [card_spacer],
+            [unit2_table]
+        ]
+        
+        inception_container = Table(inception_container_data, colWidths=[unit_section_width])
+        inception_container.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+        
         # Combine three tables side by side
-        three_col_data = [[station_table, ldo_table, inception_table]]
+        three_col_data = [[station_table, ldo_table, inception_container]]
         three_col_table = Table(three_col_data, colWidths=[label_width + station_section_width, unit_section_width, unit_section_width])
         three_col_table.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
@@ -533,7 +611,7 @@ def create_dpr_pdf(
         elements.append(Spacer(1, 2*mm))
         
         # =====================================================
-        # SHUTDOWN DETAILS TABLE (stays on page 1)
+        # SHUTDOWN DETAILS TABLE
         # =====================================================
         if shutdown_details and len(shutdown_details) > 0:
             shutdown_table_data = [
@@ -541,7 +619,7 @@ def create_dpr_pdf(
                 ["UNIT", "Type", "Date", "Time", "Reason", "Sync Date", "Time"]
             ]
             
-            for sd in shutdown_details[:3]:  # Limit to 3 records to fit page
+            for sd in shutdown_details[:3]:
                 shutdown_table_data.append([
                     sd.get('unit', ''),
                     (sd.get('outage_type', '') or '')[:12],
@@ -565,7 +643,7 @@ def create_dpr_pdf(
             shutdown_table = Table(shutdown_table_data, colWidths=sd_col_widths)
             shutdown_table.setStyle(TableStyle([
                 ('SPAN', (0, 0), (6, 0)),
-                ('BACKGROUND', (0, 0), (6, 0), COLOR_DANGER),
+                ('BACKGROUND', (0, 0), (6, 0), COLOR_PRIMARY),
                 ('BACKGROUND', (0, 1), (6, 1), COLOR_SECONDARY),
                 ('TEXTCOLOR', (0, 0), (6, 1), COLOR_WHITE),
                 ('FONTNAME', (0, 0), (6, 1), 'Helvetica-Bold'),
@@ -585,12 +663,12 @@ def create_dpr_pdf(
             elements.append(Spacer(1, 2*mm))
         
         # =====================================================
-        # REMARKS (stays on page 1)
+        # REMARKS
         # =====================================================
         if remarks:
             remarks_data = [
                 ["REMARKS"],
-                [remarks[:200]]  # Limit length to fit page
+                [remarks[:200]]
             ]
             
             remarks_table = Table(remarks_data, colWidths=[available_width])
@@ -648,37 +726,25 @@ def create_dpr_pdf(
             header_table_p2 = Table(
                 [[logo, header_text_p2]],
                 colWidths=[32 * mm, available_width - 32 * mm],
-                rowHeights=[26 * mm]
+                rowHeights=[20 * mm]
             )
 
             header_table_p2.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, -1), COLOR_GRAY_LIGHT),
                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-
-                # Global vertical padding
-                ('TOPPADDING', (0, 0), (-1, -1), 6),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-
-                # 🔥 KEY: spacing between logo and text
-                ('LEFTPADDING', (0, 0), (0, -1), 8),     # logo left
-                ('RIGHTPADDING', (0, 0), (0, -1), 60),   # 👈 space after logo
-
-                ('LEFTPADDING', (1, 0), (1, -1), 60),     # text left
-                ('RIGHTPADDING', (1, 0), (1, -1), 8),    # text right
+                ('TOPPADDING', (0, 0), (-1, -1), 4),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+                ('LEFTPADDING', (0, 0), (0, -1), 10),
+                ('RIGHTPADDING', (0, 0), (0, -1), 60),
+                ('LEFTPADDING', (1, 0), (1, -1), 40),
+                ('RIGHTPADDING', (1, 0), (1, -1), 10),
+                ('LINEBELOW', (0, -1), (-1, -1), 0.5, COLOR_GRAY_MED),
             ]))
 
             elements.append(header_table_p2)
-
-            # Separator line (keep as-is, clean)
-            elements.append(Spacer(1, 1))
-            elements.append(Table(
-                [[""]],
-                colWidths=[available_width],
-                rowHeights=[2],
-                style=[('BACKGROUND', (0, 0), (-1, -1), COLOR_PRIMARY)]
-            ))
-            elements.append(Spacer(1, 6))
+            elements.append(Spacer(1, 3*mm))
             
-            # Monthly summary table
+            # Monthly summary table - UNIT-1 | UNIT-2 | STATION order
             monthly_data = [
                 ["Date", "UNIT-1", "", "", "", "", "UNIT-2", "", "", "", "", "STATION", "", "", "", ""],
                 ["", "PAF%", "PLF%", "APC%", "SCC", "Hrs", "PAF%", "PLF%", "APC%", "SCC", "Hrs", "PAF%", "PLF%", "APC%", "SCC", "Hrs"]
@@ -754,11 +820,11 @@ def create_dpr_pdf(
                 ('SPAN', (6, 0), (10, 0)),
                 ('SPAN', (11, 0), (15, 0)),
                 
-                # Header backgrounds
+                # Header backgrounds - UNIT-1 | UNIT-2 | STATION
                 ('BACKGROUND', (0, 0), (0, 1), COLOR_DARK),
-                ('BACKGROUND', (1, 0), (10, 0), COLOR_PRIMARY),
-                ('BACKGROUND', (11, 0), (15, 0), COLOR_SECONDARY),
-                ('BACKGROUND', (1, 1), (15, 1), colors.HexColor('#9ca3af')),
+                ('BACKGROUND', (1, 0), (10, 0), COLOR_PRIMARY),  # Units in orange
+                ('BACKGROUND', (11, 0), (15, 0), COLOR_SECONDARY),  # Station in gray
+                ('BACKGROUND', (1, 1), (15, 1), COLOR_ACCENT),
                 
                 ('TEXTCOLOR', (0, 0), (15, 1), COLOR_WHITE),
                 ('FONTNAME', (0, 0), (15, 1), 'Helvetica-Bold'),

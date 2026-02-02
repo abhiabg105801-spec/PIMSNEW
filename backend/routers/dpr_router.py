@@ -105,7 +105,7 @@ def aggregate_kpis_simple(
     return result
 
 async def compute_shutdown_kpis(db: AsyncSession, unit: str, start_date: date, end_date: date):
-    """Calculate shutdown-related KPIs"""
+    """Calculate shutdown-related KPIs - Strategic outages don't affect plant availability"""
     start_dt = datetime.combine(start_date, dt_time.min)
     end_dt = datetime.combine(end_date, dt_time.max)
     
@@ -122,6 +122,7 @@ async def compute_shutdown_kpis(db: AsyncSession, unit: str, start_date: date, e
 
     planned = 0.0
     strategic = 0.0
+    forced = 0.0  # Forced outages (total_shutdown - planned - strategic)
     total_shutdown = 0.0
 
     for r in rows:
@@ -137,15 +138,23 @@ async def compute_shutdown_kpis(db: AsyncSession, unit: str, start_date: date, e
                 planned += hrs
             elif r.shutdown_type == "Strategic Outage":
                 strategic += hrs
+            else:  # Forced Outage
+                forced += hrs
 
+    # Running hours = Total hours - All shutdowns
     running = max(0.0, total_hours - total_shutdown)
-
+    
+    # Plant Availability = (Total Hours - Planned - Forced) / Total Hours
+    # Strategic outages are EXCLUDED from availability calculation
+    availability_hours = total_hours - planned - forced
+    
     return {
         "running_hour": round(running, 2),
-        "plant_availability_percent": round((running / total_hours) * 100, 2) if total_hours > 0 else 0.0,
+        "plant_availability_percent": round((availability_hours / total_hours) * 100, 2) if total_hours > 0 else 0.0,
         "planned_outage_hour": round(planned, 2),
         "planned_outage_percent": round((planned / total_hours) * 100, 2) if total_hours > 0 else 0.0,
         "strategic_outage_hour": round(strategic, 2),
+        "strategic_outage_percent": round((strategic / total_hours) * 100, 2) if total_hours > 0 else 0.0,
     }
 # ============================================================================
 #  INCEPTION METRICS HELPERS

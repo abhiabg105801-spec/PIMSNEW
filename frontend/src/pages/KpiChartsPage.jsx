@@ -19,27 +19,27 @@ import {
   Filter,
   Target,
   Flame,
-  ArrowUpCircle,
-  ArrowDownCircle,
+  ArrowUp,
+  ArrowDown,
   Percent,
   Clock,
-  Gauge
+  Gauge,
+  ChevronRight,
+  Minus
 } from 'lucide-react';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 // --- KPI Options ---
 const kpiOptions = [
-    { value: 'generation_mu', label: 'Generation (MU)', icon: Zap, color: 'blue', gradient: 'from-blue-500 to-blue-600' },
-    { value: 'plf_percent', label: 'PLF (%)', icon: Gauge, color: 'green', gradient: 'from-green-500 to-green-600' },
-    { value: 'running_hour', label: 'Running Hour', icon: Clock, color: 'purple', gradient: 'from-purple-500 to-purple-600' },
-    { value: 'plant_availability_percent', label: 'Plant Availability (%)', icon: Award, color: 'emerald', gradient: 'from-emerald-500 to-emerald-600' },
-    { value: 'coal_consumption_t', label: 'Coal Consumption (T)', icon: Flame, color: 'orange', gradient: 'from-orange-500 to-orange-600' },
-    { value: 'sp_coal_consumption_kg_kwh', label: 'Sp. Coal (kg/kWh)', icon: Target, color: 'amber', gradient: 'from-amber-500 to-amber-600' },
-    { value: 'heat_rate', label: 'Heat Rate (kcal/kWh)', icon: TrendingDown, color: 'red', gradient: 'from-red-500 to-red-600' },
-    { value: 'aux_power_percent', label: 'Aux. Power (%)', icon: Percent, color: 'indigo', gradient: 'from-indigo-500 to-indigo-600' },
-    { value: 'planned_outage_hour', label: 'Planned Outage (Hr)', icon: Calendar, color: 'gray', gradient: 'from-gray-500 to-gray-600' },
-    { value: 'avg_gcv_coal_kcal_kg', label: 'Avg. GCV Coal', icon: Award, color: 'cyan', gradient: 'from-cyan-500 to-cyan-600' },
+    { value: 'generation_mu', label: 'Generation', unit: 'MU', icon: Zap },
+    { value: 'plf_percent', label: 'PLF', unit: '%', icon: Gauge },
+    { value: 'running_hour', label: 'Running Hour', unit: 'Hr', icon: Clock },
+    { value: 'plant_availability_percent', label: 'Plant Availability', unit: '%', icon: Award },
+    { value: 'coal_consumption_t', label: 'Coal Consumption', unit: 'T', icon: Flame },
+    { value: 'sp_coal_consumption_kg_kwh', label: 'Sp. Coal', unit: 'kg/kWh', icon: Target },
+    { value: 'heat_rate', label: 'Heat Rate', unit: 'kcal/kWh', icon: TrendingDown },
+    { value: 'aux_power_percent', label: 'Aux. Power', unit: '%', icon: Percent },
 ];
 
 const chartTypeOptions = [
@@ -47,7 +47,7 @@ const chartTypeOptions = [
     { value: 'trend', label: 'Trend Line', icon: LineChart }
 ];
 
-const chartColors = ['#3b82f6', '#ef4444', '#22c55e', '#f97316', '#a855f7', '#f59e0b', '#14b8a6', '#6b7280'];
+const chartColors = ['#f97316', '#6b7280', '#3b82f6', '#ef4444', '#22c55e', '#a855f7'];
 
 const formatNum = (num, places = 2, defaultVal = "-") => {
   if (num === null || num === undefined || isNaN(num)) return defaultVal;
@@ -81,130 +81,142 @@ const findStat = (reports, kpi, findType) => {
 };
 
 // ==================================================================
-// COMPACT METRIC CARD
+// MINIMAL CORPORATE METRIC CARD
 // ==================================================================
-const MetricCard = ({ label, value, date, unit, type = 'max', gradient = 'from-orange-500 to-orange-600', icon: Icon }) => {
+const MetricCard = ({ label, value, date, unit, type = 'max', icon: Icon }) => {
     const isMax = type === 'max';
-    const BadgeIcon = isMax ? ArrowUpCircle : ArrowDownCircle;
     
     return (
-        <div className="bg-white rounded-lg border border-gray-200 p-3 hover:shadow-md transition-shadow">
-            <div className="flex items-start justify-between mb-2">
-                <div className="flex items-center gap-2">
-                    {Icon && (
-                        <div className={`p-1.5 rounded-md bg-gradient-to-br ${gradient}`}>
-                            <Icon size={14} className="text-white" />
-                        </div>
+        <div className="group bg-white border border-gray-200 rounded-lg hover:border-orange-500 hover:shadow-md transition-all duration-200">
+            <div className="p-4">
+                {/* Icon & Label */}
+                <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                        {Icon && (
+                            <div className="w-8 h-8 rounded bg-gray-100 flex items-center justify-center group-hover:bg-orange-50 transition-colors">
+                                <Icon size={16} className="text-gray-600 group-hover:text-orange-600 transition-colors" />
+                            </div>
+                        )}
+                        <span className="text-xs font-bold text-gray-600 uppercase tracking-wider">{label}</span>
+                    </div>
+                    {isMax ? (
+                        <ArrowUp size={14} className="text-green-600" />
+                    ) : (
+                        <ArrowDown size={14} className="text-blue-600" />
                     )}
-                    <span className="text-xs font-semibold text-gray-600">{label}</span>
                 </div>
-                <BadgeIcon size={14} className={`${isMax ? 'text-green-600' : 'text-blue-600'}`} />
+                
+                {/* Value */}
+                <div className="mb-2">
+                    <span className="text-2xl font-bold text-gray-900">{formatNum(value, 2, '-')}</span>
+                    <span className="text-sm font-semibold text-gray-500 ml-1">{unit}</span>
+                </div>
+                
+                {/* Date */}
+                {date && (
+                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                        <Calendar size={10} />
+                        <span className="font-medium">{date}</span>
+                    </div>
+                )}
             </div>
             
-            <div className="flex items-baseline gap-1.5 mb-1.5">
-                <span className="text-2xl font-bold text-gray-900">{formatNum(value, 2, '-')}</span>
-                <span className="text-xs font-medium text-gray-500">{unit}</span>
-            </div>
-            
-            {date && (
-                <div className="flex items-center gap-1 text-xs text-gray-500">
-                    <Calendar size={10} />
-                    <span>{date}</span>
-                </div>
-            )}
+            {/* Bottom accent line */}
+            <div className={`h-0.5 ${isMax ? 'bg-green-500' : 'bg-blue-500'}`}></div>
         </div>
     );
 };
 
 // ==================================================================
-// COMPACT UNIT SECTION
+// CORPORATE UNIT SECTION
 // ==================================================================
 const UnitSection = ({ unitName, monthData, yearData }) => {
     const isUnit1 = unitName === 'Unit-1';
-    const gradient = isUnit1 ? 'from-blue-500 to-blue-600' : 'from-red-500 to-red-600';
-    const bgColor = isUnit1 ? 'bg-blue-50' : 'bg-red-50';
     
     return (
-        <div className={`${bgColor} rounded-lg border-2 ${isUnit1 ? 'border-blue-200' : 'border-red-200'} p-4`}>
+        <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm hover:shadow-md transition-shadow">
             {/* Header */}
-            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-300">
-                <div className={`p-1.5 rounded-lg bg-gradient-to-br ${gradient}`}>
-                    <Zap size={16} className="text-white" />
-                </div>
-                <h3 className="text-sm font-bold text-gray-900">{unitName}</h3>
-            </div>
-            
-            {/* Month Stats */}
-            <div className="mb-3">
-                <div className="flex items-center gap-1.5 mb-2">
-                    <div className="h-0.5 w-8 bg-gradient-to-r from-orange-400 to-orange-500"></div>
-                    <span className="text-xs font-bold text-gray-700 uppercase">This Month</span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                    <MetricCard 
-                        label="PLF" 
-                        value={monthData.plf.value} 
-                        date={monthData.plf.date}
-                        unit="%" 
-                        type="max"
-                        gradient="from-green-500 to-emerald-600"
-                        icon={Gauge}
-                    />
-                    <MetricCard 
-                        label="Aux Power" 
-                        value={monthData.aux.value} 
-                        date={monthData.aux.date}
-                        unit="%" 
-                        type="min"
-                        gradient="from-blue-500 to-cyan-600"
-                        icon={Percent}
-                    />
-                    <MetricCard 
-                        label="Heat Rate" 
-                        value={monthData.heatRate.value} 
-                        date={monthData.heatRate.date}
-                        unit="kcal/kWh" 
-                        type="min"
-                        gradient="from-orange-500 to-red-600"
-                        icon={Flame}
-                    />
+            <div className="border-b border-gray-200 px-5 py-4">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded flex items-center justify-center ${isUnit1 ? 'bg-orange-500' : 'bg-gray-700'}`}>
+                            <Zap size={20} className="text-white" />
+                        </div>
+                        <div>
+                            <h3 className="text-base font-bold text-gray-900">{unitName}</h3>
+                            <p className="text-xs font-medium text-gray-500">Performance Metrics</p>
+                        </div>
+                    </div>
                 </div>
             </div>
             
-            {/* Year Stats */}
-            <div>
-                <div className="flex items-center gap-1.5 mb-2">
-                    <div className="h-0.5 w-8 bg-gradient-to-r from-purple-400 to-purple-500"></div>
-                    <span className="text-xs font-bold text-gray-700 uppercase">This Year</span>
+            <div className="p-5 space-y-5">
+                {/* Month Stats */}
+                <div>
+                    <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
+                        <div className="w-1 h-4 bg-orange-500 rounded-full"></div>
+                        <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Monthly Best</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                        <MetricCard 
+                            label="PLF" 
+                            value={monthData.plf.value} 
+                            date={monthData.plf.date}
+                            unit="%" 
+                            type="max"
+                            icon={Gauge}
+                        />
+                        <MetricCard 
+                            label="Aux Power" 
+                            value={monthData.aux.value} 
+                            date={monthData.aux.date}
+                            unit="%" 
+                            type="min"
+                            icon={Percent}
+                        />
+                        <MetricCard 
+                            label="Heat Rate" 
+                            value={monthData.heatRate.value} 
+                            date={monthData.heatRate.date}
+                            unit="kcal/kWh" 
+                            type="min"
+                            icon={Flame}
+                        />
+                    </div>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                    <MetricCard 
-                        label="PLF" 
-                        value={yearData.plf.value} 
-                        date={yearData.plf.date}
-                        unit="%" 
-                        type="max"
-                        gradient="from-green-500 to-emerald-600"
-                        icon={Gauge}
-                    />
-                    <MetricCard 
-                        label="Aux Power" 
-                        value={yearData.aux.value} 
-                        date={yearData.aux.date}
-                        unit="%" 
-                        type="min"
-                        gradient="from-blue-500 to-cyan-600"
-                        icon={Percent}
-                    />
-                    <MetricCard 
-                        label="Heat Rate" 
-                        value={yearData.heatRate.value} 
-                        date={yearData.heatRate.date}
-                        unit="kcal/kWh" 
-                        type="min"
-                        gradient="from-orange-500 to-red-600"
-                        icon={Flame}
-                    />
+                
+                {/* Year Stats */}
+                <div>
+                    <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
+                        <div className="w-1 h-4 bg-gray-700 rounded-full"></div>
+                        <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Yearly Best</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                        <MetricCard 
+                            label="PLF" 
+                            value={yearData.plf.value} 
+                            date={yearData.plf.date}
+                            unit="%" 
+                            type="max"
+                            icon={Gauge}
+                        />
+                        <MetricCard 
+                            label="Aux Power" 
+                            value={yearData.aux.value} 
+                            date={yearData.aux.date}
+                            unit="%" 
+                            type="min"
+                            icon={Percent}
+                        />
+                        <MetricCard 
+                            label="Heat Rate" 
+                            value={yearData.heatRate.value} 
+                            date={yearData.heatRate.date}
+                            unit="kcal/kWh" 
+                            type="min"
+                            icon={Flame}
+                        />
+                    </div>
                 </div>
             </div>
         </div>
@@ -284,13 +296,13 @@ const PerformanceHighlights = ({ auth }) => {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center p-12">
+            <div className="flex items-center justify-center p-16 bg-white border border-gray-200 rounded-lg">
                 <div className="text-center">
                     <div className="relative w-12 h-12 mx-auto mb-3">
-                        <div className="absolute inset-0 border-3 border-orange-200 rounded-full"></div>
-                        <div className="absolute inset-0 border-3 border-orange-500 rounded-full border-t-transparent animate-spin"></div>
+                        <div className="absolute inset-0 border-2 border-gray-200 rounded-full"></div>
+                        <div className="absolute inset-0 border-2 border-orange-500 rounded-full border-t-transparent animate-spin"></div>
                     </div>
-                    <p className="text-sm font-semibold text-gray-600">Loading Performance Data...</p>
+                    <p className="text-sm font-bold text-gray-700">Loading Performance Data</p>
                 </div>
             </div>
         );
@@ -298,12 +310,14 @@ const PerformanceHighlights = ({ auth }) => {
 
     if (error) {
         return (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                <div className="flex items-center gap-2">
-                    <TrendingDown size={18} className="text-red-600" />
+            <div className="p-5 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-red-100 rounded flex items-center justify-center">
+                        <TrendingDown size={20} className="text-red-600" />
+                    </div>
                     <div>
-                        <p className="text-sm font-semibold text-red-800">Error Loading Data</p>
-                        <p className="text-xs text-red-600">{error}</p>
+                        <p className="text-sm font-bold text-red-900">Error Loading Data</p>
+                        <p className="text-xs text-red-600 mt-0.5">{error}</p>
                     </div>
                 </div>
             </div>
@@ -313,22 +327,22 @@ const PerformanceHighlights = ({ auth }) => {
     if (!summaryData) return null;
 
     return (
-        <div className="space-y-4">
-            {/* Compact Header */}
-            <div className="bg-gradient-to-r from-orange-500 to-red-600 rounded-lg p-3">
-                <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-white/20 backdrop-blur-sm rounded-lg">
-                        <Activity size={18} className="text-white" />
+        <div className="space-y-5">
+            {/* Header */}
+            <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-lg px-6 py-5 shadow-sm">
+                <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center">
+                        <Activity size={24} className="text-white" />
                     </div>
                     <div>
-                        <h2 className="text-base font-bold text-white">Performance Highlights</h2>
-                        <p className="text-xs text-white/90">Best achievements - Month & Year comparison</p>
+                        <h2 className="text-xl font-bold text-white">Performance Highlights</h2>
+                        <p className="text-sm text-white/90 font-medium">Best achievements - Monthly & Yearly comparison</p>
                     </div>
                 </div>
             </div>
 
             {/* Unit Sections */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
                 <UnitSection 
                     unitName="Unit-1" 
                     monthData={summaryData.month.unit1}
@@ -342,50 +356,64 @@ const PerformanceHighlights = ({ auth }) => {
             </div>
 
             {/* Overall Summary */}
-            <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-orange-200 rounded-lg p-4">
-                <div className="flex items-center gap-2 mb-3">
-                    <div className="p-1.5 rounded-lg bg-gradient-to-br from-orange-500 to-red-600">
-                        <Target size={14} className="text-white" />
+            <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm">
+                <div className="border-b border-gray-200 px-6 py-4">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-gray-100 rounded flex items-center justify-center">
+                            <Target size={20} className="text-gray-700" />
+                        </div>
+                        <div>
+                            <h3 className="text-base font-bold text-gray-900">Overall Best Performance</h3>
+                            <p className="text-xs font-medium text-gray-500">Combined achievements across both units</p>
+                        </div>
                     </div>
-                    <h3 className="text-sm font-bold text-orange-900">Overall Best Performance</h3>
                 </div>
                 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <div className="bg-white rounded-lg border border-orange-100 p-3">
-                        <div className="flex items-center gap-2 mb-1">
-                            <Gauge size={14} className="text-green-600" />
-                            <span className="text-xs font-semibold text-gray-600">Month PLF</span>
-                        </div>
-                        <span className="text-lg font-bold text-gray-900">
-                            {Math.max(summaryData.month.unit1.plf.value || 0, summaryData.month.unit2.plf.value || 0).toFixed(2)}%
-                        </span>
-                    </div>
-                    <div className="bg-white rounded-lg border border-orange-100 p-3">
-                        <div className="flex items-center gap-2 mb-1">
-                            <Gauge size={14} className="text-green-600" />
-                            <span className="text-xs font-semibold text-gray-600">Year PLF</span>
-                        </div>
-                        <span className="text-lg font-bold text-gray-900">
-                            {Math.max(summaryData.year.unit1.plf.value || 0, summaryData.year.unit2.plf.value || 0).toFixed(2)}%
-                        </span>
-                    </div>
-                    <div className="bg-white rounded-lg border border-orange-100 p-3">
-                        <div className="flex items-center gap-2 mb-1">
-                            <Flame size={14} className="text-red-600" />
-                            <span className="text-xs font-semibold text-gray-600">Month HR</span>
-                        </div>
-                        <span className="text-lg font-bold text-gray-900">
-                            {Math.min(summaryData.month.unit1.heatRate.value || Infinity, summaryData.month.unit2.heatRate.value || Infinity).toFixed(2)}
-                        </span>
-                    </div>
-                    <div className="bg-white rounded-lg border border-orange-100 p-3">
-                        <div className="flex items-center gap-2 mb-1">
-                            <Flame size={14} className="text-red-600" />
-                            <span className="text-xs font-semibold text-gray-600">Year HR</span>
-                        </div>
-                        <span className="text-lg font-bold text-gray-900">
-                            {Math.min(summaryData.year.unit1.heatRate.value || Infinity, summaryData.year.unit2.heatRate.value || Infinity).toFixed(2)}
-                        </span>
+                <div className="p-6">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {[
+                            {
+                                label: 'Month PLF',
+                                value: Math.max(summaryData.month.unit1.plf.value || 0, summaryData.month.unit2.plf.value || 0),
+                                unit: '%',
+                                icon: Gauge,
+                                color: 'green'
+                            },
+                            {
+                                label: 'Year PLF',
+                                value: Math.max(summaryData.year.unit1.plf.value || 0, summaryData.year.unit2.plf.value || 0),
+                                unit: '%',
+                                icon: Gauge,
+                                color: 'green'
+                            },
+                            {
+                                label: 'Month HR',
+                                value: Math.min(summaryData.month.unit1.heatRate.value || Infinity, summaryData.month.unit2.heatRate.value || Infinity),
+                                unit: 'kcal/kWh',
+                                icon: Flame,
+                                color: 'blue'
+                            },
+                            {
+                                label: 'Year HR',
+                                value: Math.min(summaryData.year.unit1.heatRate.value || Infinity, summaryData.year.unit2.heatRate.value || Infinity),
+                                unit: 'kcal/kWh',
+                                icon: Flame,
+                                color: 'blue'
+                            }
+                        ].map((item, idx) => (
+                            <div key={idx} className="bg-gray-50 border border-gray-200 rounded-lg p-4 hover:border-orange-500 transition-colors group">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="w-7 h-7 bg-white rounded flex items-center justify-center group-hover:bg-orange-50 transition-colors">
+                                        <item.icon size={14} className={`text-${item.color}-600 group-hover:text-orange-600 transition-colors`} />
+                                    </div>
+                                    <span className="text-xs font-bold text-gray-600 uppercase tracking-wide">{item.label}</span>
+                                </div>
+                                <div>
+                                    <span className="text-xl font-bold text-gray-900">{item.value.toFixed(2)}</span>
+                                    <span className="text-xs font-semibold text-gray-500 ml-1">{item.unit}</span>
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 </div>
             </div>
@@ -396,24 +424,46 @@ const PerformanceHighlights = ({ auth }) => {
 // ==================================================================
 // MAIN COMPONENT
 // ==================================================================
-const compactSelectStyles = {
-    control: (base) => ({ 
+const corporateSelectStyles = {
+    control: (base, state) => ({ 
         ...base, 
-        minHeight: '36px', 
-        borderColor: '#d1d5db',
-        borderWidth: '1px',
+        minHeight: '40px',
+        borderColor: state.isFocused ? '#f97316' : '#d1d5db',
+        borderWidth: '2px',
         borderRadius: '0.5rem',
         fontSize: '0.875rem',
-        '&:hover': { borderColor: '#f97316' }
+        fontWeight: '600',
+        boxShadow: state.isFocused ? '0 0 0 3px rgba(249, 115, 22, 0.1)' : 'none',
+        '&:hover': { borderColor: '#f97316' },
+        transition: 'all 0.2s'
     }),
-    valueContainer: (base) => ({ ...base, padding: '0 8px' }),
+    valueContainer: (base) => ({ ...base, padding: '2px 12px' }),
     input: (base) => ({ ...base, margin: '0', padding: '0' }),
     option: (base, state) => ({
         ...base,
-        backgroundColor: state.isSelected ? '#f97316' : state.isFocused ? '#fed7aa' : 'white',
+        backgroundColor: state.isSelected ? '#f97316' : state.isFocused ? '#ffedd5' : 'white',
         color: state.isSelected ? 'white' : '#111827',
-        fontWeight: state.isSelected ? '600' : '500',
+        fontWeight: '600',
         fontSize: '0.875rem',
+        padding: '10px 12px',
+        cursor: 'pointer',
+    }),
+    multiValue: (base) => ({
+        ...base,
+        backgroundColor: '#fff7ed',
+        borderRadius: '0.375rem',
+        border: '1px solid #fed7aa'
+    }),
+    multiValueLabel: (base) => ({
+        ...base,
+        color: '#9a3412',
+        fontWeight: '700',
+        fontSize: '0.75rem'
+    }),
+    multiValueRemove: (base) => ({
+        ...base,
+        color: '#c2410c',
+        '&:hover': { backgroundColor: '#fb923c', color: 'white' },
     }),
 };
 
@@ -503,29 +553,27 @@ export default function KpiChartsPage({ auth }) {
                 datasetsUnit1Bar.push({
                     label: kpi.label, 
                     data: dataPoints1, 
-                    backgroundColor: `${color}CC`, 
+                    backgroundColor: `${color}DD`, 
                     borderColor: color, 
-                    borderWidth: 2,
+                    borderWidth: 0,
                     borderRadius: 4,
-                    borderSkipped: false,
                 });
                 datasetsUnit2Bar.push({
                     label: kpi.label, 
                     data: dataPoints2, 
-                    backgroundColor: `${color}CC`, 
+                    backgroundColor: `${color}DD`, 
                     borderColor: color, 
-                    borderWidth: 2,
+                    borderWidth: 0,
                     borderRadius: 4,
-                    borderSkipped: false,
                 });
 
                 datasetsTrend.push({
                     label: `Unit-1 - ${kpi.label}`, 
                     data: dataPoints1, 
                     borderColor: color, 
-                    backgroundColor: `${color}40`,
-                    borderWidth: 2.5,
-                    tension: 0.4,
+                    backgroundColor: `${color}20`,
+                    borderWidth: 2,
+                    tension: 0.3,
                     fill: true,
                     pointRadius: 3,
                     pointHoverRadius: 5,
@@ -537,10 +585,10 @@ export default function KpiChartsPage({ auth }) {
                     label: `Unit-2 - ${kpi.label}`, 
                     data: dataPoints2, 
                     borderColor: color, 
-                    backgroundColor: `${color}20`, 
+                    backgroundColor: `${color}10`, 
                     borderDash: [6, 3],
-                    borderWidth: 2.5,
-                    tension: 0.4,
+                    borderWidth: 2,
+                    tension: 0.3,
                     fill: true,
                     pointRadius: 3,
                     pointHoverRadius: 5,
@@ -582,55 +630,45 @@ export default function KpiChartsPage({ auth }) {
             data: dataset.data,
             lineStyle: { 
                 type: dataset.borderDash ? 'dashed' : 'solid',
-                width: 2.5,
-                shadowColor: dataset.borderColor + '40',
-                shadowBlur: 8,
-                shadowOffsetY: 3,
+                width: 2,
             },
             areaStyle: {
                 color: {
                     type: 'linear',
                     x: 0, y: 0, x2: 0, y2: 1,
                     colorStops: [
-                        { offset: 0, color: dataset.borderColor + '50' },
-                        { offset: 1, color: dataset.borderColor + '00' }
+                        { offset: 0, color: dataset.borderColor + '30' },
+                        { offset: 1, color: dataset.borderColor + '05' }
                     ]
                 }
             },
             color: dataset.borderColor,
             symbol: 'circle',
-            symbolSize: 5,
+            symbolSize: 4,
             itemStyle: {
                 borderWidth: 2,
                 borderColor: '#fff',
-                shadowColor: dataset.borderColor,
-                shadowBlur: 3,
             },
             emphasis: {
                 focus: 'series',
-                itemStyle: { borderWidth: 2.5, shadowBlur: 8 }
+                scale: true
             }
         }));
 
         return {
             tooltip: { 
                 trigger: 'axis', 
-                axisPointer: { 
-                    type: 'cross',
-                    lineStyle: { type: 'dashed' }
-                },
+                axisPointer: { type: 'cross', lineStyle: { type: 'dashed' } },
                 backgroundColor: 'rgba(255, 255, 255, 0.96)',
                 borderColor: '#e5e7eb',
                 borderWidth: 1,
                 textStyle: { color: '#111827', fontSize: 11, fontWeight: '600' },
                 padding: 10,
-                extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-radius: 6px;'
             },
             legend: { 
-                bottom: 8, 
+                bottom: 10, 
                 data: chartData.datasets.map(d => d.label),
                 textStyle: { fontSize: 10, fontWeight: '600' },
-                padding: [8, 16],
                 itemGap: 15,
             },
             grid: { 
@@ -644,166 +682,113 @@ export default function KpiChartsPage({ auth }) {
                 type: 'category', 
                 boundaryGap: false, 
                 data: chartData.labels,
-                axisLine: { lineStyle: { color: '#e5e7eb', width: 1 } },
-                axisLabel: { 
-                    color: '#6b7280', 
-                    fontSize: 10, 
-                    fontWeight: '500',
-                },
+                axisLine: { lineStyle: { color: '#e5e7eb' } },
+                axisLabel: { color: '#6b7280', fontSize: 10, fontWeight: '500' },
                 splitLine: { show: false }
             },
             yAxis: { 
                 type: 'value', 
                 name: 'Value',
-                nameTextStyle: { 
-                    color: '#6b7280', 
-                    fontSize: 11, 
-                    fontWeight: '600',
-                    padding: [0, 0, 0, 8]
-                },
+                nameTextStyle: { color: '#6b7280', fontSize: 11, fontWeight: '600' },
                 axisLine: { show: false },
                 axisTick: { show: false },
-                axisLabel: { 
-                    color: '#6b7280', 
-                    fontSize: 10, 
-                    fontWeight: '500' 
-                },
-                splitLine: { 
-                    lineStyle: { 
-                        type: 'dashed', 
-                        color: '#f3f4f6',
-                        width: 1
-                    } 
-                }
+                axisLabel: { color: '#6b7280', fontSize: 10, fontWeight: '500' },
+                splitLine: { lineStyle: { type: 'dashed', color: '#f3f4f6' } }
             },
             series: series,
             dataZoom: [
-                { 
-                    type: 'inside',
-                    start: 0,
-                    end: 100,
-                }, 
+                { type: 'inside', start: 0, end: 100 }, 
                 { 
                     start: 0, 
                     end: 100,
                     height: 24,
-                    bottom: 50,
-                    borderColor:'#e5e7eb',
-fillerColor: 'rgba(249, 115, 22, 0.08)',
-handleStyle: {
-color: '#f97316',
-borderColor: '#f97316'
-},
-textStyle: {
-color: '#6b7280',
-fontSize: 9,
-fontWeight: '500'
-}
-}
-],
-};
-};
-const barOptions = (unitName) => ({
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-        legend: {
-            position: 'top',
-            labels: {
-                font: { size: 11, weight: '600' },
-                color: '#111827',
-                padding: 12,
-                usePointStyle: true,
-                pointStyle: 'circle',
-            }
+                    bottom: 46,
+                    borderColor: '#e5e7eb',
+                    fillerColor: 'rgba(249, 115, 22, 0.08)',
+                    handleStyle: { color: '#f97316', borderColor: '#f97316' },
+                    textStyle: { color: '#6b7280', fontSize: 9, fontWeight: '500' }
+                }
+            ],
+        };
+    };
+
+    const barOptions = (unitName) => ({
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legen: {
+        position: 'top',
+        labels: {
+        font: { size: 11, weight: '600' },
+        color: '#111827',
+        padding: 12,
+        usePointStyle: true,
+        }
         },
         title: {
-            display: true,
-            text: `${unitName} Performance Metrics`,
-            font: { size: 14, weight: '700' },
-            color: '#111827',
-            padding: { top: 8, bottom: 16 }
+        display: true,
+        text: `${unitName} Performance Metrics`,
+        font: { size: 14, weight: '700' },
+        color: '#111827',
+        padding: { top: 8, bottom: 16 }
         },
         tooltip: {
-            backgroundColor: 'rgba(255, 255, 255, 0.96)',
-            titleColor: '#111827',
-            bodyColor: '#374151',
-            borderColor: '#e5e7eb',
-            borderWidth: 1,
-            padding: 10,
-            bodyFont: { size: 11, weight: '600' },
-            titleFont: { size: 12, weight: '700' },
-            boxPadding: 5,
-            usePointStyle: true,
-            callbacks: {
-                label: function(context) {
-                    let label = context.dataset.label || '';
-                    if (label) {
-                        label += ': ';
-                    }
-                    if (context.parsed.y !== null) {
-                        label += context.parsed.y.toFixed(2);
-                    }
-                    return label;
-                }
-            }
+        backgroundColor: 'rgba(255, 255, 255, 0.96)',
+        titleColor: '#111827',
+        bodyColor: '#374151',
+        borderColor: '#e5e7eb',
+        borderWidth: 1,
+        padding: 10,
+        bodyFont: { size: 11, weight: '600' },
+        titleFont: { size: 12, weight: '700' },
+        usePointStyle: true,
+        callbacks: {
+        label: function(context) {
+        let label = context.dataset.label || '';
+        if (label) label += ': ';
+        if (context.parsed.y !== null) label += context.parsed.y.toFixed(2);
+        return label;
         }
-    },
-    scales: {
+        }
+        }
+        },
+        scales: {
         x: {
-            grid: {
-                display: false
-            },
-            ticks: {
-                font: { size: 10, weight: '500' },
-                color: '#6b7280'
-            },
-            title: {
-                display: true,
-                text: 'Date',
-                font: { size: 11, weight: '600' },
-                color: '#374151',
-                padding: { top: 8 }
-            }
+        grid: { display: false },
+        ticks: { font: { size: 10, weight: '500' }, color: '#6b7280' },
+        title: {
+        display: true,
+        text: 'Date',
+        font: { size: 11, weight: '600' },
+        color: '#374151',
+        padding: { top: 8 }
+        }
         },
         y: {
-            beginAtZero: true,
-            grid: {
-                color: '#f3f4f6',
-                lineWidth: 1,
-                drawBorder: false,
-            },
-            ticks: {
-                font: { size: 10, weight: '500' },
-                color: '#6b7280'
-            },
-            title: {
-                display: true,
-                text: 'Value',
-                font: { size: 11, weight: '600' },
-                color: '#374151',
-                padding: { bottom: 8 }
-            }
+        beginAtZero: true,
+        grid: { color: '#f3f4f6', drawBorder: false },
+        ticks: { font: { size: 10, weight: '500' }, color: '#6b7280' },
+        title: {
+        display: true,
+        text: 'Value',
+        font: { size: 11, weight: '600' },
+        color: '#374151',
+        padding: { bottom: 8 }
         }
-    },
-    interaction: {
-        mode: 'index',
-        intersect: false,
-    },
-});
-
+        }
+        },
+        interaction: { mode: 'index', intersect: false },
+        });
 return (
-    <div className="min-h-screen bg-gray-50 p-4">
-        
-
-        {/* Compact Tabs */}
-        <div className="flex gap-2 mb-4">
+    <div className="min-h-screen bg-gray-50 p-5">
+        {/* Tabs */}
+        <div className="flex gap-2 mb-5">
             <button
                 onClick={() => setActiveTab('highlights')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-sm transition-all ${
                     activeTab === 'highlights'
-                        ? 'bg-white text-orange-600 shadow-sm border border-orange-200'
-                        : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'
+                        ? 'bg-orange-500 text-white shadow-sm'
+                        : 'bg-white text-gray-700 hover:bg-gray-100 border-2 border-gray-200'
                 }`}
             >
                 <Activity size={16} />
@@ -811,10 +796,10 @@ return (
             </button>
             <button
                 onClick={() => setActiveTab('charts')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-sm transition-all ${
                     activeTab === 'charts'
-                        ? 'bg-white text-orange-600 shadow-sm border border-orange-200'
-                        : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'
+                        ? 'bg-orange-500 text-white shadow-sm'
+                        : 'bg-white text-gray-700 hover:bg-gray-100 border-2 border-gray-200'
                 }`}
             >
                 <BarChart3 size={16} />
@@ -827,51 +812,56 @@ return (
             {activeTab === 'highlights' && <PerformanceHighlights auth={auth} />}
 
             {activeTab === 'charts' && (
-                <div className="space-y-4">
-                    {/* Compact Controls */}
-                    <div className="bg-white border border-gray-200 rounded-lg shadow-sm p-4">
-                        <div className="flex items-center gap-2 mb-3">
-                            <Filter size={16} className="text-orange-600" />
-                            <h3 className="text-sm font-bold text-gray-900">Analysis Controls</h3>
+                <div className="space-y-5">
+                    {/* Controls */}
+                    <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm p-5">
+                        <div className="flex items-center gap-3 mb-4 pb-4 border-b border-gray-200">
+                            <div className="w-10 h-10 bg-gray-100 rounded flex items-center justify-center">
+                                <Filter size={18} className="text-gray-700" />
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-gray-900">Analysis Controls</h3>
+                                <p className="text-xs font-medium text-gray-500">Configure visualization parameters</p>
+                            </div>
                         </div>
                         
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Start Date</label>
+                                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Start Date</label>
                                 <input 
                                     type="date"
                                     value={startDate}
                                     onChange={e => setStartDate(e.target.value)}
-                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none"
+                                    className="w-full border-2 border-gray-300 rounded-lg px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">End Date</label>
+                                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">End Date</label>
                                 <input 
                                     type="date"
                                     value={endDate}
                                     onChange={e => setEndDate(e.target.value)}
-                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none"
+                                    className="w-full border-2 border-gray-300 rounded-lg px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Select KPIs</label>
+                                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Select KPIs</label>
                                 <Select
                                     options={kpiOptions}
                                     value={selectedKPIs}
                                     onChange={setSelectedKPIs}
                                     isMulti
-                                    styles={compactSelectStyles}
+                                    styles={corporateSelectStyles}
                                     placeholder="Choose KPIs..."
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Chart Type</label>
+                                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Chart Type</label>
                                 <Select
                                     options={chartTypeOptions}
                                     value={chartType}
                                     onChange={setChartType}
-                                    styles={compactSelectStyles}
+                                    styles={corporateSelectStyles}
                                     placeholder="Select type..."
                                 />
                             </div>
@@ -879,62 +869,72 @@ return (
                     </div>
 
                     {loading && (
-                        <div className="flex items-center justify-center p-12 bg-white rounded-lg border border-gray-200">
+                        <div className="flex items-center justify-center p-16 bg-white border border-gray-200 rounded-lg">
                             <div className="text-center">
                                 <div className="relative w-12 h-12 mx-auto mb-3">
-                                    <div className="absolute inset-0 border-3 border-orange-200 rounded-full"></div>
-                                    <div className="absolute inset-0 border-3 border-orange-500 rounded-full border-t-transparent animate-spin"></div>
+                                    <div className="absolute inset-0 border-2 border-gray-200 rounded-full"></div>
+                                    <div className="absolute inset-0 border-2 border-orange-500 rounded-full border-t-transparent animate-spin"></div>
                                 </div>
-                                <p className="text-sm font-semibold text-gray-600">Loading chart data...</p>
+                                <p className="text-sm font-bold text-gray-700">Loading chart data...</p>
                             </div>
                         </div>
                     )}
                     
                     {error && (
-                        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                            <div className="flex items-center gap-2">
-                                <TrendingDown size={18} className="text-red-600" />
+                        <div className="p-5 bg-red-50 border border-red-200 rounded-lg">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-red-100 rounded flex items-center justify-center">
+                                    <TrendingDown size={20} className="text-red-600" />
+                                </div>
                                 <div>
-                                    <p className="text-sm font-semibold text-red-800">Error Loading Chart</p>
-                                    <p className="text-xs text-red-600">{error}</p>
+                                    <p className="text-sm font-bold text-red-900">Error Loading Chart</p>
+                                    <p className="text-xs text-red-600 mt-0.5">{error}</p>
                                 </div>
                             </div>
                         </div>
                     )}
 
                     {!loading && !error && selectedKPIs.length > 0 && (
-                        <div className="space-y-4">
+                        <div className="space-y-5">
                             {chartType.value === 'bar' ? (
                                 <>
                                     {/* Unit-1 Bar Chart */}
-                                    <div className="bg-white border border-blue-200 rounded-lg shadow-sm overflow-hidden">
-                                        <div className="bg-gradient-to-r from-blue-500 to-blue-600 px-4 py-2.5 flex items-center gap-2">
-                                            <Zap size={16} className="text-white" />
-                                            <h3 className="text-sm font-bold text-white">Unit-1 Performance Analysis</h3>
+                                    <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                                        <div className="bg-orange-500 px-5 py-3 flex items-center gap-3">
+                                            <div className="w-8 h-8 bg-white/20 backdrop-blur-sm rounded flex items-center justify-center">
+                                                <Zap size={18} className="text-white" />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-base font-bold text-white">Unit-1 Performance Analysis</h3>
+                                            </div>
                                         </div>
-                                        <div className="p-4">
-                                            <div className="h-80">
+                                        <div className="p-5">
+                                            <div className="h-96">
                                                 {barChartDataUnit1.datasets.length > 0 ? (
                                                     <Bar options={barOptions('Unit-1')} data={barChartDataUnit1} />
                                                 ) : (
-                                                    <div className="flex items-center justify-center h-full text-gray-400 font-medium text-sm">No data available</div>
+                                                    <div className="flex items-center justify-center h-full text-gray-400 font-semibold text-sm">No data available</div>
                                                 )}
                                             </div>
                                         </div>
                                     </div>
                                     
                                     {/* Unit-2 Bar Chart */}
-                                    <div className="bg-white border border-red-200 rounded-lg shadow-sm overflow-hidden">
-                                        <div className="bg-gradient-to-r from-red-500 to-red-600 px-4 py-2.5 flex items-center gap-2">
-                                            <Zap size={16} className="text-white" />
-                                            <h3 className="text-sm font-bold text-white">Unit-2 Performance Analysis</h3>
+                                    <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                                        <div className="bg-gray-700 px-5 py-3 flex items-center gap-3">
+                                            <div className="w-8 h-8 bg-white/20 backdrop-blur-sm rounded flex items-center justify-center">
+                                                <Zap size={18} className="text-white" />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-base font-bold text-white">Unit-2 Performance Analysis</h3>
+                                            </div>
                                         </div>
-                                        <div className="p-4">
-                                            <div className="h-80">
+                                        <div className="p-5">
+                                            <div className="h-96">
                                                 {barChartDataUnit2.datasets.length > 0 ? (
                                                     <Bar options={barOptions('Unit-2')} data={barChartDataUnit2} />
                                                 ) : (
-                                                    <div className="flex items-center justify-center h-full text-gray-400 font-medium text-sm">No data available</div>
+                                                    <div className="flex items-center justify-center h-full text-gray-400 font-semibold text-sm">No data available</div>
                                                 )}
                                             </div>
                                         </div>
@@ -942,25 +942,25 @@ return (
                                 </>
                             ) : (
                                 /* Trend Chart */
-                                <div className="bg-white border border-purple-200 rounded-lg shadow-sm overflow-hidden">
-                                    <div className="bg-gradient-to-r from-purple-500 to-indigo-600 px-4 py-2.5">
-                                        <div className="flex items-center gap-2">
-                                            <LineChart size={16} className="text-white" />
-                                            <div>
-                                                <h3 className="text-sm font-bold text-white">Trend Analysis Dashboard</h3>
-                                                <p className="text-xs text-white/90">Comparative performance over time</p>
-                                            </div>
+                                <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                                    <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-5 py-3 flex items-center gap-3">
+                                        <div className="w-8 h-8 bg-white/20 backdrop-blur-sm rounded flex items-center justify-center">
+                                            <LineChart size={18} className="text-white" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-white">Trend Analysis Dashboard</h3>
+                                            <p className="text-xs text-white/90 font-medium">Comparative performance over time</p>
                                         </div>
                                     </div>
-                                    <div className="p-4 bg-gradient-to-br from-white to-gray-50">
-                                        <div className="h-96">
+                                    <div className="p-5">
+                                        <div className="h-[500px]">
                                             {trendChartData.datasets.length > 0 ? (
                                                 <ReactECharts
                                                     option={getEChartsTrendOption(trendChartData)}
                                                     style={{ height: '100%', width: '100%' }}
                                                 />
                                             ) : (
-                                                <div className="flex items-center justify-center h-full text-gray-400 font-medium text-sm">No data available</div>
+                                                <div className="flex items-center justify-center h-full text-gray-400 font-semibold text-sm">No data available</div>
                                             )}
                                         </div>
                                     </div>
