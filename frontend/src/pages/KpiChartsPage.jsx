@@ -794,19 +794,7 @@ const barOptions = (unitName) => ({
 
 return (
     <div className="min-h-screen bg-gray-50 p-4">
-        {/* Compact Header */}
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm mb-4">
-            <div className="bg-gradient-to-r from-orange-500 to-red-600 h-1 rounded-t-lg"></div>
-            <div className="p-3 flex items-center gap-3">
-                <div className="p-2 bg-gradient-to-br from-orange-500 to-red-600 rounded-lg">
-                    <Activity size={20} className="text-white" />
-                </div>
-                <div>
-                    <h1 className="text-lg font-bold text-gray-900">KPI Analytics Dashboard</h1>
-                    <p className="text-xs text-gray-600 font-medium">Performance Monitoring System</p>
-                </div>
-            </div>
-        </div>
+        
 
         {/* Compact Tabs */}
         <div className="flex gap-2 mb-4">

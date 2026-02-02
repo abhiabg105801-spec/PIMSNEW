@@ -9,6 +9,8 @@ export default function InceptionOffsetManager({ auth }) {
   const [unit2, setUnit2] = useState({ mw_offset: "", hours_offset: "", date: "" });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [canEdit, setCanEdit] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     loadOffsets();
@@ -16,6 +18,7 @@ export default function InceptionOffsetManager({ auth }) {
 
   const loadOffsets = async () => {
     setLoading(true);
+    setError(null);
     try {
       const [res1, res2] = await Promise.all([
         fetch(`${API_URL}/dpr/inception/get-offset/Unit-1`, {
@@ -26,29 +29,43 @@ export default function InceptionOffsetManager({ auth }) {
         }),
       ]);
 
+      if (!res1.ok || !res2.ok) {
+        throw new Error("Failed to load offsets");
+      }
+
       const data1 = await res1.json();
       const data2 = await res2.json();
 
       setUnit1({
-        mw_offset: data1.inception_mw_offset,
-        hours_offset: data1.inception_hours_offset,
+        mw_offset: data1.inception_mw_offset || "",
+        hours_offset: data1.inception_hours_offset || "",
         date: data1.inception_date || "",
       });
 
       setUnit2({
-        mw_offset: data2.inception_mw_offset,
-        hours_offset: data2.inception_hours_offset,
+        mw_offset: data2.inception_mw_offset || "",
+        hours_offset: data2.inception_hours_offset || "",
         date: data2.inception_date || "",
       });
+
+      // Set edit permission (both should return same permission)
+      setCanEdit(data1.can_edit || false);
     } catch (err) {
       console.error("Failed to load offsets", err);
+      setError("Failed to load inception offsets. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   const saveOffset = async (unit, data) => {
+    if (!canEdit) {
+      alert("❌ You don't have permission to edit inception offsets. Only Admin/HOD can modify.");
+      return;
+    }
+
     setSaving(true);
+    setError(null);
     try {
       const payload = {
         unit,
@@ -57,7 +74,7 @@ export default function InceptionOffsetManager({ auth }) {
         inception_date: data.date || null,
       };
 
-      await fetch(`${API_URL}/dpr/inception/update-offset`, {
+      const response = await fetch(`${API_URL}/dpr/inception/update-offset`, {
         method: "POST",
         headers: {
           Authorization: auth,
@@ -66,34 +83,78 @@ export default function InceptionOffsetManager({ auth }) {
         body: JSON.stringify(payload),
       });
 
-      alert(`✅ ${unit} inception offsets saved successfully!`);
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || "Failed to save offset");
+      }
+
+      const result = await response.json();
+      alert(`✅ ${result.message}`);
+      
+      // Reload to confirm saved values
+      await loadOffsets();
     } catch (err) {
       console.error("Failed to save", err);
-      alert(`❌ Failed to save ${unit} offsets`);
+      setError(err.message);
+      alert(`❌ ${err.message}`);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-6 bg-white rounded-lg shadow-lg">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800">
+    <div style={{
+      maxWidth: "1000px",
+      margin: "20px auto",
+      padding: "24px",
+      background: "white",
+      borderRadius: "8px",
+      boxShadow: "0 2px 8px rgba(0,0,0,0.1)"
+    }}>
+      <h2 style={{ fontSize: "24px", fontWeight: "bold", marginBottom: "12px", color: "#1f2937" }}>
         Inception Offset Management
       </h2>
-      <p className="text-sm text-gray-600 mb-6">
+      <p style={{ fontSize: "14px", color: "#6b7280", marginBottom: "24px" }}>
         Set hardcoded offset values for generation and running hours from before the system was implemented.
+        {!canEdit && <span style={{ color: "#dc2626", fontWeight: "600" }}> (View Only - Admin/HOD access required to edit)</span>}
       </p>
 
+      {error && (
+        <div style={{
+          padding: "12px",
+          marginBottom: "16px",
+          background: "#fee2e2",
+          border: "1px solid #fecaca",
+          borderRadius: "6px",
+          color: "#991b1b"
+        }}>
+          {error}
+        </div>
+      )}
+
       {loading ? (
-        <div className="text-center py-10">Loading...</div>
+        <div style={{ textAlign: "center", padding: "40px", color: "#6b7280" }}>
+          Loading inception offsets...
+        </div>
       ) : (
-        <div className="space-y-6">
+        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
           {/* Unit-1 */}
-          <div className="border-2 border-blue-200 rounded-lg p-4">
-            <h3 className="text-lg font-semibold mb-4 text-blue-700">Unit-1</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div style={{
+            border: "2px solid #bfdbfe",
+            borderRadius: "8px",
+            padding: "20px",
+            background: "#eff6ff"
+          }}>
+            <h3 style={{ fontSize: "18px", fontWeight: "600", marginBottom: "16px", color: "#1e40af" }}>
+              Unit-1
+            </h3>
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+              gap: "16px"
+            }}>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label style={{ display: "block", fontSize: "14px", fontWeight: "500", color: "#374151", marginBottom: "4px" }}>
                   MW Offset (MWh)
                 </label>
                 <input
@@ -101,12 +162,21 @@ export default function InceptionOffsetManager({ auth }) {
                   step="0.01"
                   value={unit1.mw_offset}
                   onChange={(e) => setUnit1({ ...unit1, mw_offset: e.target.value })}
-                  className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-blue-500"
+                  disabled={!canEdit}
+                  style={{
+                    width: "100%",
+                    padding: "8px 12px",
+                    border: "1px solid #d1d5db",
+                    borderRadius: "6px",
+                    fontSize: "14px",
+                    background: canEdit ? "white" : "#f3f4f6",
+                    cursor: canEdit ? "text" : "not-allowed"
+                  }}
                   placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label style={{ display: "block", fontSize: "14px", fontWeight: "500", color: "#374151", marginBottom: "4px" }}>
                   Running Hours Offset
                 </label>
                 <input
@@ -114,37 +184,81 @@ export default function InceptionOffsetManager({ auth }) {
                   step="0.01"
                   value={unit1.hours_offset}
                   onChange={(e) => setUnit1({ ...unit1, hours_offset: e.target.value })}
-                  className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-blue-500"
+                  disabled={!canEdit}
+                  style={{
+                    width: "100%",
+                    padding: "8px 12px",
+                    border: "1px solid #d1d5db",
+                    borderRadius: "6px",
+                    fontSize: "14px",
+                    background: canEdit ? "white" : "#f3f4f6",
+                    cursor: canEdit ? "text" : "not-allowed"
+                  }}
                   placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label style={{ display: "block", fontSize: "14px", fontWeight: "500", color: "#374151", marginBottom: "4px" }}>
                   Inception Date (Optional)
                 </label>
                 <input
                   type="date"
                   value={unit1.date}
                   onChange={(e) => setUnit1({ ...unit1, date: e.target.value })}
-                  className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-blue-500"
+                  disabled={!canEdit}
+                  style={{
+                    width: "100%",
+                    padding: "8px 12px",
+                    border: "1px solid #d1d5db",
+                    borderRadius: "6px",
+                    fontSize: "14px",
+                    background: canEdit ? "white" : "#f3f4f6",
+                    cursor: canEdit ? "text" : "not-allowed"
+                  }}
                 />
               </div>
             </div>
-            <button
-              onClick={() => saveOffset("Unit-1", unit1)}
-              disabled={saving}
-              className="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
-            >
-              {saving ? "Saving..." : "Save Unit-1"}
-            </button>
+            {canEdit && (
+              <button
+                onClick={() => saveOffset("Unit-1", unit1)}
+                disabled={saving}
+                style={{
+                  marginTop: "16px",
+                  padding: "10px 20px",
+                  background: saving ? "#93c5fd" : "#2563eb",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "6px",
+                  fontSize: "14px",
+                  fontWeight: "600",
+                  cursor: saving ? "not-allowed" : "pointer",
+                  transition: "background 0.2s"
+                }}
+                onMouseOver={(e) => !saving && (e.target.style.background = "#1d4ed8")}
+                onMouseOut={(e) => !saving && (e.target.style.background = "#2563eb")}
+              >
+                {saving ? "Saving..." : "Save Unit-1"}
+              </button>
+            )}
           </div>
 
           {/* Unit-2 */}
-          <div className="border-2 border-green-200 rounded-lg p-4">
-            <h3 className="text-lg font-semibold mb-4 text-green-700">Unit-2</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div style={{
+            border: "2px solid #bbf7d0",
+            borderRadius: "8px",
+            padding: "20px",
+            background: "#f0fdf4"
+          }}>
+            <h3 style={{ fontSize: "18px", fontWeight: "600", marginBottom: "16px", color: "#15803d" }}>
+              Unit-2
+            </h3>
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+              gap: "16px"
+            }}>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label style={{ display: "block", fontSize: "14px", fontWeight: "500", color: "#374151", marginBottom: "4px" }}>
                   MW Offset (MWh)
                 </label>
                 <input
@@ -152,12 +266,21 @@ export default function InceptionOffsetManager({ auth }) {
                   step="0.01"
                   value={unit2.mw_offset}
                   onChange={(e) => setUnit2({ ...unit2, mw_offset: e.target.value })}
-                  className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-green-500"
+                  disabled={!canEdit}
+                  style={{
+                    width: "100%",
+                    padding: "8px 12px",
+                    border: "1px solid #d1d5db",
+                    borderRadius: "6px",
+                    fontSize: "14px",
+                    background: canEdit ? "white" : "#f3f4f6",
+                    cursor: canEdit ? "text" : "not-allowed"
+                  }}
                   placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label style={{ display: "block", fontSize: "14px", fontWeight: "500", color: "#374151", marginBottom: "4px" }}>
                   Running Hours Offset
                 </label>
                 <input
@@ -165,29 +288,62 @@ export default function InceptionOffsetManager({ auth }) {
                   step="0.01"
                   value={unit2.hours_offset}
                   onChange={(e) => setUnit2({ ...unit2, hours_offset: e.target.value })}
-                  className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-green-500"
+                  disabled={!canEdit}
+                  style={{
+                    width: "100%",
+                    padding: "8px 12px",
+                    border: "1px solid #d1d5db",
+                    borderRadius: "6px",
+                    fontSize: "14px",
+                    background: canEdit ? "white" : "#f3f4f6",
+                    cursor: canEdit ? "text" : "not-allowed"
+                  }}
                   placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label style={{ display: "block", fontSize: "14px", fontWeight: "500", color: "#374151", marginBottom: "4px" }}>
                   Inception Date (Optional)
                 </label>
                 <input
                   type="date"
                   value={unit2.date}
                   onChange={(e) => setUnit2({ ...unit2, date: e.target.value })}
-                  className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-green-500"
+                  disabled={!canEdit}
+                  style={{
+                    width: "100%",
+                    padding: "8px 12px",
+                    border: "1px solid #d1d5db",
+                    borderRadius: "6px",
+                    fontSize: "14px",
+                    background: canEdit ? "white" : "#f3f4f6",
+                    cursor: canEdit ? "text" : "not-allowed"
+                  }}
                 />
               </div>
             </div>
-            <button
-              onClick={() => saveOffset("Unit-2", unit2)}
-              disabled={saving}
-              className="mt-4 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50"
-            >
-              {saving ? "Saving..." : "Save Unit-2"}
-            </button>
+            {canEdit && (
+              <button
+                onClick={() => saveOffset("Unit-2", unit2)}
+                disabled={saving}
+                style={{
+                  marginTop: "16px",
+                  padding: "10px 20px",
+                  background: saving ? "#86efac" : "#16a34a",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "6px",
+                  fontSize: "14px",
+                  fontWeight: "600",
+                  cursor: saving ? "not-allowed" : "pointer",
+                  transition: "background 0.2s"
+                }}
+                onMouseOver={(e) => !saving && (e.target.style.background = "#15803d")}
+                onMouseOut={(e) => !saving && (e.target.style.background = "#16a34a")}
+              >
+                {saving ? "Saving..." : "Save Unit-2"}
+              </button>
+            )}
           </div>
         </div>
       )}

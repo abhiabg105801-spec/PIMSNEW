@@ -74,7 +74,10 @@ const CompactSelect = ({ label, children, className = "", ...props }) => (
 const CompactTextArea = ({ label, className = "", ...props }) => (
   <div className={className}>
     <label className={THEME.label}>{label}</label>
-    <textarea className={`${THEME.input} resize-none`} rows={2} {...props} />
+    <textarea
+      className={`${THEME.input} resize both min-h-[60px]`}
+      {...props}
+    />
   </div>
 );
 
@@ -364,12 +367,12 @@ export default function ShutdownLogPage({ auth }) {
                 {/* Row 2: Personnel & Status */}
                 <CompactInput className="col-span-6 md:col-span-3" label="Shift Incharge" value={formData.shift_incharge} onChange={e => setFormData({...formData, shift_incharge: e.target.value})} />
                 <CompactInput className="col-span-6 md:col-span-3" label="Responsible Agency" value={formData.responsible_agency} onChange={e => setFormData({...formData, responsible_agency: e.target.value})} />
-                <CompactInput className="col-span-6 md:col-span-3" label="Pre-Trip Status" value={formData.pretrip_status} onChange={e => setFormData({...formData, pretrip_status: e.target.value})} />
-                <CompactInput className="col-span-6 md:col-span-3" label="First Cause" value={formData.first_cause} onChange={e => setFormData({...formData, first_cause: e.target.value})} />
+                <CompactTextArea className="col-span-6 md:col-span-3" label="Pre-Trip Status" value={formData.pretrip_status} onChange={e => setFormData({...formData, pretrip_status: e.target.value})} />
+                <CompactTextArea className="col-span-6 md:col-span-3" label="First Cause" value={formData.first_cause} onChange={e => setFormData({...formData, first_cause: e.target.value})} />
 
                 {/* Row 3: Details */}
-                <CompactInput className="col-span-12 md:col-span-6" label="Action Taken" value={formData.action_taken} onChange={e => setFormData({...formData, action_taken: e.target.value})} />
-                <CompactInput className="col-span-12 md:col-span-6" label="Restoration Sequence" value={formData.restoration_sequence} onChange={e => setFormData({...formData, restoration_sequence: e.target.value})} />
+                <CompactTextArea className="col-span-12 md:col-span-6" label="Action Taken" value={formData.action_taken} onChange={e => setFormData({...formData, action_taken: e.target.value})} />
+                <CompactTextArea className="col-span-12 md:col-span-6" label="Restoration Sequence" value={formData.restoration_sequence} onChange={e => setFormData({...formData, restoration_sequence: e.target.value})} />
 
                 {/* Row 4: Text Areas */}
                 <CompactTextArea className="col-span-12 md:col-span-6" label="Reason for Outage" value={formData.reason} onChange={e => setFormData({...formData, reason: e.target.value})} />

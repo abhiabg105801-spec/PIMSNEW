@@ -21,6 +21,19 @@ export default function Reports({ auth }) {
           Daily Report
         </button>
 
+        
+        <button
+          className={`pb-2 ${
+            activeTab === "monthly" 
+              ? "border-b-2 border-orange-500 font-semibold text-orange-600" 
+              : "text-gray-600 hover:text-gray-800"
+          }`}
+          onClick={() => setActiveTab("monthly")}
+        >
+          Monthly Summary
+        </button>
+
+
         <button
           className={`pb-2 ${
             activeTab === "kpi" 
@@ -32,16 +45,6 @@ export default function Reports({ auth }) {
           KPI Data Viewer
         </button>
 
-        <button
-          className={`pb-2 ${
-            activeTab === "monthly" 
-              ? "border-b-2 border-orange-500 font-semibold text-orange-600" 
-              : "text-gray-600 hover:text-gray-800"
-          }`}
-          onClick={() => setActiveTab("monthly")}
-        >
-          Monthly Summary
-        </button>
       </div>
 
       {/* Tab Content */}

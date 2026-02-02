@@ -192,7 +192,7 @@ async def calculate_inception_kpis(db: AsyncSession, unit: str, report_date: dat
         cur += timedelta(days=1)
     
     # Add offset (already in MU)
-    total_generation_mu += float(metrics.inception_mw_offset) / 1000.0
+    total_generation_mu += float(metrics.inception_mw_offset)
     
     # Calculate running hours
     total_hours = await calculate_running_hours_since_inception(
