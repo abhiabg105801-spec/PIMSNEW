@@ -1152,195 +1152,179 @@ const renderTotalizerTable = () => (
   </div>
 );
 /* ================= POPUPS ================= */
-const previewChangedKPIs = async () => {
-setPreviewLoading(true);
-try {
-const readings = buildReadingsArrayForUnit(activeTab);
-const payload = { date: reportDate, plant_name: activeTab, readings };
-const r = await api.post("/kpi/calc", payload);
-setPreviewAutoKPIs(r.data?.auto_kpis || null);
-} catch (err) {
-console.error("previewChangedKPIs error", err);
-setPreviewAutoKPIs(null);
-} finally {
-setPreviewLoading(false);
-}
-};
 const renderConfirmPopup = () => {
-if (!showConfirmPopup) return null;
-return (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 font-['Inter',sans-serif]">
-    <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl p-6 max-h-[90vh] overflow-auto">
-      <div className="flex items-center justify-between mb-5">
-        <h3 className="text-xl font-bold text-slate-800">Confirm Changes</h3>
-        <button onClick={() => setShowConfirmPopup(false)} className="text-sm text-slate-500 hover:text-slate-700 font-medium">Close</button>
-      </div>
-
-      <div className="space-y-4">
-        <div className="text-sm text-slate-700 bg-slate-50 p-4 rounded-lg border border-slate-200">
-          <div className="font-semibold"><span className="text-slate-500">Date:</span> {reportDate}</div>
-          <div className="font-semibold"><span className="text-slate-500">Plant:</span> {activeTab}</div>
-        </div>
-
-        {confirmList.length > 0 && (
-          <div className="border border-amber-200 rounded-lg p-4 bg-amber-50/30">
-            <div className="font-bold text-slate-800 text-base mb-3 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 bg-amber-600 rounded-full"></span>
-              Totalizer Reading Changes ({confirmList.length})
-            </div>
-            <div className="space-y-2">
-              {confirmList.map((c, i) => (
-                <div key={i} className="flex justify-between items-center p-3 bg-white rounded-md hover:bg-amber-50 border border-amber-100">
-                  <span className="font-semibold text-slate-700">{c.label}</span>
-                  <span className="text-sm font-mono">
-                    <span className="text-slate-400">{String(c.old) || "—"}</span>
-                    <span className="mx-2 text-amber-600">→</span>
-                    <span className="text-amber-700 font-bold">{String(c.value)}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {confirmManualList.length > 0 && (
-          <div className="border border-blue-200 rounded-lg p-4 bg-blue-50/30">
-            <div className="font-bold text-slate-800 text-base mb-3 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 bg-blue-600 rounded-full"></span>
-              Manual KPI Changes ({confirmManualList.length})
-            </div>
-            <div className="space-y-2">
-              {confirmManualList.map((c, i) => (
-                <div key={i} className="flex justify-between items-center p-3 bg-white rounded-md hover:bg-blue-50 border border-blue-100">
-                  <span className="font-semibold text-slate-700">{c.label}</span>
-                  <span className="text-sm font-mono">
-                    <span className="text-slate-400">{String(c.old) || "—"}</span>
-                    <span className="mx-2 text-blue-600">→</span>
-                    <span className="text-blue-700 font-bold">{String(c.value)} <span className="text-[10px] text-blue-600">{c.unit}</span></span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="border border-slate-200 rounded-lg p-4 bg-slate-50">
-          <div className="flex items-center justify-between mb-3">
-            <div className="font-bold text-slate-800 text-base">Preview Auto KPIs</div>
-            <button
-              onClick={previewChangedKPIs}
-              disabled={previewLoading}
-              className="text-xs px-4 py-2 rounded-md bg-amber-100 border border-amber-300 text-amber-800 hover:bg-amber-200 disabled:opacity-50 font-semibold transition-colors"
-            >
-              {previewLoading ? <Spinner size={12} /> : "Calculate Preview"}
+  if (!showConfirmPopup) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm">
+      <div className="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-auto border-2 border-gray-200">
+        {/* Compact Header */}
+        <div className="px-4 py-2.5 border-b-2 border-gray-200 bg-gradient-to-r from-orange-500 to-orange-600">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-white uppercase">Confirm Submission</h3>
+            <button onClick={() => setShowConfirmPopup(false)} className="text-white hover:bg-white/20 text-lg font-bold w-6 h-6 flex items-center justify-center rounded">
+              ×
             </button>
           </div>
+        </div>
 
-          <div className="mt-3">
-            {previewAutoKPIs ? (
-              <div className="grid grid-cols-2 gap-3">
-                {Object.entries(previewAutoKPIs).map(([k, v]) => (
-                  <div key={k} className="p-3 border border-slate-200 rounded-md bg-white text-sm shadow-sm">
-                    <div className="text-[10px] text-slate-500 uppercase tracking-wide font-semibold">{k.replace(/_/g, " ")}</div>
-                    <div className="font-bold text-slate-900 mt-1 font-mono">{typeof v === "number" ? v.toFixed(3) : String(v)}</div>
+        <div className="p-4 space-y-3">
+          {/* Compact Info Bar */}
+          <div className="flex items-center gap-4 text-[11px] bg-gray-100 px-3 py-2 rounded border border-gray-200">
+            <div className="flex items-center gap-1">
+              <span className="text-gray-600 font-bold">Date:</span>
+              <span className="font-bold text-gray-900">{reportDate}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="text-gray-600 font-bold">Plant:</span>
+              <span className="font-bold text-orange-600">{activeTab}</span>
+            </div>
+            <div className="flex items-center gap-1 ml-auto">
+              <span className="text-gray-600 font-bold">Changes:</span>
+              <span className="font-bold text-orange-600">{confirmList.length + confirmManualList.length}</span>
+            </div>
+          </div>
+
+          {/* Totalizer Changes - Compact Table */}
+          {confirmList.length > 0 && (
+            <div className="border border-orange-200 rounded-lg overflow-hidden bg-orange-50/30">
+              <div className="px-3 py-1.5 bg-orange-100 border-b border-orange-200 flex items-center gap-2">
+                <span className="w-2 h-2 bg-orange-600 rounded-full"></span>
+                <span className="font-bold text-orange-900 text-[11px] uppercase">Totalizer Readings ({confirmList.length})</span>
+              </div>
+              <div className="p-2 space-y-1">
+                {confirmList.map((c, i) => (
+                  <div key={i} className="flex justify-between items-center px-2 py-1.5 bg-white rounded border border-orange-100 hover:bg-orange-50 transition-colors">
+                    <span className="font-semibold text-gray-800 text-[11px] truncate max-w-[200px]">{c.label}</span>
+                    <span className="text-[11px] font-mono flex items-center gap-1.5">
+                      <span className="text-gray-400">{String(c.old) || "—"}</span>
+                      <span className="text-orange-600 font-bold">→</span>
+                      <span className="text-orange-700 font-bold">{String(c.value)}</span>
+                    </span>
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="text-xs text-slate-400 italic py-6 text-center">
-                Click "Calculate Preview" to see how KPIs will be affected
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-6 flex justify-end gap-3">
-        <button
-          onClick={() => setShowConfirmPopup(false)}
-          className="px-6 py-2.5 border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={confirmSubmit}
-          disabled={submitting}
-          className="px-6 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 text-white rounded-lg text-sm font-semibold hover:from-amber-700 hover:to-orange-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg transition-all"
-        >
-          {submitting ? (
-            <span className="flex items-center gap-2">
-              <Spinner size={14} />
-              Saving...
-            </span>
-          ) : (
-            "Confirm & Save"
-          )}
-        </button>
-      </div>
-    </div>
-  </div>
-);
-};
-const renderAdjustPopup = () => {
-if (!showAdjustPopup || !adjustPopupRecord) return null;
-const rec = readingsForm[adjustPopupRecord.id];
-if (!rec) return null;
-return (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 font-['Inter',sans-serif]">
-    <div className="bg-white rounded-xl w-full max-w-md p-6 shadow-2xl">
-      <h4 className="text-lg font-bold mb-4 text-slate-800">Edit Adjustment</h4>
-      
-      <div className="space-y-4">
-        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-          <div className="text-xs text-slate-500 font-semibold mb-1">Totalizer</div>
-          <div className="font-semibold text-slate-900">{adjustPopupRecord.displayName}</div>
-        </div>
-
-        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-          <div className="text-xs text-slate-500 font-semibold mb-1">Current Reading</div>
-          <div className="font-mono text-lg font-bold text-slate-900">{rec.today === "" ? "—" : rec.today}</div>
-        </div>
-
-        {adjustPopupRecord.lastUpdated && (
-          <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
-            <div className="text-xs text-blue-700 font-semibold mb-1">Last Updated</div>
-            <div className="text-sm text-blue-900">
-              <div>{new Date(adjustPopupRecord.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</div>
-              <div className="font-semibold">by {adjustPopupRecord.updatedBy || "Unknown"}</div>
             </div>
-          </div>
-        )}
+          )}
 
-        <div>
-          <label className="text-xs text-slate-600 font-semibold block mb-2">Adjustment Value</label>
-          <input
-            type="number"
-            step="0.001"
-            value={adjustPopupRecord.adjust}
-            onChange={(e) => setAdjustPopupRecord((p) => ({ ...p, adjust: e.target.value === "" ? "" : Number(e.target.value) }))}
-            className="w-full px-4 py-3 border border-slate-300 rounded-lg mt-1 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none font-mono text-lg font-semibold"
-            autoFocus
-          />
+          {/* Manual KPI Changes - Compact Table */}
+          {confirmManualList.length > 0 && (
+            <div className="border border-blue-200 rounded-lg overflow-hidden bg-blue-50/30">
+              <div className="px-3 py-1.5 bg-blue-100 border-b border-blue-200 flex items-center gap-2">
+                <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
+                <span className="font-bold text-blue-900 text-[11px] uppercase">Manual KPIs ({confirmManualList.length})</span>
+              </div>
+              <div className="p-2 space-y-1">
+                {confirmManualList.map((c, i) => (
+                  <div key={i} className="flex justify-between items-center px-2 py-1.5 bg-white rounded border border-blue-100 hover:bg-blue-50 transition-colors">
+                    <span className="font-semibold text-gray-800 text-[11px]">{c.label}</span>
+                    <span className="text-[11px] font-mono flex items-center gap-1.5">
+                      <span className="text-gray-400">{String(c.old) || "—"}</span>
+                      <span className="text-blue-600 font-bold">→</span>
+                      <span className="text-blue-700 font-bold">{String(c.value)} <span className="text-[9px] text-blue-600">{c.unit}</span></span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Compact Footer */}
+        <div className="px-4 py-3 border-t-2 border-gray-200 bg-gray-100 flex justify-end gap-2">
+          <button
+            onClick={() => setShowConfirmPopup(false)}
+            className="px-4 py-2 border-2 border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 hover:bg-white transition-colors uppercase"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={confirmSubmit}
+            disabled={submitting}
+            className="px-6 py-2 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-lg text-[11px] font-bold hover:from-orange-600 hover:to-orange-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-all uppercase"
+          >
+            {submitting ? (
+              <span className="flex items-center gap-1.5">
+                <Spinner size={12} />
+                Saving...
+              </span>
+            ) : (
+              "✓ Confirm & Save"
+            )}
+          </button>
         </div>
       </div>
+    </div>
+  );
+};
 
-      <div className="mt-6 flex justify-end space-x-3">
-        <button 
-          onClick={() => setShowAdjustPopup(false)} 
-          className="px-5 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold hover:bg-slate-50 transition-colors"
-        >
-          Cancel
-        </button>
-        <button 
-          onClick={saveAdjust} 
-          className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 text-white text-sm font-semibold hover:from-amber-700 hover:to-orange-700 shadow-lg transition-all"
-        >
-          Save Adjustment
-        </button>
+const renderAdjustPopup = () => {
+  if (!showAdjustPopup || !adjustPopupRecord) return null;
+  const rec = readingsForm[adjustPopupRecord.id];
+  if (!rec) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm">
+      <div className="bg-white rounded-lg w-full max-w-sm shadow-2xl border-2 border-gray-200">
+        {/* Compact Header */}
+        <div className="px-4 py-2.5 border-b-2 border-gray-200 bg-gradient-to-r from-orange-500 to-orange-600">
+          <h4 className="text-sm font-bold text-white uppercase">Adjustment</h4>
+        </div>
+        
+        <div className="p-4 space-y-3">
+          {/* Totalizer Name */}
+          <div className="p-2 bg-gray-50 rounded border border-gray-200">
+            <div className="text-[9px] text-gray-500 font-bold uppercase mb-0.5">Totalizer</div>
+            <div className="font-bold text-gray-900 text-[11px]">{adjustPopupRecord.displayName}</div>
+          </div>
+
+          {/* Current Reading */}
+          <div className="p-2 bg-gray-50 rounded border border-gray-200">
+            <div className="text-[9px] text-gray-500 font-bold uppercase mb-0.5">Current Reading</div>
+            <div className="font-mono text-base font-bold text-gray-900">{rec.today === "" ? "—" : rec.today}</div>
+          </div>
+
+          {/* Last Updated */}
+          {adjustPopupRecord.lastUpdated && (
+            <div className="p-2 bg-blue-50 rounded border border-blue-200">
+              <div className="text-[9px] text-blue-700 font-bold uppercase mb-0.5">Last Updated</div>
+              <div className="text-[11px] text-blue-900 font-semibold">
+                <div>{new Date(adjustPopupRecord.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })}</div>
+                <div>by {adjustPopupRecord.updatedBy || "Unknown"}</div>
+              </div>
+            </div>
+          )}
+
+          {/* Adjustment Input */}
+          <div>
+            <label className="text-[9px] text-gray-600 font-bold block mb-1 uppercase">Adjustment Value</label>
+            <input
+              type="number"
+              step="0.001"
+              value={adjustPopupRecord.adjust}
+              onChange={(e) => setAdjustPopupRecord((p) => ({ ...p, adjust: e.target.value === "" ? "" : Number(e.target.value) }))}
+              className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none font-mono text-base font-bold"
+              autoFocus
+            />
+          </div>
+        </div>
+
+        {/* Compact Footer */}
+        <div className="px-4 py-3 border-t-2 border-gray-200 bg-gray-100 flex justify-end gap-2">
+          <button 
+            onClick={() => setShowAdjustPopup(false)} 
+            className="px-4 py-2 rounded-lg border-2 border-gray-300 text-[11px] font-bold hover:bg-white transition-colors uppercase"
+          >
+            Cancel
+          </button>
+          <button 
+            onClick={saveAdjust} 
+            className="px-5 py-2 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 text-white text-[11px] font-bold hover:from-orange-600 hover:to-orange-700 shadow-sm transition-all uppercase"
+          >
+            ✓ Save
+          </button>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
 };
 /* ================= LIFECYCLE EFFECTS ================= */
 useEffect(() => {

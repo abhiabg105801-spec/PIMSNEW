@@ -1,6 +1,6 @@
 // src/pages/AdminTotalizerConfigPage.jsx
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import TotalizerResetModal from "./TotalizerResetModal";
 import { MagnifyingGlassIcon, Cog6ToothIcon, CheckCircleIcon, ExclamationCircleIcon } from "@heroicons/react/24/outline";
 
@@ -53,42 +53,46 @@ const TOTALIZER_MASTER = {
   ],
 };
 
-export default function AdminTotalizerConfigPage({ auth, currentUser }) {
+const normalizeAuthHeader = (auth) => {
+  if (!auth) return localStorage.getItem("authToken") || "";
+  return auth.startsWith("Bearer ") ? auth : `Bearer ${auth}`;
+};
+
+const getTokenPayload = (authHeader) => {
+  try {
+    const token = authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : authHeader;
+    const payload = token.split(".")[1];
+    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return null;
+  }
+};
+
+export default function AdminTotalizerConfigPage({ auth }) {
+  const authHeader = useMemo(() => normalizeAuthHeader(auth), [auth]);
+  
   const [selectedTotalizer, setSelectedTotalizer] = useState(null);
   const [showResetModal, setShowResetModal] = useState(false);
   const [configCounts, setConfigCounts] = useState({});
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterUnit, setFilterUnit] = useState("All");
+  const [currentUser, setCurrentUser] = useState(null);
 
-  const authHeader = auth?.startsWith("Bearer ") ? auth : `Bearer ${auth}`;
-
-  // ✅ Fetch current user on mount
-  useEffect(() => {
-    fetchCurrentUser();
-    loadConfigCounts();
-  }, []);
-
-  const fetchCurrentUser = async () => {
-    try {
-      const response = await fetch("http://localhost:8080/api/auth/me", {
-        headers: { Authorization: authHeader }
-      });
-      
-      if (response.ok) {
-        const userData = await response.json();
-        console.log("Fetched user:", userData);
-        setCurrentUser(userData);
-      } else {
-        console.error("Failed to fetch user");
-      }
-    } catch (err) {
-      console.error("Error fetching user:", err);
-    }
-  };
-
-  // Get all totalizers as flat list
   const allTotalizers = Object.values(TOTALIZER_MASTER).flat();
+
+  useEffect(() => {
+    const payload = getTokenPayload(authHeader);
+    if (payload) {
+      setCurrentUser({
+        id: payload.user_id || payload.sub,
+        username: payload.sub,
+        role_id: payload.role_id,
+        role_name: payload.role_id === 7 ? "HOD" : payload.role_id === 8 ? "ADMIN" : "User",
+        full_name: payload.full_name || payload.sub
+      });
+    }
+  }, [authHeader]);
 
   useEffect(() => {
     loadConfigCounts();
@@ -98,25 +102,22 @@ export default function AdminTotalizerConfigPage({ auth, currentUser }) {
     setLoading(true);
     try {
       const counts = {};
-      
       for (const totalizer of allTotalizers) {
         try {
           const response = await fetch(
             `http://localhost:8080/api/admin/totalizers/${totalizer.id}/configs`,
             { headers: { Authorization: authHeader } }
           );
-          
           if (response.ok) {
             const data = await response.json();
             counts[totalizer.id] = (data.configs || []).length;
           } else {
             counts[totalizer.id] = 0;
           }
-        } catch (err) {
+        } catch {
           counts[totalizer.id] = 0;
         }
       }
-      
       setConfigCounts(counts);
     } catch (err) {
       console.error("Failed to load config counts:", err);
@@ -128,24 +129,12 @@ export default function AdminTotalizerConfigPage({ auth, currentUser }) {
   const handleOpenModal = (totalizer) => {
     if (!totalizer || !totalizer.id) {
       alert("Error: Invalid totalizer data");
-      console.error("Invalid totalizer:", totalizer);
       return;
     }
-    
     setSelectedTotalizer(totalizer);
     setShowResetModal(true);
   };
 
-  const handleCloseModal = () => {
-    setShowResetModal(false);
-    setSelectedTotalizer(null);
-  };
-
-  const handleResetComplete = () => {
-    loadConfigCounts();
-  };
-
-  // Filter totalizers
   const filteredTotalizers = allTotalizers.filter(t => {
     const matchesSearch = t.display_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          t.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -157,8 +146,8 @@ export default function AdminTotalizerConfigPage({ auth, currentUser }) {
     return (
       <div className="flex items-center justify-center h-screen bg-gray-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-4 border-orange-500 border-t-transparent mx-auto mb-4"></div>
-          <p className="text-gray-600 font-semibold">Loading Totalizer Configurations...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-3 border-orange-500 border-t-transparent mx-auto mb-2"></div>
+          <p className="text-xs text-gray-600 font-semibold">Loading...</p>
         </div>
       </div>
     );
@@ -168,42 +157,40 @@ export default function AdminTotalizerConfigPage({ auth, currentUser }) {
   const totalTotalizers = allTotalizers.length;
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen bg-gray-50 p-3">
+      <div className="max-w-7xl mx-auto space-y-2">
         
-        {/* Header */}
-        <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm p-6 mb-6">
+        {/* Compact Header */}
+        <div className="bg-white border border-gray-200 rounded-lg shadow-sm p-3">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Totalizer Configuration Management</h1>
-              <p className="text-sm text-gray-600 mt-1 font-semibold">
-                Configure baselines and reset values for all totalizers
-              </p>
+              <h1 className="text-sm font-bold text-gray-900">Totalizer Configuration</h1>
+              <p className="text-[10px] text-gray-500 font-semibold">Baseline & Reset Management</p>
             </div>
             <div className="text-right">
-              <div className="text-3xl font-bold text-orange-600">{totalConfigured}/{totalTotalizers}</div>
-              <div className="text-xs text-gray-600 font-semibold uppercase">Configured</div>
+              <div className="text-xl font-bold text-orange-600">{totalConfigured}/{totalTotalizers}</div>
+              <div className="text-[9px] text-gray-500 font-bold uppercase">Configured</div>
             </div>
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm p-4 mb-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="relative">
-              <MagnifyingGlassIcon className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2" />
+        {/* Compact Filters + Stats */}
+        <div className="bg-white border border-gray-200 rounded-lg shadow-sm p-2">
+          <div className="grid grid-cols-4 gap-2 mb-2">
+            <div className="relative col-span-2">
+              <MagnifyingGlassIcon className="w-3 h-3 text-gray-400 absolute left-2 top-1/2 transform -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search totalizers..."
+                placeholder="Search..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 font-semibold text-sm"
+                className="w-full pl-7 pr-2 py-1.5 border border-gray-300 rounded text-[11px] font-semibold focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
               />
             </div>
             <select
               value={filterUnit}
               onChange={(e) => setFilterUnit(e.target.value)}
-              className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 font-semibold text-sm"
+              className="px-2 py-1.5 border border-gray-300 rounded text-[11px] font-semibold focus:ring-1 focus:ring-orange-500 col-span-2"
             >
               <option value="All">All Units</option>
               <option value="Unit-1">Unit-1</option>
@@ -212,48 +199,48 @@ export default function AdminTotalizerConfigPage({ auth, currentUser }) {
               <option value="Energy-Meter">Energy-Meter</option>
             </select>
           </div>
+
+          {/* Inline Stats */}
+          <div className="grid grid-cols-4 gap-2">
+            <div className="bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-center">
+              <div className="text-[9px] font-bold text-gray-500 uppercase">Total</div>
+              <div className="text-base font-bold text-gray-900">{totalTotalizers}</div>
+            </div>
+            <div className="bg-green-50 border border-green-200 rounded px-2 py-1.5 text-center">
+              <div className="text-[9px] font-bold text-green-600 uppercase">Done</div>
+              <div className="text-base font-bold text-green-700">{totalConfigured}</div>
+            </div>
+            <div className="bg-red-50 border border-red-200 rounded px-2 py-1.5 text-center">
+              <div className="text-[9px] font-bold text-red-600 uppercase">Pending</div>
+              <div className="text-base font-bold text-red-700">{totalTotalizers - totalConfigured}</div>
+            </div>
+            <div className="bg-orange-50 border border-orange-200 rounded px-2 py-1.5 text-center">
+              <div className="text-[9px] font-bold text-orange-600 uppercase">Showing</div>
+              <div className="text-base font-bold text-orange-700">{filteredTotalizers.length}</div>
+            </div>
+          </div>
         </div>
 
-        {/* Summary Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <div className="bg-white border-2 border-gray-200 rounded-lg p-4 hover:border-orange-500 transition-colors">
-            <div className="text-xs font-bold text-gray-600 uppercase mb-1">Total Totalizers</div>
-            <div className="text-2xl font-bold text-gray-900">{totalTotalizers}</div>
-          </div>
-          <div className="bg-white border-2 border-green-200 rounded-lg p-4 hover:border-green-500 transition-colors">
-            <div className="text-xs font-bold text-green-600 uppercase mb-1">Configured</div>
-            <div className="text-2xl font-bold text-green-700">{totalConfigured}</div>
-          </div>
-          <div className="bg-white border-2 border-red-200 rounded-lg p-4 hover:border-red-500 transition-colors">
-            <div className="text-xs font-bold text-red-600 uppercase mb-1">Pending</div>
-            <div className="text-2xl font-bold text-red-700">{totalTotalizers - totalConfigured}</div>
-          </div>
-          <div className="bg-white border-2 border-orange-200 rounded-lg p-4 hover:border-orange-500 transition-colors">
-            <div className="text-xs font-bold text-orange-600 uppercase mb-1">Showing</div>
-            <div className="text-2xl font-bold text-orange-700">{filteredTotalizers.length}</div>
-          </div>
-        </div>
-
-        {/* Table */}
-        <div className="bg-white border-2 border-gray-200 rounded-lg shadow-sm overflow-hidden">
+        {/* Ultra Compact Table */}
+        <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full text-[11px]">
               <thead className="bg-gradient-to-r from-orange-500 to-orange-600 text-white">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider border-b-2 border-orange-700">ID</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider border-b-2 border-orange-700">Unit</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider border-b-2 border-orange-700">Totalizer Name</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider border-b-2 border-orange-700">System Name</th>
-                  <th className="px-4 py-3 text-center text-xs font-bold uppercase tracking-wider border-b-2 border-orange-700">Status</th>
-                  <th className="px-4 py-3 text-center text-xs font-bold uppercase tracking-wider border-b-2 border-orange-700">Configs</th>
-                  <th className="px-4 py-3 text-center text-xs font-bold uppercase tracking-wider border-b-2 border-orange-700">Action</th>
+                  <th className="px-2 py-1.5 text-left text-[10px] font-bold uppercase">ID</th>
+                  <th className="px-2 py-1.5 text-left text-[10px] font-bold uppercase">Unit</th>
+                  <th className="px-2 py-1.5 text-left text-[10px] font-bold uppercase">Name</th>
+                  <th className="px-2 py-1.5 text-left text-[10px] font-bold uppercase">System</th>
+                  <th className="px-2 py-1.5 text-center text-[10px] font-bold uppercase">Status</th>
+                  <th className="px-2 py-1.5 text-center text-[10px] font-bold uppercase">Cfg</th>
+                  <th className="px-2 py-1.5 text-center text-[10px] font-bold uppercase">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {filteredTotalizers.length === 0 ? (
                   <tr>
-                    <td colSpan="7" className="px-4 py-12 text-center text-gray-500 font-semibold">
-                      No totalizers found matching your filters.
+                    <td colSpan="7" className="px-3 py-6 text-center text-[11px] text-gray-500 font-semibold">
+                      No totalizers found
                     </td>
                   </tr>
                 ) : (
@@ -266,49 +253,51 @@ export default function AdminTotalizerConfigPage({ auth, currentUser }) {
                         key={totalizer.id} 
                         className={`group hover:bg-orange-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}
                       >
-                        <td className="px-4 py-3 border-b border-gray-200">
-                          <span className="font-mono font-bold text-sm text-gray-900">{totalizer.id}</span>
+                        <td className="px-2 py-1.5 border-b border-gray-100">
+                          <span className="font-mono font-bold text-[11px] text-gray-900">{totalizer.id}</span>
                         </td>
-                        <td className="px-4 py-3 border-b border-gray-200">
-                          <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-bold uppercase bg-gray-100 text-gray-700 border border-gray-300">
+                        <td className="px-2 py-1.5 border-b border-gray-100">
+                          <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-gray-100 text-gray-700">
                             {totalizer.unit}
                           </span>
                         </td>
-                        <td className="px-4 py-3 border-b border-gray-200">
-                          <div className="font-bold text-sm text-gray-900">{totalizer.display_name}</div>
+                        <td className="px-2 py-1.5 border-b border-gray-100">
+                          <div className="font-bold text-[11px] text-gray-900 truncate max-w-[200px]" title={totalizer.display_name}>
+                            {totalizer.display_name}
+                          </div>
                         </td>
-                        <td className="px-4 py-3 border-b border-gray-200">
-                          <span className="font-mono text-xs text-gray-600 font-semibold">{totalizer.name}</span>
+                        <td className="px-2 py-1.5 border-b border-gray-100">
+                          <span className="font-mono text-[10px] text-gray-600">{totalizer.name}</span>
                         </td>
-                        <td className="px-4 py-3 border-b border-gray-200 text-center">
+                        <td className="px-2 py-1.5 border-b border-gray-100 text-center">
                           {hasConfig ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-green-100 text-green-700 border border-green-300">
-                              <CheckCircleIcon className="w-4 h-4" />
-                              Configured
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-green-100 text-green-700">
+                              <CheckCircleIcon className="w-3 h-3" />
+                              OK
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-red-100 text-red-700 border border-red-300">
-                              <ExclamationCircleIcon className="w-4 h-4" />
-                              Pending
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700">
+                              <ExclamationCircleIcon className="w-3 h-3" />
+                              —
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 border-b border-gray-200 text-center">
+                        <td className="px-2 py-1.5 border-b border-gray-100 text-center">
                           {hasConfig ? (
-                            <span className="inline-flex px-3 py-1 bg-orange-500 text-white text-sm font-bold rounded-full">
+                            <span className="inline-flex px-2 py-0.5 bg-orange-500 text-white text-[10px] font-bold rounded-full">
                               {configCount}
                             </span>
                           ) : (
                             <span className="text-gray-400 font-bold">-</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 border-b border-gray-200 text-center">
+                        <td className="px-2 py-1.5 border-b border-gray-100 text-center">
                           <button
                             onClick={() => handleOpenModal(totalizer)}
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 font-bold text-xs uppercase tracking-wide transition-all shadow-sm opacity-0 group-hover:opacity-100"
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-orange-500 text-white rounded hover:bg-orange-600 font-bold text-[10px] uppercase transition-all opacity-0 group-hover:opacity-100"
                           >
-                            <Cog6ToothIcon className="w-4 h-4" />
-                            {hasConfig ? 'Manage' : 'Configure'}
+                            <Cog6ToothIcon className="w-3 h-3" />
+                            {hasConfig ? 'Edit' : 'Add'}
                           </button>
                         </td>
                       </tr>
@@ -319,22 +308,21 @@ export default function AdminTotalizerConfigPage({ auth, currentUser }) {
             </table>
           </div>
 
-          {/* Table Footer */}
+          {/* Compact Footer */}
           {filteredTotalizers.length > 0 && (
-            <div className="px-4 py-3 bg-gray-100 border-t-2 border-gray-300 text-xs text-gray-700 font-bold flex justify-between items-center">
-              <span>Showing {filteredTotalizers.length} totalizer(s)</span>
+            <div className="px-3 py-1.5 bg-gray-100 border-t border-gray-300 text-[10px] text-gray-700 font-bold flex justify-between">
+              <span>{filteredTotalizers.length} shown</span>
               <span>{totalConfigured} configured • {totalTotalizers - totalConfigured} pending</span>
             </div>
           )}
         </div>
       </div>
 
-      {/* Modal */}
-      {showResetModal && selectedTotalizer && selectedTotalizer.id && (
+      {showResetModal && selectedTotalizer && selectedTotalizer.id && currentUser && (
         <TotalizerResetModal
           totalizer={selectedTotalizer}
-          onClose={handleCloseModal}
-          onReset={handleResetComplete}
+          onClose={() => setShowResetModal(false)}
+          onReset={loadConfigCounts}
           authHeader={authHeader}
           currentUser={currentUser}
         />
