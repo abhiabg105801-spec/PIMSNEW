@@ -1,6 +1,7 @@
 // src/components/FloatingMessageBox.jsx
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
+import { MessageSquare, X, Pin, Trash2, RefreshCw, Users, Send, Smile } from "lucide-react";
 
 /* ---------------- SETTINGS ---------------- */
 const API_BASE = "http://localhost:8080";
@@ -13,23 +14,24 @@ function initialsFromName(name = "") {
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
   return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
 }
+
 function colorFromName(name = "") {
-  // deterministic color palette
   const colors = [
-    "bg-indigo-400 text-white",
-    "bg-rose-400 text-white",
-    "bg-emerald-400 text-white",
-    "bg-sky-400 text-white",
-    "bg-amber-400 text-white",
-    "bg-fuchsia-400 text-white",
-    "bg-lime-400 text-white",
-    "bg-violet-400 text-white",
+    "bg-gradient-to-br from-indigo-500 to-indigo-600",
+    "bg-gradient-to-br from-rose-500 to-rose-600",
+    "bg-gradient-to-br from-emerald-500 to-emerald-600",
+    "bg-gradient-to-br from-sky-500 to-sky-600",
+    "bg-gradient-to-br from-amber-500 to-amber-600",
+    "bg-gradient-to-br from-fuchsia-500 to-fuchsia-600",
+    "bg-gradient-to-br from-violet-500 to-violet-600",
+    "bg-gradient-to-br from-teal-500 to-teal-600",
   ];
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h << 5) - h + name.charCodeAt(i);
   const idx = Math.abs(h) % colors.length;
   return colors[idx];
 }
+
 function safeParseJWT(authHeader = "") {
   try {
     const token = authHeader.replace("Bearer ", "");
@@ -43,109 +45,127 @@ function safeParseJWT(authHeader = "") {
 /* ---------------- COMPONENT ---------------- */
 export default function FloatingMessageBox({ auth }) {
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState([]); // normal + pinned mixed; pinned displayed separately
+  const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [unread, setUnread] = useState(0);
   const [typingUsers, setTypingUsers] = useState({});
-  const [onlineMap, setOnlineMap] = useState({}); // username -> lastSeen(ms)
+  const [onlineMap, setOnlineMap] = useState({});
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  
   const wsRef = useRef(null);
   const scrollRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const presenceIntervalRef = useRef(null);
   const audioRef = useRef(null);
+  const processedMessageIds = useRef(new Set()); // Track processed messages
 
   const api = axios.create({
     baseURL: `${API_BASE}/messages`,
     headers: { Authorization: auth },
   });
 
-  // derive username from jwt
   const jwtPayload = safeParseJWT(auth || "");
   const me = jwtPayload.sub || jwtPayload.username || "User";
   const isAdmin = me === "admin";
 
-  /* ---------------- SOUND ---------------- */
+  /* ---------------- NOTIFICATION SOUND ---------------- */
   useEffect(() => {
-    audioRef.current = new Audio();
-    // replace this placeholder with a real data URI or file path if you want
-    audioRef.current.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBIAAA...";
+    audioRef.current = new Audio("data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZSA0PVqzn77BZGAhBmuPxwXEfBSyAz/PaiTcIGGS57OihUBELTKXh8bllHAU0itLz0H4qBSd+zPDckUAJE12z6uqnVRQLRp/g8r1sIQQtiM/y1oU1BxxqvO7mnEsMEFWs5/CvWRgIQprl8b9xHwUsgs/z2Ik3Bxdkvuzoq1MQC0qk4PG7aR8FMIjP8tWENQcfbL7s5ptLDA9TrOjwr1oXCEOb5fG+cR8FLILPo");
     audioRef.current.load();
   }, []);
 
   /* ---------------- SCROLL TO BOTTOM ---------------- */
   const scrollToBottom = () => {
     if (!scrollRef.current) return;
-    // small delay to let DOM render
     requestAnimationFrame(() => {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     });
   };
+
   useEffect(() => {
-    scrollToBottom();
+    if (open) scrollToBottom();
   }, [messages, open]);
 
   /* ---------------- LOAD MESSAGES ---------------- */
   const loadMessages = async () => {
-  try {
-    const res = await api.get("/");
-
-    const arr = res.data || [];
-
-    // sort by timestamp
-    arr.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-
-    setMessages(arr);
-    if (open) setUnread(0);
-  } catch (err) {
-    console.error("load messages", err);
-  }
-};
-
-  /* ---------------- PRESENCE / WS ---------------- */
-  useEffect(() => {
-  if (!auth) return;
-
-  // CLOSE old socket before opening new one
-  try { wsRef.current?.close(); } catch {}
-
-  loadMessages();
-
-  const wsUrl = `${WS_BASE.replace(/\/$/, "")}/messages/ws`;
-  let ws;
-
-  function connect() {
+    setIsRefreshing(true);
     try {
-      ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      ws.onopen = () => sendPresence("online");
-      ws.onmessage = (ev) => {
-        try { handleWsEvent(JSON.parse(ev.data)); } catch {}
-      };
-      ws.onclose = () => setTimeout(connect, 1500);
-    } catch {
-      setTimeout(connect, 2000);
+      const res = await api.get("/");
+      const arr = res.data || [];
+      arr.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      
+      // Mark all loaded messages as processed
+      arr.forEach(msg => processedMessageIds.current.add(msg.id));
+      
+      setMessages(arr);
+      if (open) setUnread(0);
+    } catch (err) {
+      console.error("load messages", err);
+    } finally {
+      setTimeout(() => setIsRefreshing(false), 500);
     }
-  }
-
-  connect();
-
-  presenceIntervalRef.current = setInterval(() => {
-    sendPresence("online");
-    const now = Date.now();
-    setOnlineMap((prev) => {
-      const next = {};
-      for (const k in prev) if (now - prev[k] < 30000) next[k] = prev[k];
-      return next;
-    });
-  }, 20000);
-
-  return () => {
-    clearInterval(presenceIntervalRef.current);
-    try { wsRef.current?.close(); } catch {}
   };
-}, [auth]);
 
+  /* ---------------- WEBSOCKET CONNECTION ---------------- */
+  useEffect(() => {
+    if (!auth) return;
+
+    try { wsRef.current?.close(); } catch {}
+
+    loadMessages();
+
+    const wsUrl = `${WS_BASE.replace(/\/$/, "")}/messages/ws`;
+    let ws;
+
+    function connect() {
+      try {
+        ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          console.log("WebSocket connected");
+          sendPresence("online");
+        };
+
+        ws.onmessage = (ev) => {
+          try {
+            handleWsEvent(JSON.parse(ev.data));
+          } catch (err) {
+            console.error("WS message error:", err);
+          }
+        };
+
+        ws.onerror = (err) => {
+          console.error("WebSocket error:", err);
+        };
+
+        ws.onclose = () => {
+          console.log("WebSocket closed, reconnecting...");
+          setTimeout(connect, 2000);
+        };
+      } catch (err) {
+        console.error("WebSocket connection failed:", err);
+        setTimeout(connect, 2000);
+      }
+    }
+
+    connect();
+
+    presenceIntervalRef.current = setInterval(() => {
+      sendPresence("online");
+      const now = Date.now();
+      setOnlineMap((prev) => {
+        const next = {};
+        for (const k in prev) if (now - prev[k] < 35000) next[k] = prev[k];
+        return next;
+      });
+    }, 20000);
+
+    return () => {
+      clearInterval(presenceIntervalRef.current);
+      try { wsRef.current?.close(); } catch {}
+    };
+  }, [auth]);
 
   const sendPresence = (status = "online") => {
     const ws = wsRef.current;
@@ -153,70 +173,74 @@ export default function FloatingMessageBox({ auth }) {
     ws.send(JSON.stringify({ type: "presence", username: me, status }));
   };
 
-  /* ---------------- WS EVENT HANDLER ---------------- */
+  /* ---------------- WS EVENT HANDLER - FIXED DOUBLE COUNT ---------------- */
   const handleWsEvent = (payload) => {
     if (!payload || !payload.type) return;
 
     if (payload.type === "message:new") {
-  const m = payload.message;
+      const m = payload.message;
 
-  // Ignore my own message (avoid double notify + double unread)
-  if (m.username === me) {
-    setMessages((prev) => {
-      const exists = prev.some((x) => x.id === m.id);
-      return exists ? prev : [...prev, m];
-    });
-    return;
-  }
+      // Check if we've already processed this message
+      if (processedMessageIds.current.has(m.id)) {
+        return; // Skip if already processed
+      }
 
-  // Add message (no duplicates)
-  setMessages((prev) => {
-    const exists = prev.some((x) => x.id === m.id);
-    return exists ? prev : [...prev, m];
-  });
+      // Mark as processed immediately
+      processedMessageIds.current.add(m.id);
 
-  // Unread count + notification only for others
-  if (!open) {
-    setUnread((u) => u + 1);
+      // Add message to state
+      setMessages((prev) => [...prev, m]);
 
-    if (audioRef.current) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(() => {});
+      // Handle unread count and notifications ONLY for other users' messages
+      if (m.username !== me) {
+        if (!open) {
+          setUnread((u) => u + 1);
+
+          // Play sound
+          if (audioRef.current) {
+            audioRef.current.currentTime = 0;
+            audioRef.current.play().catch(() => {});
+          }
+
+          // Browser notification
+          if (window.Notification && Notification.permission === "granted") {
+            new Notification(`New message from ${m.username}`, {
+              body: m.content.slice(0, 100),
+              icon: "/favicon.ico",
+              tag: `msg-${m.id}`,
+            });
+          }
+        }
+      }
+
+      scrollToBottom();
     }
-
-    if (window.Notification && Notification.permission === "granted") {
-      new Notification(`${m.username}`, {
-        body: m.content.slice(0, 120)
-      });
-    }
-  } else {
-    setUnread(0);
-  }
-}
-
 
     if (payload.type === "message:deleted") {
+      processedMessageIds.current.delete(payload.id);
       setMessages((prev) => prev.filter((m) => m.id !== payload.id));
     }
 
     if (payload.type === "message:pin") {
       const pm = payload.message;
       setMessages((prev) =>
-        prev
-          .map((m) => (m.id === pm.id ? { ...m, pinned: pm.pinned, pinned_at: pm.pinned_at } : m))
-          .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
+        prev.map((m) =>
+          m.id === pm.id ? { ...m, pinned: pm.pinned, pinned_at: pm.pinned_at } : m
+        )
       );
     }
 
     if (payload.type === "typing") {
       const { username, typing } = payload;
+      if (username === me) return; // Ignore own typing
+
       setTypingUsers((t) => {
         const copy = { ...t };
         if (typing) copy[username] = Date.now();
         else delete copy[username];
         return copy;
       });
-      // prune typing after 4s
+
       setTimeout(() => {
         setTypingUsers((t) => {
           const now = Date.now();
@@ -249,31 +273,34 @@ export default function FloatingMessageBox({ auth }) {
     setText(v);
     sendTyping(true);
     clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => sendTyping(false), 900);
+    typingTimeoutRef.current = setTimeout(() => sendTyping(false), 1000);
   };
 
   /* ---------------- SEND MESSAGE ---------------- */
   const sendMessage = async () => {
-    if (!text.trim()) return;
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
     try {
-      const res = await api.post("/", { content: text });
-      // push to bottom
+      const res = await api.post("/", { content: trimmed });
+      
+      // Mark our own message as processed to prevent double count
+      processedMessageIds.current.add(res.data.id);
       
       setText("");
       sendTyping(false);
-      setUnread(0);
+      scrollToBottom();
     } catch (err) {
       console.error("post failed", err);
-      alert("Post failed");
+      alert("Failed to send message");
     }
   };
 
   /* ---------------- DELETE / PIN ---------------- */
   const deleteMsg = async (id) => {
-    if (!confirm("Delete message?")) return;
+    if (!confirm("Delete this message?")) return;
     try {
       await api.delete(`/${id}`);
-      setMessages((prev) => prev.filter((m) => m.id !== id));
     } catch (err) {
       console.error(err);
       alert("Delete failed");
@@ -283,261 +310,382 @@ export default function FloatingMessageBox({ auth }) {
   const togglePin = async (id, pin) => {
     try {
       await api.post(`/${id}/pin?pin=${pin}`);
-      // server will broadcast update
     } catch (err) {
       console.error(err);
-      alert("Pin failed");
+      alert("Pin operation failed");
     }
   };
 
   /* ---------------- NOTIFICATIONS PERMISSION ---------------- */
   useEffect(() => {
     if (!("Notification" in window)) return;
-    if (Notification.permission === "default") Notification.requestPermission();
+    if (Notification.permission === "default") {
+      Notification.requestPermission();
+    }
   }, []);
 
   /* ---------------- TYPING / ONLINE TEXTS ---------------- */
   const typingList = Object.keys(typingUsers).filter((u) => u !== me);
-  const typingText = typingList.length ? `${typingList.slice(0, 2).join(", ")} ${typingList.length > 1 ? "are" : "is"} typing...` : "";
+  const typingText = typingList.length
+    ? `${typingList.slice(0, 2).join(", ")} ${typingList.length > 1 ? "are" : "is"} typing...`
+    : "";
 
   const onlineUsersList = Object.keys(onlineMap).filter(Boolean);
+  const pinnedMessages = messages.filter((m) => m.pinned);
+  const regularMessages = messages.filter((m) => !m.pinned);
 
   /* ---------------- RENDER ---------------- */
   return (
     <>
-      {/* Styles for animations (Tailwind + small custom keyframes) */}
       <style>{`
-        @keyframes slideUpPanel {
-  from { transform: translateY(24px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-        .slide-up-panel { animation: slideUpPanel 240ms cubic-bezier(.2,.9,.3,1) both; }
-        @keyframes msgIn {
-          from { transform: translateY(6px); opacity: 0; }
+        @keyframes slideIn {
+          from { transform: translateX(100%); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes msgFadeIn {
+          from { transform: translateY(10px); opacity: 0; }
           to { transform: translateY(0); opacity: 1; }
         }
-        .msg-enter { animation: msgIn 300ms ease both; }
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.6; }
+        }
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+        .slide-in { animation: slideIn 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+        .msg-fade-in { animation: msgFadeIn 0.3s ease-out; }
+        .pulse-anim { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        .spin-anim { animation: spin 1s linear infinite; }
+        
+        .message-scroll::-webkit-scrollbar { width: 6px; }
+        .message-scroll::-webkit-scrollbar-track { background: transparent; }
+        .message-scroll::-webkit-scrollbar-thumb { 
+          background: rgba(0,0,0,0.2); 
+          border-radius: 3px; 
+        }
+        .message-scroll::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.3); }
       `}</style>
 
-      {/* Floating Button */}
-      <button
+{/* Floating Button - ULTRA SLIM VERSION */}
+<button
   onClick={() => {
     setOpen((v) => !v);
-    if (!open) setUnread(0);
-    sendPresence("online");
+    if (!open) {
+      setUnread(0);
+      sendPresence("online");
+    }
   }}
   className={`
-    fixed bottom-4 right-0 z-50
-    text-white px-2 py-4
-    rounded-l-xl shadow-lg
-    flex flex-col items-center justify-center gap-1
-    hover:bg-orange-700 transition-all duration-700
-    ${open ? "right-80 bg-yellow-600" : "bg-orange-600"}
-  `}
-  style={{ writingMode: "vertical-rl", textOrientation: "mixed" }}
->
-  Message Box
-  {unread > 0 && (
-    <span className="mt-2 bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full rotate-180">
-      {unread}
-    </span>
-  )}
-</button>
-
-
-
-      {/* Panel */}
-{/* Panel (always mounted, fully animated) */}
-<div
-  className={`
-    fixed bottom-4 right-0 z-50
-    w-80 h-[520px]
-    bg-white
-    shadow-2xl rounded-xl border border-gray-200/60
-    flex flex-col overflow-hidden
-    transition-all duration-700 ease-out
-
-    ${open
-      ? "translate-x-0 opacity-100 pointer-events-auto"
-      : "translate-x-full opacity-0 pointer-events-none"
+    fixed bottom-6 right-0 z-50
+    text-white
+    rounded-l-lg shadow-xl
+    flex items-center justify-center
+    transition-all duration-500 ease-out
+    ${open 
+      ? "right-[360px] bg-orange-600 w-8 h-12" 
+      : "bg-orange-500 hover:bg-orange-600 w-7 h-16 hover:w-8"
     }
   `}
 >
-  {/* Header */}
-  <div className="bg-orange-600 text-white p-3 flex items-center justify-between">
-    <div className="flex items-center gap-3">
-      <div className="flex flex-col">
-        <span className="font-semibold">📢 Message Board</span>
-        <span className="text-xs text-white/80">
-          {messages.filter((m) => m.pinned).length} pinned • {onlineUsersList.length} online
-        </span>
+  <div className="flex flex-col items-center gap-1">
+    <MessageSquare size={14} className={open ? "" : "pulse-anim"} />
+    {unread > 0 && (
+      <div className="w-4 h-4 bg-red-500 text-white text-[8px] font-bold flex items-center justify-center rounded-full shadow-lg pulse-anim">
+        {unread > 9 ? "9+" : unread}
       </div>
-    </div>
-
-    <div className="flex items-center gap-2">
-      <div className="flex -space-x-1">
-        {onlineUsersList.slice(0, 5).map((u) => (
-          <div
-            key={u}
-            className="w-6 h-6 rounded-full ring-1 ring-white text-[10px] flex items-center justify-center text-white"
-            title={u}
-          >
-            <span className={`${colorFromName(u)} w-6 h-6 flex items-center justify-center rounded-full text-xs`}>
-              {initialsFromName(u)}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <button onClick={() => loadMessages()} className="text-white/90 text-sm">Refresh</button>
-      <button onClick={() => setOpen(false)} className="text-white text-xl font-bold">×</button>
-    </div>
+    )}
   </div>
+</button>
 
-  {/* Transparent + Frosted Background */}
-  <div
-    ref={scrollRef}
-    className="
-      flex-1 overflow-y-auto p-3
-      bg-red/30 backdrop-blur-lg shadow-inner
-      space-y-3
-    "
-  >
-    {messages.filter(m => m.pinned).map(m => (
-      <div key={`p${m.id}`} className="msg-enter">
-        <MessageCard m={m} me={me} isAdmin={isAdmin} deleteMsg={deleteMsg} togglePin={togglePin} pinned />
-      </div>
-    ))}
-
-    {messages.filter(m => !m.pinned).map(m => (
-      <div key={m.id} className="msg-enter">
-        <MessageCard m={m} me={me} isAdmin={isAdmin} deleteMsg={deleteMsg} togglePin={togglePin} />
-      </div>
-    ))}
-  </div>
-
-  {/* Typing */}
-  <div className="px-3 text-xs text-gray-500 h-5">{typingText}</div>
-
-  {/* Input */}
-  <div className="p-3 border-t flex gap-2 items-center bg-white/80 backdrop-blur-sm">
-    <EmojiPicker onSelect={(e) => onTextChange(text + e)} />
-
-    <div className="flex-1 min-w-0">
-      <input
-        className="w-full min-w-0 border rounded px-2 py-1"
-        placeholder="Write a message…"
-        value={text}
-        onChange={(e) => onTextChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            sendMessage();
+      {/* Message Panel */}
+      <div
+        className={`
+          fixed bottom-6 right-6 z-50
+          w-[350px] h-[600px]
+          bg-white
+          shadow-2xl rounded-2xl
+          flex flex-col overflow-hidden
+          transition-all duration-500 ease-out
+          border border-gray-200
+          ${open
+            ? "translate-x-0 opacity-100 scale-100 pointer-events-auto slide-in"
+            : "translate-x-full opacity-0 scale-95 pointer-events-none"
           }
-        }}
-      />
-    </div>
+        `}
+      >
+        {/* Header */}
+        <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white p-4">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <MessageSquare size={20} />
+              <div>
+                <h3 className="font-bold text-[14px] tracking-wide">Message Board</h3>
+                <p className="text-[10px] text-orange-100 font-medium">
+                  {pinnedMessages.length} pinned • {onlineUsersList.length} online
+                </p>
+              </div>
+            </div>
 
-    <button
-      onClick={sendMessage}
-      className="flex-none bg-orange-600 hover:bg-orange-700 text-white px-3 py-1 rounded"
-    >
-      Send
-    </button>
-  </div>
-</div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => loadMessages()}
+                disabled={isRefreshing}
+                className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
+                title="Refresh messages"
+              >
+                <RefreshCw size={14} className={isRefreshing ? "spin-anim" : ""} />
+              </button>
+              <button
+                onClick={() => setOpen(false)}
+                className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
 
+          {/* Online Users */}
+          {onlineUsersList.length > 0 && (
+            <div className="flex items-center gap-2 pt-2 border-t border-white/20">
+              <Users size={12} className="text-orange-100" />
+              <div className="flex -space-x-2">
+                {onlineUsersList.slice(0, 8).map((u) => (
+                  <div
+                    key={u}
+                    className={`w-7 h-7 rounded-full ring-2 ring-white flex items-center justify-center text-white text-[10px] font-bold shadow-md ${colorFromName(u)}`}
+                    title={u}
+                  >
+                    {initialsFromName(u)}
+                  </div>
+                ))}
+                {onlineUsersList.length > 8 && (
+                  <div className="w-7 h-7 rounded-full ring-2 ring-white bg-gray-600 flex items-center justify-center text-white text-[9px] font-bold">
+                    +{onlineUsersList.length - 8}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
+        {/* Messages Area */}
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto p-4 space-y-3 bg-gradient-to-b from-gray-50 to-white message-scroll"
+        >
+          {/* Pinned Messages */}
+          {pinnedMessages.length > 0 && (
+            <div className="mb-4">
+              <div className="flex items-center gap-2 mb-2 text-[10px] font-bold text-yellow-700 uppercase tracking-wide">
+                <Pin size={12} />
+                Pinned Messages
+              </div>
+              {pinnedMessages.map((m) => (
+                <div key={`pin-${m.id}`} className="msg-fade-in mb-2">
+                  <MessageCard
+                    m={m}
+                    me={me}
+                    isAdmin={isAdmin}
+                    deleteMsg={deleteMsg}
+                    togglePin={togglePin}
+                    isPinned
+                  />
+                </div>
+              ))}
+            </div>
+          )}
 
+          {/* Regular Messages */}
+          {regularMessages.map((m) => (
+            <div key={m.id} className="msg-fade-in">
+              <MessageCard
+                m={m}
+                me={me}
+                isAdmin={isAdmin}
+                deleteMsg={deleteMsg}
+                togglePin={togglePin}
+              />
+            </div>
+          ))}
+
+          {messages.length === 0 && (
+            <div className="text-center text-gray-400 text-[12px] py-8">
+              <MessageSquare size={32} className="mx-auto mb-2 opacity-50" />
+              <p>No messages yet</p>
+              <p className="text-[10px]">Be the first to post!</p>
+            </div>
+          )}
+        </div>
+
+        {/* Typing Indicator */}
+        {typingText && (
+          <div className="px-4 py-2 text-[11px] text-gray-500 italic bg-gray-50 border-t border-gray-100">
+            {typingText}
+          </div>
+        )}
+
+        {/* Input Area */}
+        <div className="p-3 border-t border-gray-200 bg-white">
+          <div className="flex gap-2 items-end">
+            <EmojiPicker onSelect={(e) => onTextChange(text + e)} />
+
+            <div className="flex-1 min-w-0">
+              <textarea
+                className="w-full min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                placeholder="Type your message..."
+                value={text}
+                onChange={(e) => onTextChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                  }
+                }}
+                rows={2}
+              />
+            </div>
+
+            <button
+              onClick={sendMessage}
+              disabled={!text.trim()}
+              className="flex-none bg-gradient-to-br from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 disabled:from-gray-300 disabled:to-gray-400 disabled:cursor-not-allowed text-white p-3 rounded-lg transition-all shadow-md"
+            >
+              <Send size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
     </>
   );
 }
 
 /* ---------------- Emoji Picker ---------------- */
 function EmojiPicker({ onSelect }) {
-  const emojis = ["😀","😃","😅","😂","😢","😡","👍","👎","⚠️","📢","📌","🔥","✅","❌"];
+  const emojis = [
+    "😀", "😃", "😄", "😁", "😅", "😂", "🤣", "😊", "😇", "🙂",
+    "😉", "😌", "😍", "🥰", "😘", "😗", "😙", "😚", "😋", "😛",
+    "😝", "😜", "🤪", "🤨", "🧐", "🤓", "😎", "🤩", "🥳", "😏",
+    "👍", "👎", "👏", "🙌", "🤝", "💪", "🔥", "✨", "⭐", "🎉",
+    "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "🤎", "💔",
+    "✅", "❌", "⚠️", "📌", "📢", "💡", "🎯", "🚀", "⚡", "🌟"
+  ];
+  
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="relative">
+    <div className="relative flex-none">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="px-2 py-1 rounded border bg-white"
+        className="p-2.5 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
+        title="Add emoji"
       >
-        😊
+        <Smile size={16} className="text-gray-600" />
       </button>
 
       {open && (
-        <div
-          className="
-            absolute bottom-10 left-0 bg-white border p-2 rounded shadow
-            grid grid-cols-[repeat(auto-fit,minmax(32px,1fr))] gap-2 z-50
-            min-w-[160px] max-w-[220px]
-          "
-        >
-          {emojis.map((e) => (
-            <button
-              key={e}
-              onClick={() => {
-                onSelect(e);
-                setOpen(false);
-              }}
-              className="text-xl"
-            >
-              {e}
-            </button>
-          ))}
-        </div>
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute bottom-12 left-0 bg-white border border-gray-200 p-3 rounded-lg shadow-xl z-50 w-64">
+            <div className="grid grid-cols-8 gap-1 max-h-48 overflow-y-auto">
+              {emojis.map((e) => (
+                <button
+                  key={e}
+                  onClick={() => {
+                    onSelect(e);
+                    setOpen(false);
+                  }}
+                  className="text-xl hover:bg-gray-100 rounded p-1 transition-colors"
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-
-
-/* ---------------- Message Card with Avatar + presence indicator + animation ---------------- */
-function MessageCard({ m, me, isAdmin, deleteMsg, togglePin, pinned }) {
+/* ---------------- Message Card ---------------- */
+function MessageCard({ m, me, isAdmin, deleteMsg, togglePin, isPinned }) {
   const mine = m.username === me;
+  const isAdminMsg = m.username === "admin";
 
   return (
-    <div className={`w-full flex  ${mine ? "justify-end" : "justify-start"}`}>
-      <div
-  className={`
-    w-[80%] 
-    px-3 py-2 rounded-lg shadow-sm msg-enter
-    ${mine ? "bg-orange-100 text-right" : "bg-white text-left border"}
-  `}
->
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="text-xs text-gray-500">
-            <strong className={`${m.username === "admin" ? "text-red-600" : "text-orange-700"} mr-1`}>
+    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+      <div className={`max-w-[85%] ${mine ? "order-2" : "order-1"}`}>
+        {/* Avatar & Name (for others) */}
+        {!mine && (
+          <div className="flex items-center gap-2 mb-1 ml-1">
+            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shadow ${colorFromName(m.username)}`}>
+              {initialsFromName(m.username)}
+            </div>
+            <span className={`text-[11px] font-semibold ${isAdminMsg ? "text-red-600" : "text-gray-700"}`}>
               {m.username}
-            </strong>
-            <span className="text-[11px] text-gray-400">
-              {new Date(m.created_at).toLocaleTimeString()}
             </span>
           </div>
-
-          {pinned && <span className="text-xs text-yellow-600">📌</span>}
-        </div>
-
-        {/* Message text */}
-        <div className={`mt-1 text-sm ${m.username === "admin" ? "text-red-800" : "text-gray-800"}`}>
-          {m.content}
-        </div>
-
-        {/* Admin actions */}
-        {isAdmin && (
-          <div className="flex gap-2 justify-end mt-2 text-xs">
-            <button onClick={() => togglePin(m.id, !m.pinned)} className="text-gray-500 hover:text-gray-800">
-              📌
-            </button>
-            <button onClick={() => deleteMsg(m.id)} className="text-gray-500 hover:text-gray-800">
-              🗑
-            </button>
-          </div>
         )}
+
+        {/* Message Bubble */}
+        <div
+          className={`
+            px-4 py-2.5 rounded-2xl shadow-sm
+            ${mine
+              ? "bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-tr-sm"
+              : isPinned
+              ? "bg-gradient-to-br from-yellow-50 to-yellow-100 border-2 border-yellow-300 text-gray-800 rounded-tl-sm"
+              : "bg-white border border-gray-200 text-gray-800 rounded-tl-sm"
+            }
+          `}
+        >
+          {/* Pinned Badge */}
+          {isPinned && !mine && (
+            <div className="flex items-center gap-1 mb-1">
+              <Pin size={10} className="text-yellow-600" />
+              <span className="text-[9px] font-bold text-yellow-700 uppercase tracking-wide">Pinned</span>
+            </div>
+          )}
+
+          {/* Message Content */}
+          <div className={`text-[13px] leading-relaxed ${mine ? "text-white" : ""} break-words whitespace-pre-wrap`}>
+            {m.content}
+          </div>
+
+          {/* Time & Actions */}
+          <div className="flex items-center justify-between mt-2 gap-2">
+            <span className={`text-[10px] ${mine ? "text-orange-100" : "text-gray-400"} font-medium`}>
+              {new Date(m.created_at).toLocaleTimeString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit'
+              })}
+            </span>
+
+            {/* Admin Actions */}
+            {isAdmin && (
+              <div className="flex gap-1">
+                <button
+                  onClick={() => togglePin(m.id, !m.pinned)}
+                  className={`p-1 rounded hover:bg-black/10 transition-colors ${mine ? "text-white" : "text-gray-500"}`}
+                  title={m.pinned ? "Unpin message" : "Pin message"}
+                >
+                  <Pin size={12} className={m.pinned ? "fill-current" : ""} />
+                </button>
+                <button
+                  onClick={() => deleteMsg(m.id)}
+                  className={`p-1 rounded hover:bg-black/10 transition-colors ${mine ? "text-white" : "text-gray-500"}`}
+                  title="Delete message"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

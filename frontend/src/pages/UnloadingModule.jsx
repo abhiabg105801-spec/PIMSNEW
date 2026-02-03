@@ -6,43 +6,42 @@ import * as XLSX from 'xlsx';
    COMPACT INPUT COMPONENTS
 ============================= */
 
-const CompactInput = ({ label, value, onChange, type = "text", unit = "", required = false, placeholder = "" }) => (
-  <div className="flex items-center gap-2 py-1.5 border-b border-gray-200 hover:bg-gray-50 px-2 transition-colors">
-    <label className="text-[10px] font-semibold text-gray-600 min-w-[100px] uppercase tracking-wide">
+const CompactInput = ({ label, value, onChange, type = "text", unit = "", required = false, placeholder = "", className = "" }) => (
+  <div className={`flex flex-col ${className}`}>
+    <label className="text-[8px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">
       {label} {required && <span className="text-orange-500">*</span>}
     </label>
-    <div className="flex items-center gap-1 flex-1">
+    <div className="flex items-center gap-1">
       <input
         type={type}
         value={value ?? ""}
         onChange={onChange}
         required={required}
         placeholder={placeholder}
-        className="flex-1 px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white"
+        className="flex-1 px-2 py-1.5 text-[11px] font-medium border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white"
       />
-      {unit && <span className="text-[9px] text-gray-500 font-medium min-w-[35px]">{unit}</span>}
+      {unit && <span className="text-[9px] text-gray-500 font-semibold min-w-[35px]">{unit}</span>}
     </div>
   </div>
 );
 
-const CompartmentInput = ({ compartment, index, onChange }) => (
-  <div className="flex items-center gap-2 py-1.5 border-b border-gray-200 hover:bg-gray-50 px-2 transition-colors">
-    <label className="text-[10px] font-semibold text-gray-600 min-w-[100px] uppercase tracking-wide">
-      Comp {index + 1}
+const CompactSelect = ({ label, value, onChange, options, placeholder = "Select...", className = "" }) => (
+  <div className={`flex flex-col ${className}`}>
+    <label className="text-[8px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">
+      {label}
     </label>
-    <div className="flex items-center gap-1 flex-1">
-      <input
-        type="number"
-        step="0.01"
-        value={compartment.dip ?? ""}
-        onChange={(e) => onChange(index, 'dip', e.target.value)}
-        placeholder="Dip"
-        className="flex-1 px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 bg-white"
-      />
-      <div className="text-xs font-semibold text-green-700 min-w-[70px] text-right">
-        {compartment.kl || "0.00"} KL
-      </div>
-    </div>
+    <select
+      value={value}
+      onChange={onChange}
+      className="w-full px-2 py-1.5 text-[11px] font-medium border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white"
+    >
+      <option value="">{placeholder}</option>
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
   </div>
 );
 
@@ -94,7 +93,6 @@ export default function UnloadingModule({ api, tankStatus, selectedOilType, onRe
   const [showFilters, setShowFilters] = useState(true);
   const [isFormCollapsed, setIsFormCollapsed] = useState(false);
 
-  // Filter state with default 1 year range
   const [filters, setFilters] = useState({
     fromDate: oneYearAgo,
     toDate: today,
@@ -120,7 +118,6 @@ export default function UnloadingModule({ api, tankStatus, selectedOilType, onRe
     setForm((f) => ({ ...f, oil_type: selectedOilType }));
   }, [selectedOilType]);
 
-  // Auto-populate tank initial levels
   useEffect(() => {
     if (tankStatus && tankStatus.tanks.length > 0 && !editId) {
       const tank1 = tankStatus.tanks.find((t) => t.tank_name === "Tank-1");
@@ -135,7 +132,6 @@ export default function UnloadingModule({ api, tankStatus, selectedOilType, onRe
     // eslint-disable-next-line
   }, [tankStatus, editId]);
 
-  // Calculate receipt KL
   useEffect(() => {
     const tank1Initial = parseFloat(form.tank1_initial) || 0;
     const tank1Final = parseFloat(form.tank1_final) || 0;
@@ -160,7 +156,6 @@ export default function UnloadingModule({ api, tankStatus, selectedOilType, onRe
     form.kl_per_meter_tank2,
   ]);
 
-  // Apply filters
   useEffect(() => {
     let filtered = [...history];
 
@@ -310,420 +305,439 @@ export default function UnloadingModule({ api, tankStatus, selectedOilType, onRe
     XLSX.writeFile(wb, fileName);
   };
 
-  // Calculate total compartment KL
   const totalCompartmentKL = compartments.reduce((sum, c) => sum + (parseFloat(c.kl) || 0), 0).toFixed(2);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* ================= HEADER ================= */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3 rounded-t-lg">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm">
-                <Truck className="text-white" size={18} />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-white">Fuel Unloading Management</h2>
-                <p className="text-[10px] text-orange-100">
-                  {editId ? `Editing Entry #${editId}` : "Create New Entry"}
-                </p>
-              </div>
+      <div className="bg-white rounded shadow-sm border border-gray-200">
+        <div className="bg-orange-500 px-4 py-2.5 rounded-t flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 bg-white/20 rounded">
+              <Truck className="text-white" size={16} />
             </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setIsFormCollapsed(!isFormCollapsed)}
-                className="px-3 py-1.5 text-xs font-semibold bg-white/20 hover:bg-white/30 text-white rounded transition-all"
-              >
-                {isFormCollapsed ? "Show Form" : "Hide Form"}
-              </button>
-              {!isFormCollapsed && (
-                <>
-                  <button
-                    onClick={resetForm}
-                    className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-white/20 hover:bg-white/30 text-white rounded transition-all"
-                  >
-                    <RefreshCw size={12} /> Reset
-                  </button>
-                  <button
-                    onClick={saveEntry}
-                    className="flex items-center gap-1 px-4 py-1.5 text-xs font-bold bg-white text-orange-600 rounded hover:bg-orange-50 transition-all shadow-md"
-                  >
-                    <Save size={12} /> {editId ? "Update" : "Save Entry"}
-                  </button>
-                </>
-              )}
+            <div>
+              <h2 className="text-[13px] font-bold text-white tracking-wide">Fuel Unloading Entry</h2>
+              <p className="text-[9px] text-orange-100 font-medium">
+                {editId ? `Editing Entry #${editId}` : "Create New Unloading Record"}
+              </p>
             </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setIsFormCollapsed(!isFormCollapsed)}
+              className="px-3 py-1 text-[11px] font-semibold bg-white/20 hover:bg-white/30 text-white rounded transition-all"
+            >
+              {isFormCollapsed ? "Show" : "Hide"}
+            </button>
+            {!isFormCollapsed && (
+              <>
+                <button
+                  onClick={resetForm}
+                  className="flex items-center gap-1 px-3 py-1 text-[11px] font-semibold bg-white/20 hover:bg-white/30 text-white rounded transition-all"
+                >
+                  <RefreshCw size={11} /> Reset
+                </button>
+                <button
+                  onClick={saveEntry}
+                  className="flex items-center gap-1 px-3 py-1 text-[11px] font-bold bg-white text-orange-600 rounded hover:bg-orange-50 transition-all shadow"
+                >
+                  <Save size={11} /> {editId ? "Update" : "Save"}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        {/* ================= FORM ================= */}
+        {/* ================= COMPACT TABLE FORM ================= */}
         {!isFormCollapsed && (
-          <div className="p-4 space-y-3">
-            {/* Row 1: Vehicle & Company Info + Weight Details */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* Vehicle & Company Info */}
-              <div className="bg-white rounded-lg border border-gray-300">
-                <div className="bg-gray-100 px-3 py-2 border-b border-gray-300 flex items-center gap-2">
-                  <Truck size={14} className="text-orange-500" />
-                  <h3 className="text-xs font-bold text-gray-700 uppercase">Vehicle & Company</h3>
-                </div>
-                <div className="divide-y divide-gray-200">
-                  <CompactInput
-                    label="Vehicle No"
-                    value={form.vehicle_no}
-                    onChange={(e) => setForm({ ...form, vehicle_no: e.target.value })}
-                    placeholder="e.g., OD-05-AB-1234"
-                    required
-                  />
-                  <CompactInput
-                    label="Oil Company"
-                    value={form.oil_company}
-                    onChange={(e) => setForm({ ...form, oil_company: e.target.value })}
-                    placeholder="e.g., Indian Oil"
-                  />
-                  <CompactInput
-                    label="Oil Depot"
-                    value={form.oil_depot}
-                    onChange={(e) => setForm({ ...form, oil_depot: e.target.value })}
-                    placeholder="e.g., Bhubaneswar"
-                  />
-                  <CompactInput
-                    label="Transporter"
-                    value={form.transporter}
-                    onChange={(e) => setForm({ ...form, transporter: e.target.value })}
-                    placeholder="Transport company"
-                  />
-                </div>
-              </div>
+          <div className="p-4">
+            <div className="bg-white border border-gray-200 rounded overflow-hidden">
+              <table className="w-full text-[11px]">
+                <tbody>
+                  {/* Row 1: Vehicle & Company Details */}
+                  <tr className="border-b border-gray-200">
+                    <td className="bg-gray-50 px-3 py-2 font-semibold text-gray-700 text-[10px] uppercase tracking-wide w-32">
+                      Vehicle Info
+                    </td>
+                    <td className="px-3 py-2" colSpan="3">
+                      <div className="grid grid-cols-4 gap-3">
+                        <CompactInput
+                          label="Vehicle No"
+                          value={form.vehicle_no}
+                          onChange={(e) => setForm({ ...form, vehicle_no: e.target.value })}
+                          placeholder="OD-05-AB-1234"
+                          required
+                        />
+                        <CompactInput
+                          label="Oil Company"
+                          value={form.oil_company}
+                          onChange={(e) => setForm({ ...form, oil_company: e.target.value })}
+                          placeholder="Indian Oil"
+                        />
+                        <CompactInput
+                          label="Oil Depot"
+                          value={form.oil_depot}
+                          onChange={(e) => setForm({ ...form, oil_depot: e.target.value })}
+                          placeholder="Bhubaneswar"
+                        />
+                        <CompactInput
+                          label="Transporter"
+                          value={form.transporter}
+                          onChange={(e) => setForm({ ...form, transporter: e.target.value })}
+                          placeholder="Transport Co."
+                        />
+                      </div>
+                    </td>
+                  </tr>
 
-              {/* Weight Details */}
-              <div className="bg-white rounded-lg border border-gray-300">
-                <div className="bg-gray-100 px-3 py-2 border-b border-gray-300 flex items-center gap-2">
-                  <Gauge size={14} className="text-orange-500" />
-                  <h3 className="text-xs font-bold text-gray-700 uppercase">Weight Details</h3>
-                </div>
-                <div className="divide-y divide-gray-200">
-                  <CompactInput
-                    label="Gross Weight"
-                    value={form.gross_wt}
-                    onChange={(e) => setForm({ ...form, gross_wt: e.target.value })}
-                    type="number"
-                    unit="T"
-                  />
-                  <CompactInput
-                    label="Tare Weight"
-                    value={form.tare_wt}
-                    onChange={(e) => setForm({ ...form, tare_wt: e.target.value })}
-                    type="number"
-                    unit="T"
-                  />
-                  <CompactInput
-                    label="Net Weight"
-                    value={form.net_wt}
-                    onChange={(e) => setForm({ ...form, net_wt: e.target.value })}
-                    type="number"
-                    unit="T"
-                  />
-                  <CompactInput
-                    label="Net KL"
-                    value={form.net_kl}
-                    onChange={(e) => setForm({ ...form, net_kl: e.target.value })}
-                    type="number"
-                    unit="KL"
-                  />
-                </div>
-              </div>
-            </div>
+                  {/* Row 2: Schedule (Receiving & Releasing) */}
+                  <tr className="border-b border-gray-200">
+                    <td className="bg-gray-50 px-3 py-2 font-semibold text-gray-700 text-[10px] uppercase tracking-wide">
+                      Schedule
+                    </td>
+                    <td className="px-3 py-2" colSpan="3">
+                      <div className="grid grid-cols-4 gap-3">
+                        <CompactInput
+                          label="Receiving Date"
+                          type="date"
+                          value={form.receiving_date}
+                          onChange={(e) => setForm({ ...form, receiving_date: e.target.value })}
+                          required
+                        />
+                        <CompactInput
+                          label="Receiving Time"
+                          type="time"
+                          value={form.receiving_time}
+                          onChange={(e) => setForm({ ...form, receiving_time: e.target.value })}
+                        />
+                        <CompactInput
+                          label="Releasing Date"
+                          type="date"
+                          value={form.releasing_date}
+                          onChange={(e) => setForm({ ...form, releasing_date: e.target.value })}
+                        />
+                        <CompactInput
+                          label="Releasing Time"
+                          type="time"
+                          value={form.releasing_time}
+                          onChange={(e) => setForm({ ...form, releasing_time: e.target.value })}
+                        />
+                      </div>
+                    </td>
+                  </tr>
 
-            {/* Row 2: Quality Parameters + Schedule */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* Quality Parameters */}
-              <div className="bg-white rounded-lg border border-gray-300">
-                <div className="bg-gray-100 px-3 py-2 border-b border-gray-300 flex items-center gap-2">
-                  <Gauge size={14} className="text-orange-500" />
-                  <h3 className="text-xs font-bold text-gray-700 uppercase">Quality Parameters</h3>
-                </div>
-                <div className="divide-y divide-gray-200">
-                  <CompactInput
-                    label="Density"
-                    value={form.density}
-                    onChange={(e) => setForm({ ...form, density: e.target.value })}
-                    type="number"
-                    unit="g/cc"
-                  />
-                  <CompactInput
-                    label="Temperature"
-                    value={form.temperature}
-                    onChange={(e) => setForm({ ...form, temperature: e.target.value })}
-                    type="number"
-                    unit="°C"
-                  />
-                  <CompactInput
-                    label="Density @15°C"
-                    value={form.density_15}
-                    onChange={(e) => setForm({ ...form, density_15: e.target.value })}
-                    type="number"
-                    unit="g/cc"
-                  />
-                </div>
-              </div>
+                  {/* Row 3: Weight Details */}
+                  <tr className="border-b border-gray-200 bg-blue-50/30">
+                    <td className="bg-gray-50 px-3 py-2 font-semibold text-gray-700 text-[10px] uppercase tracking-wide">
+                      Weight Details
+                    </td>
+                    <td className="px-3 py-2" colSpan="3">
+                      <div className="grid grid-cols-4 gap-3">
+                        <CompactInput
+                          label="Gross Weight"
+                          value={form.gross_wt}
+                          onChange={(e) => setForm({ ...form, gross_wt: e.target.value })}
+                          type="number"
+                          unit="T"
+                        />
+                        <CompactInput
+                          label="Tare Weight"
+                          value={form.tare_wt}
+                          onChange={(e) => setForm({ ...form, tare_wt: e.target.value })}
+                          type="number"
+                          unit="T"
+                        />
+                        <CompactInput
+                          label="Net Weight"
+                          value={form.net_wt}
+                          onChange={(e) => setForm({ ...form, net_wt: e.target.value })}
+                          type="number"
+                          unit="T"
+                        />
+                        <CompactInput
+                          label="Net KL"
+                          value={form.net_kl}
+                          onChange={(e) => setForm({ ...form, net_kl: e.target.value })}
+                          type="number"
+                          unit="KL"
+                        />
+                      </div>
+                    </td>
+                  </tr>
 
-              {/* Schedule */}
-              <div className="bg-white rounded-lg border border-gray-300">
-                <div className="bg-gray-100 px-3 py-2 border-b border-gray-300 flex items-center gap-2">
-                  <Calendar size={14} className="text-orange-500" />
-                  <h3 className="text-xs font-bold text-gray-700 uppercase">Schedule</h3>
-                </div>
-                <div className="divide-y divide-gray-200">
-                  <CompactInput
-                    label="Receiving Date"
-                    type="date"
-                    value={form.receiving_date}
-                    onChange={(e) => setForm({ ...form, receiving_date: e.target.value })}
-                    required
-                  />
-                  <CompactInput
-                    label="Receiving Time"
-                    type="time"
-                    value={form.receiving_time}
-                    onChange={(e) => setForm({ ...form, receiving_time: e.target.value })}
-                  />
-                  <CompactInput
-                    label="Releasing Date"
-                    type="date"
-                    value={form.releasing_date}
-                    onChange={(e) => setForm({ ...form, releasing_date: e.target.value })}
-                  />
-                  <CompactInput
-                    label="Releasing Time"
-                    type="time"
-                    value={form.releasing_time}
-                    onChange={(e) => setForm({ ...form, releasing_time: e.target.value })}
-                  />
-                </div>
-              </div>
-            </div>
+                  {/* Row 4: Quality Parameters */}
+                  <tr className="border-b border-gray-200">
+                    <td className="bg-gray-50 px-3 py-2 font-semibold text-gray-700 text-[10px] uppercase tracking-wide">
+                      Quality Params
+                    </td>
+                    <td className="px-3 py-2" colSpan="3">
+                      <div className="grid grid-cols-3 gap-3">
+                        <CompactInput
+                          label="Density"
+                          value={form.density}
+                          onChange={(e) => setForm({ ...form, density: e.target.value })}
+                          type="number"
+                          unit="g/cc"
+                        />
+                        <CompactInput
+                          label="Temperature"
+                          value={form.temperature}
+                          onChange={(e) => setForm({ ...form, temperature: e.target.value })}
+                          type="number"
+                          unit="°C"
+                        />
+                        <CompactInput
+                          label="Density @15°C"
+                          value={form.density_15}
+                          onChange={(e) => setForm({ ...form, density_15: e.target.value })}
+                          type="number"
+                          unit="g/cc"
+                        />
+                      </div>
+                    </td>
+                  </tr>
 
-            {/* Row 3: Tank-1 + Tank-2 + Compartments */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {/* Tank-1 */}
-              <div className="bg-white rounded-lg border border-gray-300">
-                <div className="bg-orange-50 px-3 py-2 border-b border-orange-200 flex items-center gap-2">
-                  <div className="text-xs font-bold text-orange-700 uppercase">🛢️ Tank-1</div>
-                </div>
-                <div className="divide-y divide-gray-200">
-                  <CompactInput
-                    label="Initial Level"
-                    value={form.tank1_initial}
-                    onChange={(e) => setForm({ ...form, tank1_initial: e.target.value })}
-                    type="number"
-                    unit="m"
-                  />
-                  <CompactInput
-                    label="Final Level"
-                    value={form.tank1_final}
-                    onChange={(e) => setForm({ ...form, tank1_final: e.target.value })}
-                    type="number"
-                    unit="m"
-                  />
-                  <CompactInput
-                    label="KL/Meter"
-                    value={form.kl_per_meter_tank1}
-                    onChange={(e) => setForm({ ...form, kl_per_meter_tank1: e.target.value })}
-                    type="number"
-                    unit="KL/m"
-                  />
-                </div>
-              </div>
+                  {/* Row 5: Compartments */}
+                  <tr className="border-b border-gray-200 bg-green-50/30">
+                    <td className="bg-gray-50 px-3 py-2 font-semibold text-gray-700 text-[10px] uppercase tracking-wide">
+                      Compartments
+                    </td>
+                    <td className="px-3 py-2" colSpan="3">
+                      <div className="grid grid-cols-4 gap-3">
+                        {compartments.map((c, idx) => (
+                          <div key={c.no}>
+                            <label className="text-[8px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5 block">
+                              Comp {idx + 1}
+                            </label>
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={c.dip ?? ""}
+                                onChange={(e) => updateCompartment(idx, 'dip', e.target.value)}
+                                placeholder="Dip"
+                                className="flex-1 px-2 py-1.5 text-[11px] font-medium border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 bg-white"
+                              />
+                              <div className="text-[10px] font-bold text-green-700 min-w-[50px] text-right">
+                                {c.kl || "0.00"} KL
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-2 text-right">
+                        <span className="text-[10px] font-semibold text-gray-600 uppercase">Total: </span>
+                        <span className="text-[14px] font-bold text-green-700">{totalCompartmentKL} KL</span>
+                      </div>
+                    </td>
+                  </tr>
 
-              {/* Tank-2 */}
-              <div className="bg-white rounded-lg border border-gray-300">
-                <div className="bg-gray-50 px-3 py-2 border-b border-gray-200 flex items-center gap-2">
-                  <div className="text-xs font-bold text-gray-700 uppercase">🛢️ Tank-2</div>
-                </div>
-                <div className="divide-y divide-gray-200">
-                  <CompactInput
-                    label="Initial Level"
-                    value={form.tank2_initial}
-                    onChange={(e) => setForm({ ...form, tank2_initial: e.target.value })}
-                    type="number"
-                    unit="m"
-                  />
-                  <CompactInput
-                    label="Final Level"
-                    value={form.tank2_final}
-                    onChange={(e) => setForm({ ...form, tank2_final: e.target.value })}
-                    type="number"
-                    unit="m"
-                  />
-                  <CompactInput
-                    label="KL/Meter"
-                    value={form.kl_per_meter_tank2}
-                    onChange={(e) => setForm({ ...form, kl_per_meter_tank2: e.target.value })}
-                    type="number"
-                    unit="KL/m"
-                  />
-                </div>
-              </div>
+                  {/* Row 6: Tank Levels */}
+                  <tr className="border-b border-gray-200">
+                    <td className="bg-gray-50 px-3 py-2 font-semibold text-gray-700 text-[10px] uppercase tracking-wide">
+                      Tank Levels
+                    </td>
+                    <td className="px-3 py-2" colSpan="3">
+                      <div className="grid grid-cols-6 gap-3">
+                        <CompactInput
+                          label="Tank-1 Initial"
+                          value={form.tank1_initial}
+                          onChange={(e) => setForm({ ...form, tank1_initial: e.target.value })}
+                          type="number"
+                          unit="m"
+                        />
+                        <CompactInput
+                          label="Tank-1 Final"
+                          value={form.tank1_final}
+                          onChange={(e) => setForm({ ...form, tank1_final: e.target.value })}
+                          type="number"
+                          unit="m"
+                        />
+                        <CompactInput
+                          label="KL/Meter"
+                          value={form.kl_per_meter_tank1}
+                          onChange={(e) => setForm({ ...form, kl_per_meter_tank1: e.target.value })}
+                          type="number"
+                        />
+                        <CompactInput
+                          label="Tank-2 Initial"
+                          value={form.tank2_initial}
+                          onChange={(e) => setForm({ ...form, tank2_initial: e.target.value })}
+                          type="number"
+                          unit="m"
+                        />
+                        <CompactInput
+                          label="Tank-2 Final"
+                          value={form.tank2_final}
+                          onChange={(e) => setForm({ ...form, tank2_final: e.target.value })}
+                          type="number"
+                          unit="m"
+                        />
+                        <CompactInput
+                          label="KL/Meter"
+                          value={form.kl_per_meter_tank2}
+                          onChange={(e) => setForm({ ...form, kl_per_meter_tank2: e.target.value })}
+                          type="number"
+                        />
+                      </div>
+                    </td>
+                  </tr>
 
-              {/* Compartments */}
-              <div className="bg-white rounded-lg border border-gray-300">
-                <div className="bg-gray-50 px-3 py-2 border-b border-gray-200 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Package size={14} className="text-orange-500" />
-                    <h3 className="text-xs font-bold text-gray-700 uppercase">Compartments</h3>
-                  </div>
-                  <div className="text-xs font-bold text-orange-600">
-                    {totalCompartmentKL} KL
-                  </div>
-                </div>
-                <div className="divide-y divide-gray-200">
-                  {compartments.map((c, idx) => (
-                    <CompartmentInput
-                      key={c.no}
-                      compartment={c}
-                      index={idx}
-                      onChange={updateCompartment}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
+                  {/* Row 7: Total Receipt - RED HIGHLIGHTED */}
+                  <tr className="border-b-2 border-red-300 bg-red-50">
+                    <td className="bg-red-100 px-3 py-3 font-bold text-red-800 text-[11px] uppercase tracking-wide">
+                      Total Receipt
+                    </td>
+                    <td className="px-3 py-3" colSpan="3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <CompactInput
+                            label="Oil Consumed (Boiler)"
+                            value={form.boiler_consumption}
+                            onChange={(e) => setForm({ ...form, boiler_consumption: e.target.value })}
+                            type="number"
+                            unit="KL"
+                          />
+                        </div>
+                        <div className="ml-6 px-6 py-2 bg-red-600 rounded shadow-md">
+                          <div className="text-[9px] font-semibold text-red-100 uppercase tracking-wider">
+                            Calculated Receipt
+                          </div>
+                          <div className="text-2xl font-bold text-white">
+                            {form.receipt_kl || "0.00"}
+                          </div>
+                          <div className="text-[10px] font-semibold text-red-100">
+                            KL
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
 
-            {/* Total Receipt - Prominent */}
-            <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-lg px-4 py-3 shadow-md">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-white uppercase">Total Receipt (Tank Level Difference)</span>
-                <span className="text-2xl font-bold text-white">{form.receipt_kl || "0.00"} KL</span>
-              </div>
-            </div>
-
-            {/* Additional Info */}
-            <div className="bg-white rounded-lg border border-gray-300">
-              <div className="bg-gray-100 px-3 py-2 border-b border-gray-300">
-                <h3 className="text-xs font-bold text-gray-700 uppercase">Additional Information</h3>
-              </div>
-              <div className="divide-y divide-gray-200">
-                <CompactInput
-                  label="Oil Consumed"
-                  value={form.boiler_consumption}
-                  onChange={(e) => setForm({ ...form, boiler_consumption: e.target.value })}
-                  type="number"
-                  unit="KL"
-                />
-                <CompactInput
-                  label="Delay Reason"
-                  value={form.delay_reason}
-                  onChange={(e) => setForm({ ...form, delay_reason: e.target.value })}
-                  placeholder="Explain any delays"
-                />
-                <CompactInput
-                  label="Remarks"
-                  value={form.remarks}
-                  onChange={(e) => setForm({ ...form, remarks: e.target.value })}
-                  placeholder="Additional notes"
-                />
-              </div>
+                  {/* Row 8: Additional Info */}
+                  <tr>
+                    <td className="bg-gray-50 px-3 py-2 font-semibold text-gray-700 text-[10px] uppercase tracking-wide">
+                      Additional Info
+                    </td>
+                    <td className="px-3 py-2" colSpan="3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <CompactInput
+                          label="Delay Reason"
+                          value={form.delay_reason}
+                          onChange={(e) => setForm({ ...form, delay_reason: e.target.value })}
+                          placeholder="Explain any delays"
+                        />
+                        <CompactInput
+                          label="Remarks"
+                          value={form.remarks}
+                          onChange={(e) => setForm({ ...form, remarks: e.target.value })}
+                          placeholder="Additional notes"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         )}
       </div>
 
       {/* ================= HISTORY TABLE ================= */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+      <div className="bg-white rounded shadow-sm border border-gray-200">
         {/* Table Header with Filters */}
-        <div className="bg-gradient-to-r from-gray-700 to-gray-800 px-4 py-3 rounded-t-lg">
+        <div className="bg-gray-700 px-4 py-2.5 rounded-t">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <FileText className="text-white" size={16} />
-              <h3 className="text-sm font-bold text-white">Unloading Records</h3>
-              <span className="px-2 py-0.5 bg-white/20 rounded-full text-[10px] text-white font-bold">
-                {filteredHistory.length} entries
+              <h3 className="text-[13px] font-bold text-white tracking-wide">Unloading Records</h3>
+              <span className="px-2 py-0.5 bg-white/20 rounded-full text-[9px] text-white font-bold">
+                {filteredHistory.length}
               </span>
             </div>
 
             <div className="flex gap-2">
               <button
                 onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded transition-all ${
+                className={`flex items-center gap-1 px-3 py-1 text-[11px] font-semibold rounded transition-all ${
                   showFilters
                     ? "bg-orange-500 text-white"
                     : "bg-white/20 hover:bg-white/30 text-white"
                 }`}
               >
-                <Filter size={12} /> Filters
+                <Filter size={11} /> Filters
               </button>
               <button
                 onClick={exportToExcel}
                 disabled={filteredHistory.length === 0}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 text-white rounded transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1 px-3 py-1 text-[11px] font-bold bg-green-600 hover:bg-green-700 text-white rounded transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Download size={12} /> Export
+                <Download size={11} /> Export
               </button>
             </div>
           </div>
 
           {/* Filter Panel */}
           {showFilters && (
-            <div className="mt-3 p-3 bg-white/10 rounded-lg backdrop-blur-sm">
+            <div className="mt-3 p-3 bg-white/10 rounded backdrop-blur-sm">
               <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
                 <div>
-                  <label className="text-[9px] text-white/80 font-semibold block mb-1">FROM DATE</label>
+                  <label className="text-[8px] text-white/90 font-semibold block mb-1 uppercase tracking-wide">From Date</label>
                   <input
                     type="date"
                     value={filters.fromDate}
                     onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
-                    className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-orange-400"
-                  />
-                </div>
-                <div>
-                  <label className="text-[9px] text-white/80 font-semibold block mb-1">TO DATE</label>
-                  <input
-                    type="date"
-                    value={filters.toDate}
-                    onChange={(e) => setFilters({ ...ilters, toDate: e.target.value })}
-className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-orange-400"
+                    className="w-full px-2 py-1 text-[11px] font-medium rounded border-0 focus:ring-1 focus:ring-orange-400"
 />
 </div>
 <div>
-<label className="text-[9px] text-white/80 font-semibold block mb-1">VEHICLE</label>
+<label className="text-[8px] text-white/90 font-semibold block mb-1 uppercase tracking-wide">To Date</label>
+<input
+type="date"
+value={filters.toDate}
+onChange={(e) => setFilters({ ...filters, toDate: e.target.value })}
+className="w-full px-2 py-1 text-[11px] font-medium rounded border-0 focus:ring-1 focus:ring-orange-400"
+/>
+</div>
+<div>
+<label className="text-[8px] text-white/90 font-semibold block mb-1 uppercase tracking-wide">Vehicle</label>
 <input
 type="text"
 value={filters.vehicle}
 onChange={(e) => setFilters({ ...filters, vehicle: e.target.value })}
 placeholder="Search..."
-className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-orange-400"
+className="w-full px-2 py-1 text-[11px] font-medium rounded border-0 focus:ring-1 focus:ring-orange-400"
 />
 </div>
 <div>
-<label className="text-[9px] text-white/80 font-semibold block mb-1">FUEL TYPE</label>
+<label className="text-[8px] text-white/90 font-semibold block mb-1 uppercase tracking-wide">Fuel Type</label>
 <select
 value={filters.oilType}
 onChange={(e) => setFilters({ ...filters, oilType: e.target.value })}
-className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-orange-400"
+className="w-full px-2 py-1 text-[11px] font-medium rounded border-0 focus:ring-1 focus:ring-orange-400"
 >
-<option value="">All Types</option>
+<option value="">All</option>
 <option value="LDO">LDO</option>
 <option value="HSD">HSD</option>
 </select>
 </div>
 <div>
-<label className="text-[9px] text-white/80 font-semibold block mb-1">COMPANY</label>
+<label className="text-[8px] text-white/90 font-semibold block mb-1 uppercase tracking-wide">Company</label>
 <input
 type="text"
 value={filters.company}
 onChange={(e) => setFilters({ ...filters, company: e.target.value })}
 placeholder="Search..."
-className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-orange-400"
+className="w-full px-2 py-1 text-[11px] font-medium rounded border-0 focus:ring-1 focus:ring-orange-400"
 />
 </div>
 <div className="flex items-end">
 <button
                  onClick={resetFilters}
-                 className="w-full flex items-center justify-center gap-1 px-2 py-1 text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white rounded transition-all"
+                 className="w-full flex items-center justify-center gap-1 px-2 py-1 text-[11px] font-bold bg-orange-500 hover:bg-orange-600 text-white rounded transition-all"
                >
-<X size={12} /> Reset
+<X size={11} /> Reset
 </button>
 </div>
 </div>
@@ -735,16 +749,14 @@ className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-ora
       <table className="w-full text-[10px]">
         <thead className="bg-gray-100 border-b-2 border-gray-300">
           <tr>
-            <th className="p-2 text-left font-bold text-gray-700 sticky left-0 bg-gray-100 z-10 w-12">
-              Edit
-            </th>
+            <th className="p-2 text-left font-bold text-gray-700 sticky left-0 bg-gray-100 z-10 w-12">Edit</th>
             <th className="p-2 text-left font-bold text-gray-700">Receiving</th>
             <th className="p-2 text-left font-bold text-gray-700">Releasing</th>
             <th className="p-2 text-left font-bold text-gray-700">Vehicle No</th>
             <th className="p-2 text-center font-bold text-gray-700">Fuel</th>
             <th className="p-2 text-center font-bold text-gray-700">Company</th>
             <th className="p-2 text-center font-bold text-gray-700">Depot</th>
-            <th className="p-2 text-right font-bold text-gray-700 bg-orange-50">Receipt KL</th>
+            <th className="p-2 text-right font-bold text-red-700 bg-red-50">Receipt KL</th>
             <th className="p-2 text-right font-bold text-gray-700">Tank-1</th>
             <th className="p-2 text-right font-bold text-gray-700">Tank-2</th>
           </tr>
@@ -770,7 +782,7 @@ className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-ora
                     className="p-1 hover:bg-orange-100 rounded transition-colors"
                     title="Edit Entry"
                   >
-                    <Edit2 size={13} className="text-orange-600" />
+                    <Edit2 size={12} className="text-orange-600" />
                   </button>
                 </td>
                 <td className="p-2">
@@ -787,13 +799,13 @@ className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-ora
                     {r.oil_type}
                   </span>
                 </td>
-                <td className="p-2 text-center text-gray-600">{r.oil_company || "-"}</td>
-                <td className="p-2 text-center text-gray-600 text-[9px]">{r.oil_depot || "-"}</td>
-                <td className="p-2 text-right font-bold text-orange-700 bg-orange-50">
+                <td className="p-2 text-center text-gray-600 font-medium">{r.oil_company || "-"}</td>
+                <td className="p-2 text-center text-gray-600 text-[9px] font-medium">{r.oil_depot || "-"}</td>
+                <td className="p-2 text-right font-bold text-red-700 bg-red-50">
                   {r.receipt_kl || "0.00"}
                 </td>
-                <td className="p-2 text-right text-gray-600">{r.tank1_kl_received || "-"}</td>
-                <td className="p-2 text-right text-gray-600">{r.tank2_kl_received || "-"}</td>
+                <td className="p-2 text-right text-gray-600 font-medium">{r.tank1_kl_received || "-"}</td>
+                <td className="p-2 text-right text-gray-600 font-medium">{r.tank2_kl_received || "-"}</td>
               </tr>
             ))
           )}
@@ -804,10 +816,10 @@ className="w-full px-2 py-1 text-xs rounded border-0 focus:ring-1 focus:ring-ora
     {/* Table Footer */}
     {filteredHistory.length > 0 && (
       <div className="bg-gray-50 px-4 py-2 border-t border-gray-200 flex justify-between items-center">
-        <span className="text-[10px] text-gray-600">
+        <span className="text-[10px] text-gray-600 font-medium">
           Showing <span className="font-bold">{filteredHistory.length}</span> records
         </span>
-        <span className="text-[10px] text-gray-600">
+        <span className="text-[10px] text-gray-600 font-medium">
           Date Range: <span className="font-bold">{filters.fromDate}</span> to{" "}
           <span className="font-bold">{filters.toDate}</span>
         </span>

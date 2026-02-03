@@ -78,19 +78,7 @@ export default function FuelDashboard({ auth }) {
     <div className="min-h-screen bg-gradient-to-br from-zinc-50 to-zinc-100 p-6">
       {/* HEADER */}
       <div className="mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-3xl font-bold text-zinc-800 flex items-center gap-3">
-              <div className="p-3 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl shadow-lg">
-                <Droplet className="text-white" size={28} />
-              </div>
-              CPP Fuel Management System
-            </h1>
-           
-          </div>
-
-          
-        </div>
+        
 
         {/* TAB NAVIGATION */}
         <div className="flex gap-2 border-b border-zinc-200">
