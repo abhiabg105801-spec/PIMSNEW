@@ -22,13 +22,13 @@ MT_PER_METER = 78.5
 
 # Design Parameters
 DESIGN_PARAMS = {
-    "Condensate Water": {"ph": {"min": 8.50, "max": 9.2}, "conductivity": {"min": 0, "max": 5.0}, "SiO2": {"min": 0, "max": 0.02}, "Hardness": {"min": 0, "max": 0.0}},
+    "Condensate": {"ph": {"min": 8.50, "max": 9.2}, "conductivity": {"min": 0, "max": 5.0}, "SiO2": {"min": 0, "max": 0.02}, "Hardness": {"min": 0, "max": 0.0}},
     "Feed Water": {"ph": {"min": 8.50, "max": 9.2}, "conductivity": {"min": 0, "max": 5.0}, "N2H4": {"min": 0.01, "max": 0.1}, "SiO2": {"min": 0, "max": 0.02}, "DO": {"min": 0, "max": 0.0}, "PO4": {"min": 0, "max": 0.0}},
     "Drum Water": {"ph": {"min": 9.20, "max": 10.0}, "conductivity": {"min": 0, "max": 100}, "N2H4": {"min": 0, "max": 0}, "SiO2": {"min": 0.00, "max": 1.80}, "DO": {"min": 0, "max": 0}, "PO4": {"min": 2.0, "max": 10.0}},
-    "Saturated Steam": {"ph": {"min": 8.5, "max": 9.2}, "conductivity": {"min": 0, "max": 5.0}, "N2H4": {"min": 0, "max": 0}, "SiO2": {"min": 0, "max": 0.02}},
+    "Saturated": {"ph": {"min": 8.5, "max": 9.2}, "conductivity": {"min": 0, "max": 5.0}, "N2H4": {"min": 0, "max": 0}, "SiO2": {"min": 0, "max": 0.02}},
     "Super Heated": {"ph": {"min": 8.50, "max": 9.2}, "conductivity": {"min": 0, "max": 5.0}, "SiO2": {"min": 0, "max": 0.02}, "Hardness": {"min": 0, "max": 0.0}, "Fe": {"min": 0, "max": 0.0}},
     "Hot Reheated": {"ph": {"min": 8.50, "max": 9.2}, "conductivity": {"min": 0, "max": 5.0}, "SiO2": {"min": 0, "max": 0.02}, "Hardness": {"min": 0, "max": 0.0}},
-    "Circulating Water": {"ph": {"min": 7.80, "max": 8.1}, "conductivity": {"min": 0, "max": 1500}, "SiO2": {"min": 0, "max": 150}, "PO4": {"min": 3.0, "max": 5.0}, "Hardness": {"min": 0, "max": 600}, "COC": {"min": 6.0, "max": 9.0}},
+    "Circulating Water": {"ph": {"min": 7.80, "max": 8.1}, "conductivity": {"min": 0, "max": 1500}, "SiO2": {"min": 0, "max": 150}, "PO4": {"min": 3.0, "max": 5.0}, "Hardness": {"min": 0, "max": 600}, "coc": {"min": 6.0, "max": 9.0}},
     "CT Make Up Water": {"ph": {"min": 7.2, "max": 8.5}, "conductivity": {"min": 0, "max": 350.0}, "SiO2": {"min": 0, "max": 20.0}, "PO4": {"min": 0, "max": 0}, "Hardness": {"min": 0, "max": 100.0}}
 }
 
@@ -38,23 +38,23 @@ DESIGN_PARAMS = {
 async def calculate_stats_with_remarks(db: AsyncSession, report_date: date, location: str, params: List[str], broad_area: str = None):
     stats = {}
     for param in params:
+        conditions = [
+            DMEntryDB.module == 'chemical_matrix',
+            DMEntryDB.date == report_date,
+            DMEntryDB.parameter == param,
+            DMEntryDB.location == location
+        ]
+        
         if broad_area:
-            stmt = select(DMEntryDB.value, DMEntryDB.remarks).where(and_(
-                DMEntryDB.module == 'chemical_matrix',
-                DMEntryDB.date == report_date,
-                DMEntryDB.broad_area == broad_area,
-                DMEntryDB.parameter.like(f"{param}__{location}")
-            ))
-        else:
-            stmt = select(DMEntryDB.value, DMEntryDB.remarks).where(and_(
-                DMEntryDB.module == 'chemical_matrix',
-                DMEntryDB.date == report_date,
-                DMEntryDB.parameter.like(f"{param}__{location}")
-            ))
+            conditions.append(DMEntryDB.broad_area == broad_area)
+        
+        stmt = select(DMEntryDB.value, DMEntryDB.remarks).where(and_(*conditions))
         result = await db.execute(stmt)
         rows = result.all()
+        
         values = [float(r.value) for r in rows if r.value is not None]
         remarks_list = [r.remarks for r in rows if r.remarks]
+        
         stats[param] = {
             'avg': round(sum(values) / len(values), 2) if values else None,
             'min': round(min(values), 2) if values else None,
@@ -313,25 +313,17 @@ async def get_production_data(db: AsyncSession, report_date: date):
 async def get_dm_report_data(report_date: date = Query(...), db: AsyncSession = Depends(get_db)):
     """Get complete DM plant report data"""
     
-    locations = ["Condensate Water", "Drum Water Water", "Feed Water Water", 
-                 "Hot Reheated Steam Water", "Saturated Steam Water", "Super Heated Steam Water"]
+    locations = ["Condensate", "Drum Water", "Feed Water", 
+                 "Hot Reheated", "Saturated", "Super Heated"]
+    
     params = ["ph", "conductivity", "N2H4", "SiO2", "DO", "TDS", "PO4", "Hardness", "Fe"]
     
     unit1_data = {}
     unit2_data = {}
-    location_map = {
-        "Condensate Water": "Condensate Water",
-        "Drum Water Water": "Drum Water",
-        "Feed Water Water": "Feed Water",
-        "Hot Reheated Steam Water": "Hot Reheated",
-        "Saturated Steam Water": "Saturated",
-        "Super Heated Steam Water": "Super Heated"
-    }
     
     for loc in locations:
-        mapped = location_map[loc]
-        unit1_data[loc] = await calculate_stats_with_remarks(db, report_date, mapped, params, "Unit-1")
-        unit2_data[loc] = await calculate_stats_with_remarks(db, report_date, mapped, params, "Unit-2")
+        unit1_data[loc] = await calculate_stats_with_remarks(db, report_date, loc, params, "Unit-1")
+        unit2_data[loc] = await calculate_stats_with_remarks(db, report_date, loc, params, "Unit-2")
     
     ct_data = {}
     ct_params = ["temperature", "turbidity", "pH", "p_alkanity", "mo_caco3", "cah_caco3", 
@@ -373,16 +365,15 @@ async def get_dm_report_data(report_date: date = Query(...), db: AsyncSession = 
     }
 
 # =====================================================
-# PDF GENERATION - A4 PORTRAIT - EXACTLY 3 PAGES
+# PDF GENERATION - COMPLETE WITH ALL TABLES
 # =====================================================
 @router.get("/pdf")
 async def generate_dm_report_pdf(report_date: date = Query(...), db: AsyncSession = Depends(get_db)):
-    """Generate EXACTLY 3-page A4 Portrait PDF matching frontend layout"""
+    """Generate complete 3-page PDF with corporate theme"""
     
     data = await get_dm_report_data(report_date, db)
     buffer = BytesIO()
     
-    # A4 PORTRAIT with minimal margins
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
@@ -394,252 +385,203 @@ async def generate_dm_report_pdf(report_date: date = Query(...), db: AsyncSessio
     
     elements = []
     
-    # Colors
-    YELLOW_HEADER = colors.HexColor('#FFFF00')
-    GRAY_HEADER = colors.HexColor('#D3D3D3')
+    # CORPORATE THEME COLORS
+    ORANGE = colors.HexColor('#f97316')
+    SLATE = colors.HexColor('#64748b')
+    SLATE_LIGHT = colors.HexColor('#f1f5f9')
+    WHITE = colors.white
     
-    # Calculate page width for percentage-based columns
-    page_width = A4[0] - 10*mm  # 200mm usable width
+    page_width = A4[0] - 10*mm
     
     def create_header():
-        """Standard header for all pages"""
-        h_data = [
-            ["JSLO/MIS/CPP-DM/01", "JSL Stainless Ltd., KNIC, Jajpur Road, Orissa", f"{report_date.strftime('%m/%d/%y')}"],
-            ["", "DM Plant Report", "00:00 hr to 00:00 hr"]
-        ]
-        h_table = Table(h_data, colWidths=[page_width*0.20, page_width*0.60, page_width*0.20])
+        h_data = [["JSL STAINLESS LIMITED - DM PLANT REPORT", f"Date: {report_date.strftime('%d/%m/%Y')}"]]
+        h_table = Table(h_data, colWidths=[page_width*0.70, page_width*0.30])
         h_table.setStyle(TableStyle([
-            ('FONTSIZE', (0, 0), (-1, -1), 7),
-            ('ALIGN', (0, 0), (0, -1), 'LEFT'),
-            ('ALIGN', (1, 0), (1, -1), 'CENTER'),
-            ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
-            ('FONTNAME', (1, 0), (1, 1), 'Helvetica-Bold'),
-            ('VALIGN', (0, 0), (-1, -1), 'TOP')
+            ('BACKGROUND', (0, 0), (-1, -1), ORANGE),
+            ('TEXTCOLOR', (0, 0), (-1, -1), WHITE),
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+            ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 6),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
         ]))
         return h_table
     
-    # ==================== PAGE 1: UNIT #1 and UNIT #2 ====================
+    # PAGE 1: UNIT TABLES
     elements.append(create_header())
-    elements.append(Spacer(1, 1*mm))
-    
-    locations = ["Condensate Water", "Drum Water Water", "Feed Water Water",
-                 "Hot Reheated Steam Water", "Saturated Steam Water", "Super Heated Steam Water"]
-    params = ["ph", "conductivity", "N2H4", "SiO2", "DO", "TDS", "PO4", "Hardness", "Fe"]
-    param_labels = ["pH", "Cond. µmhocm", "N2H4 ppm", "SiO2 ppm", "DO ppm", 
-                    "TDS ppm", "PO4 ppm", "Hardness ppm", "Fe ppm"]
-    
-    # Unit #1 Table
-    u1_data = [
-        ["Unit #1"],
-        ["DATE-WISE CHEMICAL TEST RESULT OF STEAM & WATER AT 2x125 MW JSL CPP"],
-        ["Area :", "Value"] + param_labels + ["Remarks"]
-    ]
-    
-    for loc in locations:
-        stats = data['unit1'].get(loc, {})
-        u1_data.append([
-            loc, "Avg Value :"] + [str(stats.get(p, {}).get('avg') or '') for p in params] + 
-            [(stats.get('ph', {}).get('remarks') or '')[:10]]
-        )
-        u1_data.append(
-            ["", "Max. Value :"] + [str(stats.get(p, {}).get('max') or '') for p in params] + [""]
-        )
-        u1_data.append(
-            ["", "Min. Value :"] + [str(stats.get(p, {}).get('min') or '') for p in params] + [""]
-        )
-    
-    u1_col_widths = [page_width*0.145, page_width*0.085] + [page_width*0.06]*9 + [page_width*0.08]
-    u1_table = Table(u1_data, colWidths=u1_col_widths)
-    u1_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), GRAY_HEADER),
-        ('BACKGROUND', (0, 1), (-1, 1), YELLOW_HEADER),
-        ('BACKGROUND', (0, 2), (-1, 2), GRAY_HEADER),
-        ('FONTNAME', (0, 0), (-1, 2), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 4.5),
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('ALIGN', (0, 3), (0, -1), 'LEFT'),
-        ('ALIGN', (1, 3), (1, -1), 'LEFT'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('SPAN', (0, 0), (-1, 0)),
-        ('SPAN', (0, 1), (-1, 1))
-    ]))
-    elements.append(u1_table)
     elements.append(Spacer(1, 2*mm))
     
-    # Unit #2 Table
-    u2_data = [
-        ["Unit #2"],
-        ["DATE-WISE CHEMICALTEST RESULT OF STEAM & WATER AT 2x125 MW JSL CPP"],
-        ["Area :", "Value"] + param_labels + ["Remarks"]
-    ]
+    locations = ["Condensate", "Drum Water", "Feed Water", "Hot Reheated", "Saturated", "Super Heated"]
+    params = ["ph", "conductivity", "N2H4", "SiO2", "DO", "TDS", "PO4", "Hardness", "Fe"]
+    param_labels = ["pH", "Cond.", "N2H4", "SiO2", "DO", "TDS", "PO4", "Hard.", "Fe"]
     
-    for loc in locations:
-        stats = data['unit2'].get(loc, {})
-        u2_data.append([
-            loc, "Avg Value :"] + [str(stats.get(p, {}).get('avg') or '') for p in params] + 
-            [(stats.get('ph', {}).get('remarks') or '')[:10]]
-        )
-        u2_data.append(
-            ["", "Max. Value :"] + [str(stats.get(p, {}).get('max') or '') for p in params] + [""]
-        )
-        u2_data.append(
-            ["", "Min. Value :"] + [str(stats.get(p, {}).get('min') or '') for p in params] + [""]
-        )
-    
-    u2_table = Table(u2_data, colWidths=u1_col_widths)
-    u2_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), GRAY_HEADER),
-        ('BACKGROUND', (0, 1), (-1, 1), YELLOW_HEADER),
-        ('BACKGROUND', (0, 2), (-1, 2), GRAY_HEADER),
-        ('FONTNAME', (0, 0), (-1, 2), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 4.5),
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('ALIGN', (0, 3), (0, -1), 'LEFT'),
-        ('ALIGN', (1, 3), (1, -1), 'LEFT'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('SPAN', (0, 0), (-1, 0)),
-        ('SPAN', (0, 1), (-1, 1))
-    ]))
-    elements.append(u2_table)
+    for unit_name, unit_data in [("UNIT-1", data['unit1']), ("UNIT-2", data['unit2'])]:
+        u_header = [[unit_name]]
+        u_h_table = Table(u_header, colWidths=[page_width])
+        u_h_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), SLATE),
+            ('TEXTCOLOR', (0, 0), (-1, -1), WHITE),
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ]))
+        elements.append(u_h_table)
+        
+        u_data = [["Location", "Value"] + param_labels]
+        for loc in locations:
+            stats = unit_data.get(loc, {})
+            u_data.append([loc, "Avg"] + [str(stats.get(p, {}).get('avg') or '-') for p in params])
+            u_data.append(["", "Max"] + [str(stats.get(p, {}).get('max') or '-') for p in params])
+            u_data.append(["", "Min"] + [str(stats.get(p, {}).get('min') or '-') for p in params])
+        
+        u_col_widths = [page_width*0.14, page_width*0.06] + [page_width*0.08]*9
+        u_table = Table(u_data, colWidths=u_col_widths)
+        u_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), SLATE_LIGHT),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 6),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('ALIGN', (0, 1), (0, -1), 'LEFT'),
+            ('GRID', (0, 0), (-1, -1), 0.5, SLATE),
+            *[('BACKGROUND', (0, i), (-1, i), SLATE_LIGHT) for i in range(1, len(u_data), 6)]
+        ]))
+        elements.append(u_table)
+        elements.append(Spacer(1, 3*mm))
     
     elements.append(PageBreak())
     
-    # ==================== PAGE 2: COOLING + ANALYSIS ====================
+    # PAGE 2: COOLING + ANALYSIS
     elements.append(create_header())
-    elements.append(Spacer(1, 1*mm))
+    elements.append(Spacer(1, 2*mm))
     
-    # Cooling Tower Header
-    ct_header = [["DATE-WISE CHEMICAL TEST RESULT OF CW, CTMU AT 2x125 MW JSL CPP"]]
-    ct_header_table = Table(ct_header, colWidths=[page_width])
-    ct_header_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), YELLOW_HEADER),
+    # Cooling Tower
+    ct_header = [["COOLING TOWER ANALYSIS"]]
+    ct_h_table = Table(ct_header, colWidths=[page_width])
+    ct_h_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), SLATE),
+        ('TEXTCOLOR', (0, 0), (-1, -1), WHITE),
         ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 6),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black)
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
     ]))
-    elements.append(ct_header_table)
+    elements.append(ct_h_table)
     
-    # Cooling Tower Table
-    ct_data_table = [
-        ["Area :", "Value", "Temp Celcius", "Turbidity NTU", "pH", "P-alkanity CaCO3 ppm",
-         "MO CaCO3 ppm", "CaH CaCO3 ppm", "MgH CaCO3 ppm", "TH CaCO3 ppm", "Cl CaCO3 ppm",
-         "Cond µmhocm", "TDS ppm", "SiO2 ppm", "PO4 ppm", "COC"]
-    ]
+    ct_data_table = [["Area", "Value", "Temp", "Turb", "pH", "P-alk", "MO", "CaH", "MgH", 
+                      "TH", "Cl", "Cond", "TDS", "SiO2", "PO4", "COC"]]
     
-    ct_params_list = ["temperature", "turbidity", "pH", "p_alkanity", "mo_caco3", "cah_caco3",
-                      "mgh_caco3", "th_caco3", "ci_caco3", "conductivity", "tds", "sio2", "po4", "coc"]
+    ct_params_list = ["temperature", "turbidity", "pH", "p_alkanity", "mo_caco3", 
+                      "cah_caco3", "mgh_caco3", "th_caco3", "ci_caco3", "conductivity", 
+                      "tds", "sio2", "po4", "coc"]
     
-    for area in ["Circulating water", "CT Make Up Water"]:
-        stats = data['cooling_tower'].get(area.replace("water", "Water"), {})
-        ct_data_table.append([area, "Avg Value :"] + [str(stats.get(p, {}).get('avg') or '') for p in ct_params_list])
-        ct_data_table.append(["", "Max. Value :"] + [str(stats.get(p, {}).get('max') or '') for p in ct_params_list])
-        ct_data_table.append(["", "Min. Value :"] + [str(stats.get(p, {}).get('min') or '') for p in ct_params_list])
+    for area in ["Circulating Water", "CT Make Up Water"]:
+        stats = data['cooling_tower'].get(area, {})
+        ct_data_table.append([area, "Avg"] + [str(stats.get(p, {}).get('avg') or '-') for p in ct_params_list])
+        ct_data_table.append(["", "Max"] + [str(stats.get(p, {}).get('max') or '-') for p in ct_params_list])
+        ct_data_table.append(["", "Min"] + [str(stats.get(p, {}).get('min') or '-') for p in ct_params_list])
     
-    ct_col_widths = [page_width*0.11, page_width*0.09] + [page_width*0.057]*14
+    ct_col_widths = [page_width*0.12, page_width*0.06] + [page_width*0.0586]*14
     ct_table = Table(ct_data_table, colWidths=ct_col_widths)
     ct_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), GRAY_HEADER),
+        ('BACKGROUND', (0, 0), (-1, 0), SLATE_LIGHT),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 4),
+        ('FONTSIZE', (0, 0), (-1, -1), 5),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('ALIGN', (0, 1), (0, -1), 'LEFT'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black)
+        ('GRID', (0, 0), (-1, -1), 0.5, SLATE),
     ]))
     elements.append(ct_table)
-    elements.append(Spacer(1, 1*mm))
+    elements.append(Spacer(1, 2*mm))
     
-    # Proximate Analysis - Ensure EXACTLY 4 rows
-    prox_u1_list = data['analysis']['proximate_u1'][:4]
-    while len(prox_u1_list) < 4:
-        prox_u1_list.append({'shift': '', 'time': '', 'collection_point': '', 'moisture': '',
-                            'ash': '', 'vm': '', 'fc': '', 'gcv': '', 'remarks': ''})
+    # Proximate Analysis
+    prox_u1 = data['analysis']['proximate_u1'][:4]
+    while len(prox_u1) < 4:
+        prox_u1.append({'shift': '', 'time': '', 'collection_point': '', 'moisture': '', 
+                        'ash': '', 'vm': '', 'fc': '', 'gcv': '', 'remarks': ''})
     
-    prox_u2_list = data['analysis']['proximate_u2'][:4]
-    while len(prox_u2_list) < 4:
-        prox_u2_list.append({'shift': '', 'time': '', 'collection_point': '', 'moisture': '',
-                            'ash': '', 'vm': '', 'fc': '', 'gcv': '', 'remarks': ''})
+    prox_u2 = data['analysis']['proximate_u2'][:4]
+    while len(prox_u2) < 4:
+        prox_u2.append({'shift': '', 'time': '', 'collection_point': '', 'moisture': '', 
+                        'ash': '', 'vm': '', 'fc': '', 'gcv': '', 'remarks': ''})
     
-    # Proximate table
     prox_data = [
-        ["Sampling & Analysis", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
-        ["Unit # 1 Proximate Analysis Report", "", "", "", "", "", "", "", "",
-         "Unit # 2 Proximate Analysis Report", "", "", "", "", "", ""],
-        ["Shift", "Time", "Collection Point", "Moisture %", "Ash %", "Volatile Matter %",
-         "Fixed Carbon %", "GCV (KCAl/KG)", "Remarks", "Collection Point", "Moisture %",
-         "Ash %", "Volatile Matter %", "Fixed Carbon %", "GCV (KCAl/KG)", "Remarks"]
+        ["PROXIMATE ANALYSIS"],
+        ["Unit #1", "", "", "", "", "", "", "", "", "Unit #2", "", "", "", "", "", ""],
+        ["Shift", "Time", "Point", "Moist %", "Ash %", "VM %", "FC %", "GCV", "Rmks", 
+         "Point", "Moist %", "Ash %", "VM %", "FC %", "GCV", "Rmks"]
     ]
     
     for i in range(4):
-        u1, u2 = prox_u1_list[i], prox_u2_list[i]
+        u1, u2 = prox_u1[i], prox_u2[i]
         prox_data.append([
             u1.get('shift', ''), u1.get('time', ''), u1.get('collection_point', ''),
-            str(u1.get('moisture', '') or ''), str(u1.get('ash', '') or ''), str(u1.get('vm', '') or ''),
-            str(u1.get('fc', '') or ''), str(u1.get('gcv', '') or ''), (u1.get('remarks', '') or '')[:8],
-            u2.get('collection_point', ''), str(u2.get('moisture', '') or ''), str(u2.get('ash', '') or ''),
-            str(u2.get('vm', '') or ''), str(u2.get('fc', '') or ''), str(u2.get('gcv', '') or ''),
+            str(u1.get('moisture', '') or ''), str(u1.get('ash', '') or ''), 
+            str(u1.get('vm', '') or ''), str(u1.get('fc', '') or ''), 
+            str(u1.get('gcv', '') or ''), (u1.get('remarks', '') or '')[:8],
+            u2.get('collection_point', ''), str(u2.get('moisture', '') or ''), 
+            str(u2.get('ash', '') or ''), str(u2.get('vm', '') or ''), 
+            str(u2.get('fc', '') or ''), str(u2.get('gcv', '') or ''), 
             (u2.get('remarks', '') or '')[:8]
         ])
     
-    prox_data.append(["", "", "Avg Value :", "0.00", "0.00", "0.00", "0.00", "0.00", "",
-                     "Avg Value :", "0.00", "0.00", "0.00", "0.00", "0.00", ""])
-    
-    prox_col_widths = [page_width*0.055, page_width*0.055, page_width*0.09, page_width*0.065,
-                       page_width*0.055, page_width*0.08, page_width*0.07, page_width*0.08,
-                       page_width*0.06, page_width*0.09, page_width*0.065, page_width*0.055,
+    prox_col_widths = [page_width*0.055, page_width*0.055, page_width*0.09, 
+                       page_width*0.065, page_width*0.055, page_width*0.08, 
+                       page_width*0.07, page_width*0.08, page_width*0.06, 
+                       page_width*0.09, page_width*0.065, page_width*0.055, 
                        page_width*0.08, page_width*0.07, page_width*0.08, page_width*0.06]
     
     prox_table = Table(prox_data, colWidths=prox_col_widths)
     prox_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (15, 0), GRAY_HEADER),
-        ('BACKGROUND', (0, 1), (8, 1), YELLOW_HEADER),
-        ('BACKGROUND', (9, 1), (15, 1), YELLOW_HEADER),
-        ('BACKGROUND', (0, 2), (15, 2), GRAY_HEADER),
-        ('BACKGROUND', (0, -1), (15, -1), YELLOW_HEADER),
+        ('BACKGROUND', (0, 0), (-1, 0), SLATE),
+        ('TEXTCOLOR', (0, 0), (-1, 0), WHITE),
+        ('BACKGROUND', (0, 1), (8, 1), ORANGE),
+        ('BACKGROUND', (9, 1), (15, 1), ORANGE),
+        ('TEXTCOLOR', (0, 1), (-1, 1), WHITE),
+        ('BACKGROUND', (0, 2), (-1, 2), SLATE_LIGHT),
         ('FONTNAME', (0, 0), (-1, 2), 'Helvetica-Bold'),
         ('FONTSIZE', (0, 0), (-1, -1), 4),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-        ('SPAN', (0, 0), (15, 0)),
+        ('GRID', (0, 0), (-1, -1), 0.5, SLATE),
+        ('SPAN', (0, 0), (-1, 0)),
         ('SPAN', (0, 1), (8, 1)),
         ('SPAN', (9, 1), (15, 1))
     ]))
     elements.append(prox_table)
     elements.append(Spacer(1, 1*mm))
     
-    # Sieve + Combustible side by side - Ensure EXACTLY 10 rows
-    sieve_u1_list = data['analysis']['sieve_u1'][:10]
-    while len(sieve_u1_list) < 10:
-        sieve_u1_list.append({'shift': '', 'time': '', 'collection_point': '',
-                             'size_200': '', 'size_100': '', 'size_50': ''})
+    # Sieve + Combustible
+    sieve_u1 = data['analysis']['sieve_u1'][:10]
+    while len(sieve_u1) < 10:
+        sieve_u1.append({'shift': '', 'time': '', 'collection_point': '', 
+                         'size_200': '', 'size_100': '', 'size_50': ''})
     
-    sieve_u2_list = data['analysis']['sieve_u2'][:10]
-    while len(sieve_u2_list) < 10:
-        sieve_u2_list.append({'shift': '', 'time': '', 'collection_point': '',
-                             'size_200': '', 'size_100': '', 'size_50': ''})
+    sieve_u2 = data['analysis']['sieve_u2'][:10]
+    while len(sieve_u2) < 10:
+        sieve_u2.append({'shift': '', 'time': '', 'collection_point': '', 
+                         'size_200': '', 'size_100': '', 'size_50': ''})
     
     comb_list = data['analysis']['combustible'][:3]
     
-    # Create combined sieve + combustible table
     sieve_comb_data = [
-        ["Unit # 1 Sieve Analysis Report", "", "", "", "", "",
-         "Unit # 2 Sieve Analysis Report", "", "", "", "",
-         "Combustible Analysis Report", "", "", ""],
-        ["Shift", "Time", "Collection Point", "200 Mesh %", "100 Mesh %", "> 50 Mesh %",
-         "Shift", "Collection Point", "200 Mesh %", "100 Mesh %", "> 50 Mesh %",
-         "Parameter", "Unit # 1", "Unit # 2", "Station"]
+        ["SIEVE ANALYSIS - Unit #1", "", "", "", "", "", 
+         "SIEVE ANALYSIS - Unit #2", "", "", "", "", 
+         "COMBUSTIBLE ANALYSIS", "", "", ""],
+        ["Shift", "Time", "Point", "200M%", "100M%", ">50M%", 
+         "Shift", "Point", "200M%", "100M%", ">50M%", 
+         "Parameter", "U#1", "U#2", "Station"]
     ]
     
     for i in range(10):
-        s1 = sieve_u1_list[i]
-        s2 = sieve_u2_list[i]
+        s1, s2 = sieve_u1[i], sieve_u2[i]
         
-        # Combustible data for first 3 rows only
         if i < len(comb_list):
             c = comb_list[i]
-            param = "UBC % (Fly Ash) :" if c.get('bah') else "UBC % (ECO Ash):" if c.get('ah') else "UBC % (Bottom Ash):"
+            param = "UBC%(FlyAsh):" if c.get('bah') else "UBC%(ECOAsh):" if c.get('ah') else "UBC%(BotAsh):"
             val = c.get('bah') or c.get('ah') or c.get('esp') or ''
             comb_cells = [param, str(val) if val else '', '', c.get('station', '') or '']
         else:
@@ -648,124 +590,130 @@ async def generate_dm_report_pdf(report_date: date = Query(...), db: AsyncSessio
         sieve_comb_data.append([
             s1.get('shift', ''), s1.get('time', ''), s1.get('collection_point', ''),
             str(s1.get('size_200', '') or ''), str(s1.get('size_100', '') or ''),
-            str(s1.get('size_50', '') or ''), s2.get('shift', ''), s2.get('collection_point', ''),
-            str(s2.get('size_200', '') or ''), str(s2.get('size_100', '') or ''),
-            str(s2.get('size_50', '') or '')
+            str(s1.get('size_50', '') or ''), s2.get('shift', ''), 
+            s2.get('collection_point', ''), str(s2.get('size_200', '') or ''),
+            str(s2.get('size_100', '') or ''), str(s2.get('size_50', '') or '')
         ] + comb_cells)
     
-    sieve_comb_data.append(["Avg Value :", "", "", "0.00", "0.00", "0.00",
-                           "Avg Value :", "", "0.00", "0.00", "0.00",
-                           "Remarks:", "", "", ""])
-    
-    sieve_comb_col_widths = ([page_width*0.05, page_width*0.05, page_width*0.09, page_width*0.055,
-                             page_width*0.055, page_width*0.055, page_width*0.05, page_width*0.09,
-                             page_width*0.055, page_width*0.055, page_width*0.055] +
-                            [page_width*0.12, page_width*0.07, page_width*0.07, page_width*0.09])
+    sieve_comb_col_widths = [page_width*0.05, page_width*0.05, page_width*0.09, 
+                             page_width*0.055, page_width*0.055, page_width*0.055, 
+                             page_width*0.05, page_width*0.09, page_width*0.055, 
+                             page_width*0.055, page_width*0.055, page_width*0.12, 
+                             page_width*0.07, page_width*0.07, page_width*0.09]
     
     sieve_comb_table = Table(sieve_comb_data, colWidths=sieve_comb_col_widths)
     sieve_comb_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (5, 0), YELLOW_HEADER),
-        ('BACKGROUND', (6, 0), (10, 0), YELLOW_HEADER),
-        ('BACKGROUND', (11, 0), (14, 0), GRAY_HEADER),
-        ('BACKGROUND', (0, 1), (10, 1), GRAY_HEADER),
-        ('BACKGROUND', (11, 1), (14, 1), GRAY_HEADER),
-        ('BACKGROUND', (0, -1), (5, -1), YELLOW_HEADER),
-        ('BACKGROUND', (6, -1), (10, -1), YELLOW_HEADER),
+        ('BACKGROUND', (0, 0), (5, 0), ORANGE),
+        ('BACKGROUND', (6, 0), (10, 0), ORANGE),
+        ('BACKGROUND', (11, 0), (14, 0), SLATE),
+        ('TEXTCOLOR', (0, 0), (-1, 0), WHITE),
+        ('BACKGROUND', (0, 1), (-1, 1), SLATE_LIGHT),
         ('FONTNAME', (0, 0), (-1, 1), 'Helvetica-Bold'),
         ('FONTSIZE', (0, 0), (-1, -1), 4),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('ALIGN', (11, 2), (11, -1), 'LEFT'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+        ('GRID', (0, 0), (-1, -1), 0.5, SLATE),
         ('SPAN', (0, 0), (5, 0)),
         ('SPAN', (6, 0), (10, 0)),
-        ('SPAN', (11, 0), (14, 0)),
-        ('SPAN', (11, -1), (14, -1))
+        ('SPAN', (11, 0), (14, 0))
     ]))
     elements.append(sieve_comb_table)
     
     elements.append(PageBreak())
     
-    # ==================== PAGE 3: PRODUCTION + CHEMICAL + DESIGN ====================
+    # PAGE 3: PRODUCTION + CHEMICAL + DESIGN
     elements.append(create_header())
-    elements.append(Spacer(1, 1*mm))
+    elements.append(Spacer(1, 2*mm))
     
-    # Production Table
     prod = data['production']
     first_of_month = report_date.replace(day=1)
     
+    prod_header = [["PRODUCTION & CONSUMPTION REPORT"]]
+    prod_h_table = Table(prod_header, colWidths=[page_width])
+    prod_h_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), SLATE),
+        ('TEXTCOLOR', (0, 0), (-1, -1), WHITE),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+    ]))
+    elements.append(prod_h_table)
+    
     prod_data = [
-        ["", "DM Water Production and Consumption details (MT)", "", "", "", "",
-         "Storage Tank Level %", "", "DM Stock (MT)", "", "",
-         "Cumulative DM Water Report", "", "", ""],
-        ["", "", "", "", "", "", "", "", "", "", "",
-         f"From {first_of_month.month}/{first_of_month.day}/{first_of_month.year} to {report_date.month}/{report_date.day}/{report_date.year}", "", "", ""],
-        ["Shift", "Produced (T)", "Cons. 2x125 MW", "Cons.14 MW", "Others/ COBP", "Total Cons",
-         "Tank 1", "Tank 2", "Tank 1", "Tank 2", "Total", "", "Day (MT)", "Month (MT)", "Year (MT)"]
+        ["Shift", "Prod(T)", "Cons 2x125", "Cons 14MW", "COBP", "Total", 
+         "T1%", "T2%", "T1(MT)", "T2(MT)", "Tot(MT)", "", "Day", "Month", "Year"]
     ]
     
     for shift in ["A", "B", "C"]:
         s = prod['shifts'][shift]
-        label = "Prod." if shift == "A" else "Cons." if shift == "B" else "2X125 MW"
+        label = "Prod." if shift == "A" else "Cons." if shift == "B" else "2X125MW"
         day = prod['cumulative']['day_prod'] if shift == "A" else prod['cumulative']['day_cons'] if shift == "B" else prod['cumulative']['day_2x125']
         month = prod['cumulative']['month_prod'] if shift == "A" else prod['cumulative']['month_cons'] if shift == "B" else prod['cumulative']['month_2x125']
         year = prod['cumulative']['year_prod'] if shift == "A" else prod['cumulative']['year_cons'] if shift == "B" else prod['cumulative']['year_2x125']
         
         prod_data.append([
-            shift, str(s['produced'] or 0), str(s['cons_2x125'] or 0), str(s['cons_14mw'] or 0),
-            str(s['cons_cobp'] or 0), str(s['total'] or 0), '', '', '', '', '',
-            label, str(day), str(month), str(year)
+            shift, str(s['produced'] or 0), str(s['cons_2x125'] or 0), 
+            str(s['cons_14mw'] or 0), str(s['cons_cobp'] or 0), str(s['total'] or 0),
+            '', '', '', '', '', label, str(day), str(month), str(year)
         ])
     
     prod_data.append([
-        "Day Total :", str(prod['day_total']['produced'] or 0), str(prod['day_total']['cons_2x125'] or 0),
-        str(prod['day_total']['cons_14mw'] or 0), str(prod['day_total']['cons_cobp'] or 0),
-        str(prod['day_total']['total'] or 0), '', '', '', '', '',
-        "14 MW", str(prod['cumulative']['day_14mw']), str(prod['cumulative']['month_14mw']),
-        str(prod['cumulative']['year_14mw'])
+        "Total", str(prod['day_total']['produced'] or 0), 
+        str(prod['day_total']['cons_2x125'] or 0), str(prod['day_total']['cons_14mw'] or 0),
+        str(prod['day_total']['cons_cobp'] or 0), str(prod['day_total']['total'] or 0),
+        '', '', '', '', '', "14MW", str(prod['cumulative']['day_14mw']),
+        str(prod['cumulative']['month_14mw']), str(prod['cumulative']['year_14mw'])
     ])
     
     prod_data.append([
-        '', '', '', '', '', '', '', '', '', '', '',
-        "COBP", str(prod['cumulative']['day_cobp']), str(prod['cumulative']['month_cobp']),
+        '', '', '', '', '', '', '', '', '', '', '', "COBP",
+        str(prod['cumulative']['day_cobp']), str(prod['cumulative']['month_cobp']),
         str(prod['cumulative']['year_cobp'])
     ])
     
-    prod_col_widths = [page_width*0.065, page_width*0.075, page_width*0.075, page_width*0.065,
-                      page_width*0.07, page_width*0.065, page_width*0.055, page_width*0.055,
-                      page_width*0.055, page_width*0.055, page_width*0.055, page_width*0.075,
-                      page_width*0.065, page_width*0.075, page_width*0.065]
+    prod_col_widths = [page_width*0.06, page_width*0.07, page_width*0.07, 
+                       page_width*0.07, page_width*0.06, page_width*0.06, 
+                       page_width*0.05, page_width*0.05, page_width*0.06, 
+                       page_width*0.06, page_width*0.06, page_width*0.07, 
+                       page_width*0.07, page_width*0.08, page_width*0.07]
     
     prod_table = Table(prod_data, colWidths=prod_col_widths)
     prod_table.setStyle(TableStyle([
-        ('BACKGROUND', (1, 0), (5, 0), YELLOW_HEADER),
-        ('BACKGROUND', (6, 0), (7, 0), YELLOW_HEADER),
-        ('BACKGROUND', (8, 0), (10, 0), YELLOW_HEADER),
-        ('BACKGROUND', (11, 0), (14, 0), YELLOW_HEADER),
-        ('BACKGROUND', (0, 2), (14, 2), GRAY_HEADER),
-        ('FONTNAME', (0, 0), (-1, 2), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 4.5),
+        ('BACKGROUND', (0, 0), (-1, 0), SLATE_LIGHT),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 5),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-        ('SPAN', (0, 0), (0, 2)),
-        ('SPAN', (1, 0), (5, 0)),
-        ('SPAN', (6, 0), (7, 0)),
-        ('SPAN', (8, 0), (10, 0)),
-        ('SPAN', (11, 0), (14, 1))
+        ('GRID', (0, 0), (-1, -1), 0.5, SLATE),
     ]))
     elements.append(prod_table)
-    elements.append(Spacer(1, 1*mm))
+    elements.append(Spacer(1, 2*mm))
     
-    # Chemical Inventory Table
+    # Chemical Inventory
     chem = data['chemical']
+    chem_header = [["CHEMICAL INVENTORY"]]
+    chem_h_table = Table(chem_header, colWidths=[page_width])
+    chem_h_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), SLATE),
+        ('TEXTCOLOR', (0, 0), (-1, -1), WHITE),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+    ]))
+    elements.append(chem_h_table)
+    
     chem_data = [
-        ["", "For DM PLANT", "", "For Boiler", "", "", "", "", "",
-         "For Cooling Tower", "", "", "", ""],
-        ["", "HCL", "NaOH", "TSP", "Ammonia", "Hydrazine", "H2SO4", "Hypo",
-         "Organo Phosphate", "SHMP", "TER Polymer", "Zinc Chloride", "BD-EOPO", "Remarks"]
+        ["", "DM PLANT", "", "BOILER", "", "", "", "", "", 
+         "COOLING TOWER", "", "", "", ""],
+        ["", "HCL", "NaOH", "TSP", "NH3", "N2H4", "H2SO4", "Hypo", "OrgPO4", 
+         "SHMP", "TER", "ZnCl2", "BDEOPO", "Rmks"]
     ]
     
     for type_name in ["initial", "received", "consumed", "final"]:
-        label = "Initial Stock" if type_name == "initial" else "Received" if type_name == "received" else "Consumed" if type_name == "consumed" else "Final Stock"
+        label = "Init" if type_name == "initial" else "Rcvd" if type_name == "received" else "Cons" if type_name == "consumed" else "Final"
         chem_data.append([
             label,
             str(chem['dm_plant']['HCL'].get(type_name, 0)),
@@ -783,34 +731,48 @@ async def generate_dm_report_pdf(report_date: date = Query(...), db: AsyncSessio
             ''
         ])
     
-    chem_col_widths = [page_width*0.095] + [page_width*0.07]*13
+    chem_col_widths = [page_width*0.07] + [page_width*0.07]*13
     chem_table = Table(chem_data, colWidths=chem_col_widths)
     chem_table.setStyle(TableStyle([
-        ('BACKGROUND', (1, 0), (2, 0), GRAY_HEADER),
-        ('BACKGROUND', (3, 0), (8, 0), GRAY_HEADER),
-        ('BACKGROUND', (9, 0), (12, 0), GRAY_HEADER),
-        ('BACKGROUND', (0, 1), (13, 1), GRAY_HEADER),
+        ('BACKGROUND', (1, 0), (2, 0), ORANGE),
+        ('BACKGROUND', (3, 0), (8, 0), ORANGE),
+        ('BACKGROUND', (9, 0), (12, 0), ORANGE),
+        ('TEXTCOLOR', (1, 0), (12, 0), WHITE),
+        ('BACKGROUND', (0, 1), (-1, 1), SLATE_LIGHT),
         ('FONTNAME', (0, 0), (-1, 1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 4.5),
+        ('FONTSIZE', (0, 0), (-1, -1), 5),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+        ('GRID', (0, 0), (-1, -1), 0.5, SLATE),
         ('SPAN', (1, 0), (2, 0)),
         ('SPAN', (3, 0), (8, 0)),
         ('SPAN', (9, 0), (12, 0))
     ]))
     elements.append(chem_table)
-    elements.append(Spacer(1, 1*mm))
+    elements.append(Spacer(1, 2*mm))
     
-    # Design Parameters - 2 column layout
+    # Design Parameters (2-column layout)
+    design_header = [["DESIGN PARAMETERS"]]
+    design_h_table = Table(design_header, colWidths=[page_width])
+    design_h_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), SLATE),
+        ('TEXTCOLOR', (0, 0), (-1, -1), WHITE),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+    ]))
+    elements.append(design_h_table)
+    
     design_data = [
-        ["Sample Point", "Parameter", "Min Value", "Max Value", "U O M",
-         "Sample Point", "Parameter", "Min Value", "Max Value", "U O M"]
+        ["Location", "Parameter", "Min", "Max", "Unit", 
+         "Location", "Parameter", "Min", "Max", "Unit"]
     ]
     
     all_design = []
     for loc, params_dict in DESIGN_PARAMS.items():
         for param, vals in params_dict.items():
-            unit = "micromhos-cm" if param == "conductivity" else "" if param == "ph" else "ppm"
+            unit = "µS/cm" if param == "conductivity" else "" if param == "ph" else "ppm"
             all_design.append([loc, param, str(vals['min']), str(vals['max']), unit])
     
     mid = (len(all_design) + 1) // 2
@@ -819,20 +781,20 @@ async def generate_dm_report_pdf(report_date: date = Query(...), db: AsyncSessio
         right = all_design[i + mid] if (i + mid) < len(all_design) else ["", "", "", "", ""]
         design_data.append(left + right)
     
-    design_col_widths = [page_width*0.14, page_width*0.11, page_width*0.08, page_width*0.08, page_width*0.09] * 2
+    design_col_widths = [page_width*0.14, page_width*0.11, page_width*0.08, 
+                         page_width*0.08, page_width*0.09] * 2
     design_table = Table(design_data, colWidths=design_col_widths)
     design_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (9, 0), GRAY_HEADER),
+        ('BACKGROUND', (0, 0), (-1, 0), SLATE_LIGHT),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 4),
+        ('FONTSIZE', (0, 0), (-1, -1), 5),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('ALIGN', (0, 1), (0, -1), 'LEFT'),
         ('ALIGN', (5, 1), (5, -1), 'LEFT'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black)
+        ('GRID', (0, 0), (-1, -1), 0.5, SLATE),
     ]))
     elements.append(design_table)
     
-    # Build PDF
     doc.build(elements)
     buffer.seek(0)
     

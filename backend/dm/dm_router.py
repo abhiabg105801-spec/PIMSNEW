@@ -115,7 +115,7 @@ async def dm_last(module: str, db: AsyncSession = Depends(get_db)):
 
 
 # ---------------------------------------------------
-# PDF EXPORT - PARAMETERS AS COLUMNS, STATS AS ROWS
+# PDF EXPORT - CORRECTED VERSION
 # ---------------------------------------------------
 @router.get("/export-pdf")
 async def export_pdf(
@@ -125,13 +125,19 @@ async def export_pdf(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Generate PDF with:
-    1. Daily tables: Parameters as COLUMNS, Location as rows
-       - Raw data rows
-       - Statistics rows (Avg/Min/Max) at bottom of same table
-    2. Overall statistics: Separate table for EACH location
-       - Parameters as ROWS
-       - Avg/Min/Max as COLUMNS
+    FILTERING LOGIC:
+    
+    1. COOLING TOWER (chemical_coolingtower):
+       - Filter by broad_area: "Circulating Water", "CT Make Up Water"
+       - Shows location-based tables
+    
+    2. CHEMICAL MATRIX (chemical_matrix):
+       - Filter by broad_area: "Unit-1", "Unit-2"
+       - Separate table per location WITH raw data + stats
+    
+    3. OTHER MODULES (proximate, sieve, combustible):
+       - Filter by broad_area: "Unit-1", "Unit-2"
+       - Sample-based tables (NO location grouping)
     """
     
     start_date = datetime.strptime(start, "%Y-%m-%d").date()
@@ -143,8 +149,9 @@ async def export_pdf(
     if not rows:
         raise HTTPException(404, "No data found for the selected date range")
     
-    # Check if this is chemical matrix module
-    is_chemical_matrix = module in ['chemical_matrix', 'chemical_coolingtower']
+    # Check module type
+    is_chemical_matrix = module == 'chemical_matrix'
+    is_cooling_tower = module == 'chemical_coolingtower'
     
     # Organize data by date
     data_by_date = defaultdict(list)
@@ -173,6 +180,12 @@ async def export_pdf(
     
     page_width = landscape(A4)[0] - 10*mm
     
+    # Determine filter categories based on module
+    if is_cooling_tower:
+        filter_categories = ['Circulating Water', 'CT Make Up Water']
+    else:
+        filter_categories = ['Unit-1', 'Unit-2']
+    
     # Process each day
     sorted_dates = sorted(data_by_date.keys())
     
@@ -180,61 +193,191 @@ async def export_pdf(
         day_rows = data_by_date[date_str]
         
         # Date header
-        date_header = Paragraph(f"<b>Date: {date_str}</b>", styles['Heading2'])
+        date_header = Paragraph(f"<b>Date: {date_str}</b>", styles['Heading1'])
         elements.append(date_header)
-        elements.append(Spacer(1, 2*mm))
+        elements.append(Spacer(1, 3*mm))
         
-        if is_chemical_matrix:
-            # ========================================
-            # CHEMICAL MATRIX - PARAMETERS AS COLUMNS
-            # ========================================
-            # Pivot: Group by location, then by sample
-            location_data = defaultdict(lambda: defaultdict(lambda: defaultdict(dict)))
+        # Process each filter category
+        for category in filter_categories:
+            # Filter rows by broad_area
+            filtered_rows = [r for r in day_rows if r.broad_area == category]
             
-            all_params = set()
-            all_locations = set()
+            if not filtered_rows:
+                continue
             
-            for r in day_rows:
-                if r.location:
-                    all_locations.add(r.location)
+            # Category subheader
+            category_header = Paragraph(f"<b>{category}</b>", styles['Heading2'])
+            elements.append(category_header)
+            elements.append(Spacer(1, 2*mm))
+            
+            # ========================================
+            # CHEMICAL MATRIX: LOCATION-BASED TABLES
+            # ========================================
+            if is_chemical_matrix or is_cooling_tower:
+                # Group by location
+                location_groups = defaultdict(list)
+                all_params = set()
+                
+                for r in filtered_rows:
+                    location_groups[r.location or 'Unknown'].append(r)
                     all_params.add(r.parameter)
-                    # location_data[location][sample_no][parameter] = value
-                    location_data[r.location][r.sample_no][r.parameter] = r.value
-                    # Store time and shift
-                    if 'time' not in location_data[r.location][r.sample_no]:
-                        location_data[r.location][r.sample_no]['time'] = r.time.strftime('%H:%M') if r.time else ''
-                        location_data[r.location][r.sample_no]['shift'] = r.shift or '-'
-            
-            all_params = sorted(list(all_params))
-            all_locations = sorted(list(all_locations))
-            
-            # Build table: PARAMETERS AS COLUMNS
-            # Header: Sample | Time | Shift | Location | pH | Conductivity | N2H4 | ...
-            table_data = []
-            
-            # Header row
-            header = ['Sample No', 'Time', 'Shift', 'Location'] + all_params
-            table_data.append(header)
-            
-            # Collect all values for statistics
-            param_stats = defaultdict(list)
-            
-            # Data rows - one row per location per sample
-            for loc in all_locations:
-                samples = location_data[loc]
-                for sample_no in sorted(samples.keys()):
-                    sample_data = samples[sample_no]
+                
+                all_params = sorted(list(all_params))
+                
+                # Create separate table for each location
+                for location in sorted(location_groups.keys()):
+                    loc_rows = location_groups[location]
                     
-                    row = [
-                        sample_no,
-                        sample_data.get('time', ''),
-                        sample_data.get('shift', '-'),
-                        loc
-                    ]
+                    # Location sub-header
+                    if is_chemical_matrix:
+                        loc_header = Paragraph(f"<b>{location}</b>", styles['Heading3'])
+                        elements.append(loc_header)
+                        elements.append(Spacer(1, 1*mm))
                     
-                    # Add parameter values
+                    # Build table for this location
+                    # Group by sample
+                    sample_data = defaultdict(lambda: {'time': '', 'shift': '', 'params': {}})
+                    
+                    for r in loc_rows:
+                        if r.sample_no not in sample_data:
+                            sample_data[r.sample_no]['time'] = r.time.strftime('%H:%M') if r.time else ''
+                            sample_data[r.sample_no]['shift'] = r.shift or '-'
+                        sample_data[r.sample_no]['params'][r.parameter] = r.value
+                    
+                    # Build table
+                    table_data = []
+                    
+                    if is_chemical_matrix:
+                        # Chemical matrix: Sample | Time | Shift | params...
+                        header = ['Sample No', 'Time', 'Shift'] + all_params
+                    else:
+                        # Cooling tower: Sample | Time | Shift | Location | params...
+                        header = ['Sample No', 'Time', 'Shift', 'Location'] + all_params
+                    
+                    table_data.append(header)
+                    
+                    # Collect stats
+                    param_stats = defaultdict(list)
+                    
+                    # Data rows
+                    for sample_no in sorted(sample_data.keys()):
+                        sd = sample_data[sample_no]
+                        
+                        if is_chemical_matrix:
+                            row = [sample_no, sd['time'], sd['shift']]
+                        else:
+                            row = [sample_no, sd['time'], sd['shift'], location]
+                        
+                        for param in all_params:
+                            val = sd['params'].get(param)
+                            if val is not None:
+                                row.append(f"{val:.2f}")
+                                param_stats[param].append(float(val))
+                            else:
+                                row.append('-')
+                        
+                        table_data.append(row)
+                    
+                    # Add stats rows IN SAME TABLE
+                    if is_chemical_matrix:
+                        avg_row = ['AVERAGE', '', '']
+                        min_row = ['MINIMUM', '', '']
+                        max_row = ['MAXIMUM', '', '']
+                    else:
+                        avg_row = ['AVERAGE', '', '', '']
+                        min_row = ['MINIMUM', '', '', '']
+                        max_row = ['MAXIMUM', '', '', '']
+                    
                     for param in all_params:
-                        val = sample_data.get(param)
+                        values = param_stats[param]
+                        if values:
+                            avg_row.append(f"{sum(values)/len(values):.2f}")
+                            min_row.append(f"{min(values):.2f}")
+                            max_row.append(f"{max(values):.2f}")
+                        else:
+                            avg_row.append('-')
+                            min_row.append('-')
+                            max_row.append('-')
+                    
+                    table_data.extend([avg_row, min_row, max_row])
+                    
+                    # Column widths
+                    if is_chemical_matrix:
+                        fixed_cols = 3
+                    else:
+                        fixed_cols = 4
+                    
+                    fixed_width = page_width * 0.08
+                    param_width = (page_width * (1 - 0.08 * fixed_cols)) / len(all_params) if all_params else 50
+                    col_widths = [fixed_width] * fixed_cols + [param_width] * len(all_params)
+                    
+                    # Create table
+                    num_data_rows = len(table_data) - 4  # Excluding header and 3 stat rows
+                    
+                    loc_table = Table(table_data, colWidths=col_widths)
+                    loc_table.setStyle(TableStyle([
+                        # Header
+                        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f97316')),
+                        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                        ('FONTSIZE', (0, 0), (-1, 0), 7),
+                        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+                        
+                        # Data rows
+                        ('FONTSIZE', (0, 1), (-1, num_data_rows), 6),
+                        ('ALIGN', (0, 1), (fixed_cols - 1, num_data_rows), 'LEFT'),
+                        ('ALIGN', (fixed_cols, 1), (-1, num_data_rows), 'CENTER'),
+                        
+                        # Stats rows
+                        ('BACKGROUND', (0, num_data_rows + 1), (-1, -1), colors.HexColor('#fef3c7')),
+                        ('FONTNAME', (0, num_data_rows + 1), (0, -1), 'Helvetica-Bold'),
+                        ('FONTSIZE', (0, num_data_rows + 1), (-1, -1), 7),
+                        ('ALIGN', (0, num_data_rows + 1), (0, -1), 'LEFT'),
+                        ('ALIGN', (1, num_data_rows + 1), (-1, -1), 'CENTER'),
+                        
+                        # Grid
+                        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+                        
+                        # Alternating data rows
+                        *[('BACKGROUND', (0, i), (-1, i), colors.HexColor('#f9fafb')) 
+                          for i in range(2, num_data_rows + 1, 2)]
+                    ]))
+                    
+                    elements.append(loc_table)
+                    elements.append(Spacer(1, 3*mm))
+            
+            # ========================================
+            # OTHER MODULES: SAMPLE-BASED TABLE
+            # ========================================
+            else:
+                # Build sample-based table (NO location grouping)
+                sample_data = defaultdict(lambda: {'time': '', 'shift': '', 'params': {}})
+                all_params = set()
+                
+                for r in filtered_rows:
+                    all_params.add(r.parameter)
+                    if r.sample_no not in sample_data:
+                        sample_data[r.sample_no]['time'] = r.time.strftime('%H:%M') if r.time else ''
+                        sample_data[r.sample_no]['shift'] = r.shift or '-'
+                    sample_data[r.sample_no]['params'][r.parameter] = r.value
+                
+                all_params = sorted(list(all_params))
+                
+                # Build table
+                table_data = []
+                header = ['Sample No', 'Time', 'Shift'] + all_params
+                table_data.append(header)
+                
+                # Collect stats
+                param_stats = defaultdict(list)
+                
+                # Data rows
+                for sample_no in sorted(sample_data.keys()):
+                    sd = sample_data[sample_no]
+                    row = [sample_no, sd['time'], sd['shift']]
+                    
+                    for param in all_params:
+                        val = sd['params'].get(param)
                         if val is not None:
                             row.append(f"{val:.2f}")
                             param_stats[param].append(float(val))
@@ -242,193 +385,60 @@ async def export_pdf(
                             row.append('-')
                     
                     table_data.append(row)
-            
-            # ========================================
-            # ADD STATISTICS ROWS AT BOTTOM
-            # ========================================
-            # Average row
-            avg_row = ['AVERAGE', '', '', '']
-            for param in all_params:
-                values = param_stats[param]
-                if values:
-                    avg_row.append(f"{sum(values)/len(values):.2f}")
-                else:
-                    avg_row.append('-')
-            table_data.append(avg_row)
-            
-            # Minimum row
-            min_row = ['MINIMUM', '', '', '']
-            for param in all_params:
-                values = param_stats[param]
-                if values:
-                    min_row.append(f"{min(values):.2f}")
-                else:
-                    min_row.append('-')
-            table_data.append(min_row)
-            
-            # Maximum row
-            max_row = ['MAXIMUM', '', '', '']
-            for param in all_params:
-                values = param_stats[param]
-                if values:
-                    max_row.append(f"{max(values):.2f}")
-                else:
-                    max_row.append('-')
-            table_data.append(max_row)
-            
-            # Calculate column widths
-            fixed_cols = 4  # Sample, Time, Shift, Location
-            param_cols = len(all_params)
-            
-            fixed_width = page_width * 0.08
-            param_width = (page_width * 0.68) / param_cols if param_cols else 50
-            
-            col_widths = [fixed_width] * fixed_cols + [param_width] * param_cols
-            
-            # Create table
-            daily_table = Table(table_data, colWidths=col_widths)
-            
-            # Calculate number of data rows (excluding header and stats)
-            num_data_rows = len(table_data) - 4  # Total - header - 3 stat rows
-            
-            daily_table.setStyle(TableStyle([
-                # Header styling
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f97316')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 7),
-                ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-                
-                # Data rows
-                ('FONTSIZE', (0, 1), (-1, num_data_rows), 6),
-                ('ALIGN', (0, 1), (3, num_data_rows), 'LEFT'),
-                ('ALIGN', (4, 1), (-1, num_data_rows), 'CENTER'),
-                
-                # Statistics rows styling
-                ('BACKGROUND', (0, num_data_rows + 1), (-1, -1), colors.HexColor('#fef3c7')),
-                ('FONTNAME', (0, num_data_rows + 1), (0, -1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, num_data_rows + 1), (-1, -1), 7),
-                ('ALIGN', (0, num_data_rows + 1), (0, -1), 'LEFT'),
-                ('ALIGN', (1, num_data_rows + 1), (-1, -1), 'CENTER'),
-                
-                # Grid
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                
-                # Alternating data row colors
-                *[('BACKGROUND', (0, i), (-1, i), colors.HexColor('#f9fafb')) 
-                  for i in range(2, num_data_rows + 1, 2)]
-            ]))
-            
-            elements.append(daily_table)
-            
-        else:
-            # ========================================
-            # STANDARD MODULES - PARAMETERS AS COLUMNS
-            # ========================================
-            sample_map = {}
-            all_params = set()
-            
-            for r in day_rows:
-                if r.sample_no not in sample_map:
-                    sample_map[r.sample_no] = {
-                        'sample_no': r.sample_no,
-                        'time': r.time.strftime('%H:%M') if r.time else '',
-                        'shift': r.shift or '-',
-                        'params': {}
-                    }
-                
-                sample_map[r.sample_no]['params'][r.parameter] = r.value
-                all_params.add(r.parameter)
-            
-            all_params = sorted(list(all_params))
-            
-            # Build table
-            table_data = []
-            
-            # Header
-            header = ['Sample No', 'Time', 'Shift'] + all_params
-            table_data.append(header)
-            
-            # Collect values for stats
-            param_stats = defaultdict(list)
-            
-            # Data rows
-            for sample_no in sorted(sample_map.keys()):
-                sd = sample_map[sample_no]
-                row = [sample_no, sd['time'], sd['shift']]
-                
-                for param in all_params:
-                    val = sd['params'].get(param)
-                    if val is not None:
-                        row.append(f"{val:.2f}")
-                        param_stats[param].append(float(val))
-                    else:
-                        row.append('-')
-                
-                table_data.append(row)
-            
-            # Statistics rows
-            avg_row = ['AVERAGE', '', '']
-            min_row = ['MINIMUM', '', '']
-            max_row = ['MAXIMUM', '', '']
-            
-            for param in all_params:
-                values = param_stats[param]
-                if values:
-                    avg_row.append(f"{sum(values)/len(values):.2f}")
-                    min_row.append(f"{min(values):.2f}")
-                    max_row.append(f"{max(values):.2f}")
-                else:
-                    avg_row.append('-')
-                    min_row.append('-')
-                    max_row.append('-')
-            
-            table_data.extend([avg_row, min_row, max_row])
-            
-            # Column widths
-            fixed_width = page_width * 0.08
-            param_width = (page_width * 0.76) / len(all_params) if all_params else 50
-            
-            col_widths = [fixed_width, fixed_width, fixed_width] + [param_width] * len(all_params)
-            
-            # Create table
-            num_data_rows = len(table_data) - 4
-            
-            daily_table = Table(table_data, colWidths=col_widths)
-            daily_table.setStyle(TableStyle([
-                # Header
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f97316')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 7),
-                ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-                
-                # Data rows
-                ('FONTSIZE', (0, 1), (-1, num_data_rows), 6),
-                ('ALIGN', (0, 1), (2, num_data_rows), 'LEFT'),
-                ('ALIGN', (3, 1), (-1, num_data_rows), 'CENTER'),
                 
                 # Stats rows
-                ('BACKGROUND', (0, num_data_rows + 1), (-1, -1), colors.HexColor('#fef3c7')),
-                ('FONTNAME', (0, num_data_rows + 1), (0, -1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, num_data_rows + 1), (-1, -1), 7),
-                ('ALIGN', (0, num_data_rows + 1), (0, -1), 'LEFT'),
-                ('ALIGN', (1, num_data_rows + 1), (-1, -1), 'CENTER'),
+                avg_row = ['AVERAGE', '', '']
+                min_row = ['MINIMUM', '', '']
+                max_row = ['MAXIMUM', '', '']
                 
-                # Grid
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+                for param in all_params:
+                    values = param_stats[param]
+                    if values:
+                        avg_row.append(f"{sum(values)/len(values):.2f}")
+                        min_row.append(f"{min(values):.2f}")
+                        max_row.append(f"{max(values):.2f}")
+                    else:
+                        avg_row.append('-')
+                        min_row.append('-')
+                        max_row.append('-')
                 
-                # Alternating rows
-                *[('BACKGROUND', (0, i), (-1, i), colors.HexColor('#f9fafb')) 
-                  for i in range(2, num_data_rows + 1, 2)]
-            ]))
+                table_data.extend([avg_row, min_row, max_row])
+                
+                # Column widths
+                fixed_width = page_width * 0.08
+                param_width = (page_width * 0.76) / len(all_params) if all_params else 50
+                col_widths = [fixed_width, fixed_width, fixed_width] + [param_width] * len(all_params)
+                
+                # Create table
+                num_data_rows = len(table_data) - 4
+                
+                daily_table = Table(table_data, colWidths=col_widths)
+                daily_table.setStyle(TableStyle([
+                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f97316')),
+                    ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                    ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                    ('FONTSIZE', (0, 0), (-1, 0), 7),
+                    ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+                    ('FONTSIZE', (0, 1), (-1, num_data_rows), 6),
+                    ('ALIGN', (0, 1), (2, num_data_rows), 'LEFT'),
+                    ('ALIGN', (3, 1), (-1, num_data_rows), 'CENTER'),
+                    ('BACKGROUND', (0, num_data_rows + 1), (-1, -1), colors.HexColor('#fef3c7')),
+                    ('FONTNAME', (0, num_data_rows + 1), (0, -1), 'Helvetica-Bold'),
+                    ('FONTSIZE', (0, num_data_rows + 1), (-1, -1), 7),
+                    ('ALIGN', (0, num_data_rows + 1), (0, -1), 'LEFT'),
+                    ('ALIGN', (1, num_data_rows + 1), (-1, -1), 'CENTER'),
+                    ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+                    *[('BACKGROUND', (0, i), (-1, i), colors.HexColor('#f9fafb')) 
+                      for i in range(2, num_data_rows + 1, 2)]
+                ]))
+                
+                elements.append(daily_table)
             
-            elements.append(daily_table)
-        
-        elements.append(Spacer(1, 5*mm))
+            elements.append(Spacer(1, 4*mm))
     
-    # ========================================
+     # ========================================
     # OVERALL STATISTICS - LAST PAGE
+    # SEPARATE TABLE FOR EACH CATEGORY (Unit-1/Unit-2 OR Circulating Water/CT Make Up Water)
     # ========================================
     elements.append(PageBreak())
     
@@ -436,107 +446,151 @@ async def export_pdf(
     elements.append(overall_title)
     elements.append(Spacer(1, 3*mm))
     
-    if is_chemical_matrix:
-        # ========================================
-        # CHEMICAL MATRIX: SEPARATE TABLE PER LOCATION
-        # Parameters as ROWS, Avg/Min/Max as COLUMNS
-        # ========================================
-        overall_stats = defaultdict(lambda: defaultdict(list))
+    # Process each category separately (Unit-1, Unit-2 OR Circulating Water, CT Make Up Water)
+    for category in filter_categories:
+        category_rows = [r for r in rows if r.broad_area == category]
         
-        for r in rows:
-            if r.location and r.value is not None:
-                overall_stats[r.location][r.parameter].append(float(r.value))
+        if not category_rows:
+            continue
         
-        all_locations = sorted(list(overall_stats.keys()))
+        # Category header
+        category_header = Paragraph(f"<b>{category}</b>", styles['Heading2'])
+        elements.append(category_header)
+        elements.append(Spacer(1, 2*mm))
         
-        # Create one table per location
-        for loc in all_locations:
-            # Location header
-            loc_header = Paragraph(f"<b>Location: {loc}</b>", styles['Heading2'])
-            elements.append(loc_header)
-            elements.append(Spacer(1, 2*mm))
-            
-            param_data = overall_stats[loc]
-            
-            # Build table: Parameters as ROWS
-            loc_table_data = [['Parameter', 'Average', 'Minimum', 'Maximum', 'Count']]
-            
-            for param in sorted(param_data.keys()):
-                values = param_data[param]
-                if values:
-                    loc_table_data.append([
-                        param,
-                        f"{sum(values)/len(values):.2f}",
-                        f"{min(values):.2f}",
-                        f"{max(values):.2f}",
-                        str(len(values))
-                    ])
-            
-            # Column widths
-            loc_col_widths = [
-                page_width * 0.40,
-                page_width * 0.15,
-                page_width * 0.15,
-                page_width * 0.15,
-                page_width * 0.15
-            ]
-            
-            loc_table = Table(loc_table_data, colWidths=loc_col_widths)
-            loc_table.setStyle(TableStyle([
-                # Header
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2563eb')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 9),
-                ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-                
-                # Data
-                ('FONTSIZE', (0, 1), (-1, -1), 8),
-                ('ALIGN', (0, 1), (0, -1), 'LEFT'),
-                ('ALIGN', (1, 1), (-1, -1), 'CENTER'),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                
-                # Alternating rows
-                *[('BACKGROUND', (0, i), (-1, i), colors.HexColor('#dbeafe')) 
-                  for i in range(1, len(loc_table_data), 2)]
-            ]))
-            
-            elements.append(loc_table)
-            elements.append(Spacer(1, 4*mm))
+        # Collect data: location -> parameter -> values
+        location_param_data = defaultdict(lambda: defaultdict(list))
         
-    else:
-        # ========================================
-        # STANDARD MODULES: SINGLE TABLE
-        # Parameters as ROWS
-        # ========================================
-        overall_param_values = defaultdict(list)
-        
-        for r in rows:
+        for r in category_rows:
+            # Use location if available, otherwise use a default key
+            loc_key = r.location if r.location else 'All Data'
             if r.value is not None:
-                overall_param_values[r.parameter].append(float(r.value))
+                location_param_data[loc_key][r.parameter].append(float(r.value))
         
-        overall_rows = [['Parameter', 'Average', 'Minimum', 'Maximum', 'Count']]
+        all_locations = sorted(list(location_param_data.keys()))
+        all_params = set()
+        for param_dict in location_param_data.values():
+            all_params.update(param_dict.keys())
+        all_params = sorted(list(all_params))
         
-        for param in sorted(overall_param_values.keys()):
-            values = overall_param_values[param]
-            if values:
-                overall_rows.append([
-                    param,
-                    f"{sum(values)/len(values):.2f}",
-                    f"{min(values):.2f}",
-                    f"{max(values):.2f}",
-                    str(len(values))
-                ])
+        # Build table: Parameters as COLUMNS, Locations as ROWS
+        overall_table_data = [['Location'] + all_params]
         
-        overall_col_widths = [
-            page_width * 0.40,
-            page_width * 0.15,
-            page_width * 0.15,
-            page_width * 0.15,
-            page_width * 0.15
-        ]
+        for loc in all_locations:
+            param_data = location_param_data[loc]
+            
+            # Average row
+            avg_row = [f"{loc} (Avg)"]
+            for param in all_params:
+                values = param_data.get(param, [])
+                if values:
+                    avg_row.append(f"{sum(values)/len(values):.2f}")
+                else:
+                    avg_row.append('-')
+            overall_table_data.append(avg_row)
+            
+            # Minimum row
+            min_row = [f"{loc} (Min)"]
+            for param in all_params:
+                values = param_data.get(param, [])
+                if values:
+                    min_row.append(f"{min(values):.2f}")
+                else:
+                    min_row.append('-')
+            overall_table_data.append(min_row)
+            
+            # Maximum row
+            max_row = [f"{loc} (Max)"]
+            for param in all_params:
+                values = param_data.get(param, [])
+                if values:
+                    max_row.append(f"{max(values):.2f}")
+                else:
+                    max_row.append('-')
+            overall_table_data.append(max_row)
         
-        overall_table = Table(overall_rows, colWidths=overall_col_widths)
+        # Column widths
+        location_col_width = page_width * 0.20
+        param_col_width = (page_width * 0.80) / len(all_params) if all_params else 50
+        overall_col_widths = [location_col_width] + [param_col_width] * len(all_params)
+        
+        # Create table
+        overall_table = Table(overall_table_data, colWidths=overall_col_widths)
+        overall_table.setStyle(TableStyle([
+            # Header
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2563eb')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 9),
+            ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+            
+            # Data
+            ('FONTSIZE', (0, 1), (-1, -1), 8),
+            ('ALIGN', (0, 1), (0, -1), 'LEFT'),
+            ('ALIGN', (1, 1), (-1, -1), 'CENTER'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            
+            # Alternating rows (every 3rd row starting from row 1)
+            *[('BACKGROUND', (0, i), (-1, i), colors.HexColor('#dbeafe')) 
+              for i in range(1, len(overall_table_data), 3)]
+        ]))
+        
+        elements.append(overall_table)
+        elements.append(Spacer(1, 4*mm))
+    
+    else:
+        # Other modules: Parameters as columns, locations (or all data) as rows
+        location_param_data = defaultdict(lambda: defaultdict(list))
+        
+        for r in rows:
+            # Use location if available, otherwise use a default key
+            loc_key = r.location if r.location else 'All Data'
+            if r.value is not None:
+                location_param_data[loc_key][r.parameter].append(float(r.value))
+        
+        all_locations = sorted(list(location_param_data.keys()))
+        all_params = set()
+        for param_dict in location_param_data.values():
+            all_params.update(param_dict.keys())
+        all_params = sorted(list(all_params))
+        
+        overall_table_data = [['Location'] + all_params]
+        
+        for loc in all_locations:
+            param_data = location_param_data[loc]
+            
+            avg_row = [f"{loc} (Avg)"]
+            for param in all_params:
+                values = param_data.get(param, [])
+                if values:
+                    avg_row.append(f"{sum(values)/len(values):.2f}")
+                else:
+                    avg_row.append('-')
+            overall_table_data.append(avg_row)
+            
+            min_row = [f"{loc} (Min)"]
+            for param in all_params:
+                values = param_data.get(param, [])
+                if values:
+                    min_row.append(f"{min(values):.2f}")
+                else:
+                    min_row.append('-')
+            overall_table_data.append(min_row)
+            
+            max_row = [f"{loc} (Max)"]
+            for param in all_params:
+                values = param_data.get(param, [])
+                if values:
+                    max_row.append(f"{max(values):.2f}")
+                else:
+                    max_row.append('-')
+            overall_table_data.append(max_row)
+        
+        location_col_width = page_width * 0.20
+        param_col_width = (page_width * 0.80) / len(all_params) if all_params else 50
+        overall_col_widths = [location_col_width] + [param_col_width] * len(all_params)
+        
+        overall_table = Table(overall_table_data, colWidths=overall_col_widths)
         overall_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2563eb')),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
@@ -548,7 +602,7 @@ async def export_pdf(
             ('ALIGN', (1, 1), (-1, -1), 'CENTER'),
             ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
             *[('BACKGROUND', (0, i), (-1, i), colors.HexColor('#dbeafe')) 
-              for i in range(1, len(overall_rows), 2)]
+              for i in range(1, len(overall_table_data), 3)]
         ]))
         
         elements.append(overall_table)
