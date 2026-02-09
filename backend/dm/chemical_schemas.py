@@ -1,6 +1,5 @@
 from pydantic import BaseModel
 from datetime import date, time
-from utils.timezone_utils import now_ist
 from typing import Optional, Literal
 
 
@@ -8,12 +7,11 @@ from typing import Optional, Literal
 class ChemicalMasterCreate(BaseModel):
     chemical_name: str
     minimum_stock: float
-    unit_cost: float
+    weighted_avg_cost: float = 0
 
 
 class ChemicalMasterUpdate(BaseModel):
     minimum_stock: Optional[float]
-    unit_cost: Optional[float]
 
 
 # -------- TRANSACTION --------
@@ -25,6 +23,7 @@ class ChemicalStockTxnCreate(BaseModel):
     txn_time: time
 
     quantity: float
+    unit_cost: Optional[float] = None  # Required for IN, auto-filled for OUT
 
     feed_point: Optional[str] = None
     feeding_rate: Optional[float] = None

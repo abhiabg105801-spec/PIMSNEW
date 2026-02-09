@@ -14,9 +14,9 @@ class ChemicalMasterDB(Base):
     id = Column(Integer, primary_key=True, index=True)
     chemical_name = Column(String, unique=True, nullable=False)
 
-    available_qty = Column(Float, default=0)     # calculated or cached
+    available_qty = Column(Float, default=0)
     minimum_stock = Column(Float, default=0)
-    unit_cost = Column(Float, default=0)
+    weighted_avg_cost = Column(Float, default=0)  # NEW: Weighted average cost
 
     created_at = Column(DateTime, default=now_ist)
 
@@ -47,6 +47,7 @@ class ChemicalStockTxnDB(Base):
     txn_time = Column(Time, nullable=False)
 
     quantity = Column(Float, nullable=False)
+    unit_cost = Column(Float, nullable=False)  # NEW: Cost at transaction time
 
     # OUT specific
     feed_point = Column(String, nullable=True)

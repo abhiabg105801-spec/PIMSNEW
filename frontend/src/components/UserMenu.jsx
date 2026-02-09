@@ -77,7 +77,7 @@ export default function UserMenu({ username, onLogout }) {
       <button
         onClick={() => setOpen(!open)}
         className={`
-          group flex items-center gap-2 px-3 py-2 rounded-lg
+          group flex items-center gap-2 px-2 py-1 rounded-lg
           transition-all duration-300 border
           ${open 
             ? "bg-slate-700 border-orange-500 shadow-lg shadow-orange-500/20" 

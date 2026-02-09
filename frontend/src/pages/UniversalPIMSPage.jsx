@@ -1,5 +1,6 @@
 // ======================================================================
-// UNIVERSAL PIMS PAGE — COMPACT TOTALIZER-STYLE THEME
+// UNIVERSAL PIMS PAGE — FINAL CORRECT CHEMICAL MATRIX LOGIC
+// Location: Condensate/Drum Water, Parameter: ph/conductivity
 // ======================================================================
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -23,6 +24,7 @@ import {
   Filter,
   Eye,
   EyeOff,
+  FileSpreadsheet,
 } from "lucide-react";
 
 /* ================= COMPACT TABLE INPUT ================= */
@@ -35,12 +37,9 @@ const PimsTableInput = ({
   isLast,
 }) => (
   <div className={`flex items-stretch ${!isLast ? "border-b border-gray-200" : ""}`}>
-    {/* Left Label */}
     <div className="w-[140px] shrink-0 bg-gray-50 border-r border-gray-200 px-3 py-2 flex items-center">
       <span className="text-[11px] font-semibold text-gray-700">{label}</span>
     </div>
-
-    {/* Right Input */}
     <div className="flex-1">
       {type === "select" ? (
         <select
@@ -91,26 +90,34 @@ const pivotRawData = (rows, config) => {
   const map = {};
 
   rows.forEach((r) => {
-    if (!map[r.sample_no]) {
-      map[r.sample_no] = {
+    // For chemical matrix: create unique key per sample+location
+    // Each location gets its own row
+    let rowKey;
+    
+    if (config.matrix && r.location) {
+      // Key format: "SAMPLE_NO|LOCATION" 
+      // This creates separate rows for each location
+      rowKey = `${r.sample_no}|${r.location}`;
+    } else {
+      rowKey = r.sample_no;
+    }
+
+    if (!map[rowKey]) {
+      map[rowKey] = {
         sample_no: r.sample_no,
         date: r.date,
         time: r.time?.slice(0, 5),
+        shift: r.shift || "-",
         plant: r.plant,
+        broad_area: r.broad_area,
         main_area: r.main_area,
-        location: r.location,
+        location: r.location || "",  // Location appears in Location column
       };
     }
 
-    if (config.matrix && r.parameter.includes("__")) {
-      const [param, loc] = r.parameter.split("__");
-      const colKey = `${param} (${loc})`;
-      cols.add(colKey);
-      map[r.sample_no][colKey] = r.value;
-    } else {
-      cols.add(r.parameter);
-      map[r.sample_no][r.parameter] = r.value;
-    }
+    // Parameters become columns (pH, Conductivity, N2H4, etc.)
+    cols.add(r.parameter);
+    map[rowKey][r.parameter] = r.value;
   });
 
   return {
@@ -125,11 +132,47 @@ const calcStats = (data, cols) => {
     const nums = data.map((r) => Number(r[c])).filter((v) => !isNaN(v));
     stats[c] = {
       avg: nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2) : "",
-      min: nums.length ? Math.min(...nums) : "",
-      max: nums.length ? Math.max(...nums) : "",
+      min: nums.length ? Math.min(...nums).toFixed(2) : "",
+      max: nums.length ? Math.max(...nums).toFixed(2) : "",
     };
   });
   return stats;
+};
+
+/* ================= EXCEL EXPORT ================= */
+const exportToExcel = (data, shownCols, stats, module, fromDate, toDate) => {
+  const headers = ["Sample No", "Date", "Time", "Shift", "Plant", "Broad Area", "Main Area", "Location", ...shownCols];
+  
+  const rows = data.map(r => [
+    r.sample_no,
+    r.date,
+    r.time,
+    r.shift,
+    r.plant || "",
+    r.broad_area || "",
+    r.main_area || "",
+    r.location || "",
+    ...shownCols.map(c => r[c] ?? "")
+  ]);
+  
+  const avgRow = ["AVERAGE", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].avg)];
+  const minRow = ["MINIMUM", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].min)];
+  const maxRow = ["MAXIMUM", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].max)];
+  
+  const wsData = [headers, ...rows, [], avgRow, minRow, maxRow];
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  
+  ws['!cols'] = [
+    { wch: 15 }, { wch: 12 }, { wch: 8 }, { wch: 6 }, { wch: 12 }, 
+    { wch: 12 }, { wch: 15 }, { wch: 15 },
+    ...shownCols.map(() => ({ wch: 12 }))
+  ];
+  
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Data");
+  
+  const filename = `${module}_${fromDate}_to_${toDate}.xlsx`;
+  XLSX.writeFile(wb, filename);
 };
 
 /* ================= MAIN COMPONENT ================= */
@@ -246,7 +289,28 @@ export default function UniversalPIMSPage({ auth }) {
     config.parameterPanels?.forEach((p) =>
       p.fields.forEach((f) => (fd[f.key] = ""))
     );
-    rows.forEach((r) => (fd[r.parameter] = r.value ?? ""));
+    
+    if (config.matrix) {
+      const md = {};
+      config.matrix.params.forEach((p) => {
+        md[p.key] = {};
+        config.matrix.locations.forEach((l) => {
+          md[p.key][l] = "";
+        });
+      });
+      
+      rows.forEach((r) => {
+        if (r.location && md[r.parameter]) {
+          md[r.parameter][r.location] = r.value ?? "";
+        } else {
+          fd[r.parameter] = r.value ?? "";
+        }
+      });
+      
+      setMatrixData(md);
+    } else {
+      rows.forEach((r) => (fd[r.parameter] = r.value ?? ""));
+    }
 
     setFormData(fd);
     setEditMode(false);
@@ -263,21 +327,23 @@ export default function UniversalPIMSPage({ auth }) {
         return;
       }
       const timeValue = formData.sampling_time ?? formData.entry_time ?? formData.time ?? "00:00";
+      const shiftValue = formData.shift || null;
 
       const payload = {
         module,
         date: dateValue,
         time: timeValue,
+        shift: shiftValue,
         plant: formData.plant || null,
         broad_area: formData.broad_area || null,
         main_area: formData.main_area || null,
         main_collection_area: formData.main_collection_area || null,
         exact_collection_area: formData.exact_area || formData.exact_collection_area || null,
-        location: formData.location || null,
         sample_no: editMode ? sampleNo : undefined,
         entries: [],
       };
 
+      // Standard parameter panels
       config.parameterPanels?.forEach((p) =>
         p.fields.forEach((f) => {
           const v = formData[f.key];
@@ -290,14 +356,26 @@ export default function UniversalPIMSPage({ auth }) {
         })
       );
 
+      // ✅✅✅ FINAL CORRECT CHEMICAL MATRIX LOGIC ✅✅✅
+      // Columns in UI are: Condensate, Drum Water, Feed Water (these are LOCATIONS)
+      // Rows in UI are: pH, Conductivity, N2H4, etc (these are PARAMETERS)
+      // 
+      // Storage in DB:
+      // - parameter column = "ph", "conductivity", "N2H4"
+      // - location column = "Condensate", "Drum Water", "Feed Water"
       if (config.matrix) {
-        config.matrix.params.forEach((p) => {
-          config.matrix.locations.forEach((loc) => {
-            const v = matrixData[p.key]?.[loc];
-            if (v !== "") {
+        config.matrix.params.filter(p => p.key !== "remarks").forEach((paramObj) => {
+          const paramKey = paramObj.key;  // "ph", "conductivity", etc
+          
+          config.matrix.locations.forEach((locationName) => {
+            // locationName = "Condensate", "Drum Water", "Feed Water"
+            const v = matrixData[paramKey]?.[locationName];
+            
+            if (v !== "" && v !== null && v !== undefined) {
               payload.entries.push({
-                parameter: `${p.key}__${loc}`,
+                parameter: paramKey,      // Store "ph" in parameter column
                 value: Number(v),
+                location: locationName    // Store "Condensate" in location column
               });
             }
           });
@@ -321,7 +399,7 @@ export default function UniversalPIMSPage({ auth }) {
       initForm();
     } catch (e) {
       console.error(e);
-      alert("Save failed");
+      alert("Save failed: " + (e.response?.data?.detail || e.message));
     }
     setSaving(false);
   };
@@ -335,12 +413,16 @@ export default function UniversalPIMSPage({ auth }) {
     const fd = {};
 
     config.topPanel?.forEach((f) => {
-      fd[f.key] =
-        f.type === "date"
-          ? first.date
-          : f.type === "time"
-          ? first.time?.slice(0, 5)
-          : first[f.key] ?? "";
+      if (f.key === "shift") {
+        fd[f.key] = first.shift || "";
+      } else {
+        fd[f.key] =
+          f.type === "date"
+            ? first.date
+            : f.type === "time"
+            ? first.time?.slice(0, 5)
+            : first[f.key] ?? "";
+      }
     });
 
     config.locationPanel?.forEach((f) => {
@@ -361,23 +443,25 @@ export default function UniversalPIMSPage({ auth }) {
           md[p.key][loc] = "";
         });
       });
-    }
 
-    rows.forEach((r) => {
-      if (config.matrix && r.parameter.includes("__")) {
-        const [paramKey, loc] = r.parameter.split("__");
-        if (md[paramKey] && md[paramKey][loc] !== undefined) {
-          md[paramKey][loc] = r.value ?? "";
+      // Load from DB: parameter="ph", location="Condensate"
+      // Load into: matrixData["ph"]["Condensate"] = value
+      rows.forEach((r) => {
+        if (r.location && md[r.parameter]) {
+          md[r.parameter][r.location] = r.value ?? "";
+        } else {
+          fd[r.parameter] = r.value ?? "";
         }
-      } else {
+      });
+
+      setMatrixData(md);
+    } else {
+      rows.forEach((r) => {
         fd[r.parameter] = r.value ?? "";
-      }
-    });
+      });
+    }
 
     setFormData(fd);
-    if (config.matrix) {
-      setMatrixData(md);
-    }
     setSampleNo(sn);
     setEditMode(true);
   };
@@ -387,6 +471,26 @@ export default function UniversalPIMSPage({ auth }) {
     if (!window.confirm(`Delete sample ${sn}?`)) return;
     await api.delete("/delete", { params: { sample_no: sn } });
     fetchRange();
+  };
+
+  const downloadPDF = async () => {
+    try {
+      const res = await api.get("/export-pdf", {
+        params: { start: fromDate, end: toDate, module },
+        responseType: "blob",
+      });
+      
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `${module}_${fromDate}_to_${toDate}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      console.error(err);
+      alert("PDF download failed");
+    }
   };
 
   const { columns, data } = useMemo(
@@ -611,7 +715,7 @@ export default function UniversalPIMSPage({ auth }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {config.matrix.params.map((p, idx) => (
+                    {config.matrix.params.filter(p => p.key !== "remarks").map((p, idx) => (
                       <tr key={p.key} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
                         <td className="p-2 border border-gray-300 font-semibold text-gray-700">{p.label}</td>
                         {config.matrix.locations.map((loc) => (
@@ -649,6 +753,20 @@ export default function UniversalPIMSPage({ auth }) {
               icon={FileText}
               right={
                 <div className="flex gap-2">
+                  <button
+                    onClick={() => exportToExcel(data, shownCols, stats, module, fromDate, toDate)}
+                    className="p-1.5 rounded bg-green-600 text-white hover:bg-green-700"
+                    title="Export to Excel"
+                  >
+                    <FileSpreadsheet size={14} />
+                  </button>
+                  <button
+                    onClick={downloadPDF}
+                    className="p-1.5 rounded bg-red-600 text-white hover:bg-red-700"
+                    title="Export to PDF"
+                  >
+                    <Download size={14} />
+                  </button>
                   <button
                     onClick={() => setShowCols(!showCols)}
                     className={`p-1.5 rounded ${
@@ -710,17 +828,22 @@ export default function UniversalPIMSPage({ auth }) {
                 <thead className="bg-gray-100 sticky top-0 z-10">
                   <tr>
                     <th className="p-2 border-b-2 border-r border-gray-300 sticky left-0 z-20 bg-gray-100 w-10"></th>
-                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[40px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[80px]">
+                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[40px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[100px]">
                       Sample
                     </th>
-                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[120px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[80px]">
+                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[140px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[80px]">
                       Date
                     </th>
-                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[200px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[60px]">
+                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[220px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[60px]">
                       Time
                     </th>
+                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[280px] z-20 bg-gray-100 text-gray-700 font-bold text-center min-w-[50px]">
+                      Shift
+                    </th>
                     <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Plant</th>
-                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Area</th>
+                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Broad Area</th>
+                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Main Area</th>
+                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Location</th>
                     {shownCols.map((c) => (
                       <th key={c} className="p-2 border-b-2 border-r border-gray-200 bg-orange-50 text-orange-800 font-bold text-center min-w-[80px]">
                         {c}
@@ -749,47 +872,73 @@ export default function UniversalPIMSPage({ auth }) {
                       <td className="p-2 border-r border-gray-200 sticky left-[40px] bg-inherit group-hover:bg-orange-50 z-10 font-bold text-gray-800">
                         {r.sample_no}
                       </td>
-                      <td className="p-2 border-r border-gray-200 sticky left-[120px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
+                      <td className="p-2 border-r border-gray-200 sticky left-[140px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
                         {r.date}
                       </td>
-                      <td className="p-2 border-r border-gray-200 sticky left-[200px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
+                      <td className="p-2 border-r border-gray-200 sticky left-[220px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
                         {r.time}
-                      </td><td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.plant}</td>
-                  <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.main_area}</td>
-                  {shownCols.map((c) => (
-                    <td key={c} className="p-2 border-r border-gray-100 text-center font-mono text-gray-800">
-                      {r[c] ?? "-"}
-                    </td>
+                      </td>
+                      <td className="p-2 border-r border-gray-200 sticky left-[280px] bg-inherit group-hover:bg-orange-50 z-10 text-center font-bold text-orange-600">
+                        {r.shift}
+                      </td>
+                      <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.plant}</td>
+                      <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.broad_area}</td>
+                      <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.main_area}</td>
+                      <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.location}</td>
+                      {shownCols.map((c) => (
+                        <td key={c} className="p-2 border-r border-gray-100 text-center font-mono text-gray-800">
+                          {r[c] ?? "-"}
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
+                </tbody>
 
-            <tfoot className="bg-orange-100 font-bold sticky bottom-0 z-10">
-              <tr>
-                <td colSpan={6} className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
-                  Average
-                </td>
-                {shownCols.map((c) => (
-                  <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
-                    {stats[c].avg}
-                  </td>
-                ))}
-              </tr>
-            </tfoot>
-          </table>
+                <tfoot className="bg-orange-100 font-bold sticky bottom-0 z-10">
+                  <tr>
+                    <td colSpan={9} className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                      Average
+                    </td>
+                    {shownCols.map((c) => (
+                      <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
+                        {stats[c].avg}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td colSpan={9} className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                      Minimum
+                    </td>
+                    {shownCols.map((c) => (
+                      <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
+                        {stats[c].min}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td colSpan={9} className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                      Maximum
+                    </td>
+                    {shownCols.map((c) => (
+                      <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
+                        {stats[c].max}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
 
-  {/* Mobile Overlay */}
-  {sidebarOpen && (
-    <div
-      className="fixed inset-0 bg-black/50 z-20 lg:hidden"
-      onClick={() => setSidebarOpen(false)}
-    />
-  )}
-</div>
-);
+      {/* Mobile Overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-20 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+    </div>
+  );
 }

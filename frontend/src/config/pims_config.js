@@ -16,10 +16,8 @@ const PIMS_CONFIG = {
     ],
 
     locationPanel: [
-      { key: "plant", label: "Plant", type: "select",
-    options: ["2x125MW", "14MW"] },
-      { key: "broad_area", label: "Broad Area",type: "select",
-    options: ["Unit-1", "Unit-2", "14MW"]},
+      { key: "plant", label: "Plant", type: "select", options: ["2x125MW", "14MW"] },
+      { key: "broad_area", label: "Broad Area", type: "select", options: ["Unit-1", "Unit-2", "14MW"]},
       { key: "main_area", label: "Main Area", type: "text" },
       { key: "main_collection_area", label: "Main Collection Area", type: "text" },
       { key: "exact_area", label: "Exact Collection Area", type: "text" }
@@ -41,30 +39,11 @@ const PIMS_CONFIG = {
       }
     ],
 
-    bottomPanel: {
-      title: "Unit & Mill Parameters",
-      fields: [
-        { key: "mill_a", label: "Mill A GCV", type: "number" },
-        { key: "mill_b", label: "Mill B GCV", type: "number" },
-        { key: "mill_c", label: "Mill C GCV", type: "number" },
-        { key: "mill_d", label: "Mill D GCV", type: "number" },
-        { key: "mill_e", label: "Mill E GCV", type: "number" },
-
-        { key: "coal_tons", label: "Coal Consumption (Tons)", type: "number" },
-        { key: "weighted_avg_unit1", label: "Weighted Avg GCV - Unit 1", type: "number" },
-        { key: "weighted_avg_unit2", label: "Weighted Avg GCV - Unit 2", type: "number" },
-
-        { key: "generation_mwh", label: "Generation (MWH)", type: "number" },
-        { key: "heat_rate", label: "Heat Rate (Kcal/kWh)", type: "number" }
-      ]
-    },
-
     tableColumns: [
       "Plant",
       "Broad Area",
       "Main Area",
       "Exact Area",
-      "Sampling Date",
       "Shift",
       "Moisture",
       "Ash",
@@ -88,11 +67,9 @@ const PIMS_CONFIG = {
     ],
 
     locationPanel: [
-      { key: "plant", label: "Plant", type: "select",
-    options: ["2x125MW", "14MW"] },
-      { key: "broad_area", label: "Broad Area",type: "select",
-    options: ["Unit-1", "Unit-2", "14MW"]},
-      { key: "main_area", label: "Main Area", type: "text" },
+      { key: "plant", label: "Plant", type: "select", options: ["2x125MW", "14MW"] },
+      { key: "broad_area", label: "Broad Area", type: "select", options: ["Unit-1", "Unit-2", "14MW"]},
+      { key: "main_area", label: "Main Area", type: "select", options: ["1A", "1B","1C", "1D","1E", "2A","2B", "2C","2D", "2E"] },
       { key: "main_collection_area", label: "Main Collection Area", type: "text" },
       { key: "exact_area", label: "Sample Point", type: "text" }
     ],
@@ -101,12 +78,10 @@ const PIMS_CONFIG = {
       {
         title: "Sieve Size Distribution",
         fields: [
-          { key: "size_25", label: "+25mm %", type: "number" },
-          { key: "size_20", label: "+20mm %", type: "number" },
-          { key: "size_10", label: "+10mm %", type: "number" },
-          { key: "size_6", label: "+6mm %", type: "number" },
-          { key: "size_3", label: "+3mm %", type: "number" },
-          { key: "size_0", label: "-3mm %", type: "number" },
+          { key: "size < 200", label: "200 Mesh %", type: "number" },
+          { key: "size < 100", label: "100 Mesh %", type: "number" },
+          { key: "size >50 ", label: ">50 Mesh", type: "number" },
+         
           { key: "remarks", label: "Remarks", type: "textarea" }
         ]
       }
@@ -117,12 +92,11 @@ const PIMS_CONFIG = {
       "Broad Area",
       "Main Area",
       "Sample Point",
-      "Size +25",
-      "Size +20",
-      "Size +10",
-      "Size +6",
-      "Size +3",
-      "Size -3"
+      "Shift",
+      "Size <200",
+      "Size <100",
+      "Size >50",
+      
     ]
   },
 
@@ -139,7 +113,8 @@ const PIMS_CONFIG = {
     ],
 
     locationPanel: [
-      { key: "plant", label: "Plant", type: "text" },
+      { key: "plant", label: "Plant", type: "select", options: ["2x125MW", "14MW"] },
+      { key: "broad_area", label: "Broad Area", type: "select", options: ["Unit-1", "Unit-2", "14MW"]},
       { key: "main_area", label: "Equipment", type: "text" },
       { key: "exact_area", label: "Hopper / ESP", type: "text" }
     ],
@@ -156,7 +131,14 @@ const PIMS_CONFIG = {
       }
     ],
 
-    tableColumns: ["Plant", "Equipment", "BAH%", "AH%", "ESP%"]
+    tableColumns: [
+      "Plant",
+      "Equipment",
+      "Shift",
+      "BAH%",
+      "AH%",
+      "ESP%"
+    ]
   },
 
   // ============================================================
@@ -172,7 +154,8 @@ const PIMS_CONFIG = {
     ],
 
     locationPanel: [
-      { key: "plant", label: "Plant", type: "text" },
+      { key: "plant", label: "Plant", type: "select", options: ["2x125MW", "14MW"] },
+      { key: "broad_area", label: "Broad Area", type: "select", options: ["Unit-1", "Unit-2", "14MW"]},
       { key: "boiler", label: "Boiler No", type: "text" },
       { key: "sampling_point", label: "Sampling Location", type: "text" }
     ],
@@ -195,6 +178,7 @@ const PIMS_CONFIG = {
     tableColumns: [
       "Plant",
       "Boiler",
+      "Shift",
       "Location",
       "FG Temp",
       "O2",
@@ -205,86 +189,8 @@ const PIMS_CONFIG = {
     ]
   },
 
-  // ============================================================
-  // 5) DM WATER DATA
-  // ============================================================
-  dm_water: {
-    label: "DM Water Production",
-
-    topPanel: [
-      { key: "entry_date", label: "Date", type: "date" },
-      { key: "entry_time", label: "Time", type: "time" },
-      { key: "shift", label: "Shift", type: "select", options: ["A", "B", "C"] }
-    ],
-
-    locationPanel: [
-      { key: "plant", label: "Plant", type: "text" }
-    ],
-
-    parameterPanels: [
-      {
-        title: "DM Water Production & Storage",
-        fields: [
-          { key: "raw_water_inlet", label: "Raw Water Inlet (m³)", type: "number" },
-          { key: "dm_production", label: "DM Water Production (m³)", type: "number" },
-          { key: "storage_tank_level", label: "Storage Tank Level (m)", type: "number" },
-          { key: "transfer_to_cpp", label: "Transfer to CPP (m³)", type: "number" },
-          { key: "transfer_to_smr", label: "Transfer to SMR (m³)", type: "number" },
-          { key: "remarks", label: "Remarks", type: "textarea" }
-        ]
-      }
-    ],
-
-    tableColumns: [
-      "Plant",
-      "Production",
-      "Storage Level",
-      "Transfer to CPP",
-      "Transfer to SMR"
-    ]
-  },
-
-  // ============================================================
-  // 6) CHEMICAL BOILER PARAMETERS
-  // ============================================================
-  chemical_boiler: {
-    label: "Boiler Chemical Parameters",
-
-    topPanel: [
-      { key: "entry_date", label: "Date", type: "date" },
-      { key: "entry_time", label: "Time", type: "time" }
-    ],
-
-    locationPanel: [
-      { key: "plant", label: "Plant", type: "text" },
-      { key: "boiler", label: "Boiler No", type: "text" },
-      { key: "collection", label: "Sample Collection Area", type: "text" }
-    ],
-
-    parameterPanels: [
-      {
-        title: "Test Results",
-        fields: [
-          { key: "ph", label: "pH", type: "number" },
-          { key: "conductivity", label: "Conductivity (µS/cm)", type: "number" },
-          { key: "silica", label: "Silica (ppm)", type: "number" },
-          { key: "phosphate", label: "Phosphate (ppm)", type: "number" },
-          { key: "iron", label: "Iron (ppm)", type: "number" },
-          { key: "remarks", label: "Remarks", type: "textarea" }
-        ]
-      }
-    ],
-
-    tableColumns: [
-      "Plant",
-      "Boiler",
-      "pH",
-      "Conductivity",
-      "Silica",
-      "Phosphate",
-      "Iron"
-    ]
-  },
+ 
+  
 
   // ============================================================
   // 7) CHEMICAL MATRIX (Condensate / Drum / Feed Water)
@@ -294,47 +200,65 @@ const PIMS_CONFIG = {
 
     topPanel: [
       { key: "entry_date", label: "Date", type: "date" },
-      { key: "entry_time", label: "Time", type: "time" }
+      { key: "entry_time", label: "Time", type: "time" },
+      { key: "shift", label: "Shift", type: "select", options: ["A", "B", "C"] }
     ],
 
     locationPanel: [
-      { key: "plant", label: "Plant", type: "text" },
-      { key: "broad_area", label: "Area", type: "text" }
+      { key: "plant", label: "Plant", type: "select", options: ["2x125MW", "14MW"] },
+      { key: "broad_area", label: "Broad Area", type: "select", options: ["Unit-1", "Unit-2", "14MW"]},
     ],
 
     matrix: {
-      locations: ["Condensate", "Feed Water", "Drum Water", "Boiler Water"],
+      locations: ["Condensate","Drum Water", "Feed Water", "Hot Reheated","Saturated","Super Heated"],
       params: [
         { key: "ph", label: "pH" },
-        { key: "conductivity", label: "Conductivity" },
-        { key: "chloride", label: "Chloride" },
-        { key: "silica", label: "Silica" }
+        { key: "conductivity", label: "Conductivity (µS/cm)" },
+        { key: "N2H4", label: "N2H4 (ppm)" },
+        { key: "SiO2", label: "Silica (ppm)" },
+        { key: "DO", label: "DO (ppm)" },
+        { key: "TDS", label: "TDS (ppm)" },
+        { key: "PO4", label: "PO4 (ppm)" },
+        { key: "Hardness", label: "Hardness (ppm)" },
+        { key: "Fe", label: "Fe (ppm)" },
+        { key: "remarks", label: "Remarks", type: "textarea" }
       ]
     },
 
-    parameterPanels: [],  // matrix replaces panel
+    parameterPanels: [],
 
-    tableColumns: ["Plant", "Area", "Parameter", "Condensate", "Feed Water", "Drum", "Boiler"]
+    tableColumns: [
+      "Plant",
+      "Area",
+      "Shift",
+      "pH",
+      "Conductivity",
+      "N2H4",
+      "Silica",
+      "DO",
+      "TDS",
+      "PO4",
+      "Hardness",
+      "Fe"
+    ]
   },
 
-
-
-
-
-
-
-
+  // ============================================================
+  // 8) CHEMICAL COOLING TOWER
+  // ============================================================
   chemical_coolingtower: {
     label: "Chemical Parameters - Cooling Tower",
 
     topPanel: [
       { key: "entry_date", label: "Date", type: "date" },
-      { key: "entry_time", label: "Time", type: "time" }
+      { key: "entry_time", label: "Time", type: "time" },
+      { key: "shift", label: "Shift", type: "select", options: ["A", "B", "C"] }
     ],
 
     locationPanel: [
-      { key: "plant", label: "Plant", type: "text" },
-      { key: "boiler", label: "Boiler No", type: "text" },
+      { key: "plant", label: "Plant", type: "select", options: ["2x125MW", "14MW"] },
+      { key: "broad_area", label: "Broad Area", type: "select", options: ["Circulating Water", "CT Make Up Water"]},
+      
       { key: "collection", label: "Sample Collection Area", type: "text" }
     ],
 
@@ -342,11 +266,20 @@ const PIMS_CONFIG = {
       {
         title: "Test Results",
         fields: [
-          { key: "ph", label: "pH", type: "number" },
+          { key: "temperature", label: "Temperature (°C)", type: "number" },
+          { key: "turbidity", label: "Turbidity (NTU)", type: "number" },
+          { key: "pH", label: "pH", type: "number" },
+          { key: "p_alkanity", label: "P-Alkalinity CaCO3 (ppm)", type: "number" },
+          { key: "mo_caco3", label: "MO CaCO3 (ppm)", type: "number" },
+          { key: "cah_caco3", label: "CaH CaCO3 (ppm)", type: "number" },
+          { key: "mgh_caco3", label: "MgH CaCO3 (ppm)", type: "number" },
+          { key: "th_caco3", label: "TH CaCO3 (ppm)", type: "number" },
+          { key: "ci_caco3", label: "CI CaCO3 (ppm)", type: "number" },
           { key: "conductivity", label: "Conductivity (µS/cm)", type: "number" },
-          { key: "silica", label: "Silica (ppm)", type: "number" },
-          { key: "phosphate", label: "Phosphate (ppm)", type: "number" },
-          { key: "iron", label: "Iron (ppm)", type: "number" },
+          { key: "tds", label: "TDS (ppm)", type: "number" },
+          { key: "sio2", label: "SiO2 (ppm)", type: "number" },
+          { key: "po4", label: "PO4 (ppm)", type: "number" },
+          { key: "coc", label: "COC", type: "number" },
           { key: "remarks", label: "Remarks", type: "textarea" }
         ]
       }
@@ -354,18 +287,26 @@ const PIMS_CONFIG = {
 
     tableColumns: [
       "Plant",
-      "Boiler",
+      "Main Area",
+      "Shift",
+      "Temp",
+      "Turbidity",
       "pH",
-      "Conductivity",
-      "Silica",
-      "Phosphate",
-      "Iron"
+      "P-Alk",
+      "MO",
+      "CaH",
+      "MgH",
+      "TH",
+      "CI",
+      "Cond",
+      "TDS",
+      "SiO2",
+      "PO4",
+      "COC",
+      "Remarks"
     ]
   }
 
 };
-
-
-
 
 export default PIMS_CONFIG;

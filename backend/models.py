@@ -446,3 +446,4 @@ class YearlyKPIDB(Base):
         ),
         Index("idx_yearly_period", "financial_year", "plant_name"),
     )
+

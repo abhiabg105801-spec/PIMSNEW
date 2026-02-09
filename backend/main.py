@@ -1,4 +1,5 @@
 # main.py
+
 from fastapi import FastAPI, HTTPException, Depends, Body, Form, UploadFile, File, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -38,6 +39,7 @@ from models import (
     UserOut,
 )
 from dm.dm_models import DMEntryDB
+from dm.chemical_models import ChemicalMasterDB, ChemicalStockTxnDB
 from auth import (
     get_current_user,
     admin_required,
@@ -115,6 +117,8 @@ app.include_router(inception_offset.router)
 
 from dm.dm_router import router as dm_router
 app.include_router(dm_router)
+from dm.dm_report_router  import router as dm_report_router
+app.include_router(dm_report_router)
 
 from dm.chemical_routes import router as chemical_router
 app.include_router(chemical_router)

@@ -2,6 +2,14 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 
+import {
+  CalendarDays,
+  Calculator,
+  FileDown,
+  Save,
+  Zap
+} from "lucide-react";
+
 const API_URL = "http://localhost:8080/api";
 
 const normalizeAuthHeader = (auth) => {
@@ -276,7 +284,7 @@ export default function DPRPageComplete({ auth }) {
       {["day", "month", "year"].map((p) => (
         <td
           key={`${kpi}-Unit-1-${p}`}
-          className="py-2 px-2 text-center text-[10px] font-bold text-gray-700 tabular-nums border-r border-gray-200"
+          className="py-1 px-1 text-center text-[10px] font-bold text-gray-700 tabular-nums border-r border-gray-200"
         >
           {v("Unit-1", kpi, p, decimals)}
         </td>
@@ -286,7 +294,7 @@ export default function DPRPageComplete({ auth }) {
       {["day", "month", "year"].map((p) => (
         <td
           key={`${kpi}-Unit-2-${p}`}
-          className="py-2 px-2 text-center text-[10px] font-bold text-gray-700 tabular-nums border-r border-gray-200"
+          className="py-1 px-1 text-center text-[10px] font-bold text-gray-700 tabular-nums border-r border-gray-200"
         >
           {v("Unit-2", kpi, p, decimals)}
         </td>
@@ -296,7 +304,7 @@ export default function DPRPageComplete({ auth }) {
       {["day", "month", "year"].map((p) => (
         <td
           key={`${kpi}-Station-${p}`}
-          className="py-2 px-2 text-center text-[10px] font-bold text-gray-700 tabular-nums border-r border-gray-200"
+          className="py-1 px-1 text-center text-[10px] font-bold text-gray-700 tabular-nums border-r border-gray-200"
         >
           {v("Station", kpi, p, decimals)}
         </td>
@@ -308,62 +316,97 @@ export default function DPRPageComplete({ auth }) {
     <div className="min-h-screen bg-gray-100 p-2">
       <div className="max-w-[98%] mx-auto bg-white rounded-lg shadow-lg overflow-hidden border border-gray-300">
 
-        {/* ================= HEADER ================= */}
-        <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-5 py-3 border-b border-orange-700 shadow-md">
-          <div className="flex justify-between items-center">
-            <h1 className="text-sm font-bold tracking-tight">
-              PLANT PERFORMANCE REPORT FOR THE DATE:{" "}
-              {new Date(reportDate).toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
-            </h1>
+        <div className="bg-zinc-50 px-5 py-3 border-b border-zinc-200 shadow-sm">
+  <div className="flex justify-between items-center gap-4">
 
-            <div className="flex gap-2 items-center">
-              <input
-                type="date"
-                value={reportDate}
-                onChange={(e) => handleDateChange(e.target.value)}
-                className="px-3 py-1.5 text-xs border border-gray-300 rounded-md bg-white text-gray-800 font-semibold shadow-sm hover:border-orange-300 focus:ring-2 focus:ring-orange-300 outline-none transition-all"
-              />
+    {/* ===== LEFT : TITLE ===== */}
+    <div className="flex items-center gap-3">
+      <div className="p-2 rounded-lg bg-orange-100 border border-orange-300">
+        <Zap size={16} className="text-orange-600" />
+      </div>
 
-              <button
-                onClick={loadPreview}
-                disabled={loading}
-                className="px-4 py-1.5 bg-white text-orange-600 rounded-md text-xs font-bold border border-gray-300 hover:bg-orange-50 hover:border-orange-400 disabled:opacity-60 min-w-[90px] shadow-sm transition-all"
-              >
-                {loading ? "Calculating…" : "Calculate"}
-              </button>
+      <h1 className="text-sm font-semibold tracking-wide text-zinc-800">
+        PLANT PERFORMANCE REPORT —
+        <span className="ml-1 text-orange-700 font-bold">
+          {new Date(reportDate).toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+          })}
+        </span>
+      </h1>
+    </div>
 
-              <label className="flex items-center gap-1.5 px-3 py-1.5 border border-white/40 rounded-md text-xs font-bold hover:bg-white/10 cursor-pointer transition-all">
-                <input
-                  type="checkbox"
-                  checked={autoCalculate}
-                  onChange={(e) => setAutoCalculate(e.target.checked)}
-                  className="accent-orange-500"
-                />
-                Auto
-              </label>
+    {/* ===== RIGHT : CONTROLS ===== */}
+    <div className="flex items-center gap-2">
 
-              <button
-                onClick={downloadPDF}
-                disabled={generating || loading}
-                className="px-4 py-1.5 bg-white text-gray-700 rounded-md text-xs font-bold border border-gray-300 hover:bg-gray-50 hover:border-gray-400 min-w-[80px] shadow-sm transition-all"
-              >
-                {generating ? "Generating…" : "PDF"}
-              </button>
+      {/* Date Picker */}
+      <div className="relative">
+        <CalendarDays
+          size={14}
+          className="absolute left-2 top-1/2 -translate-y-1/2 text-zinc-500"
+        />
+        <input
+          type="date"
+          value={reportDate}
+          onChange={(e) => handleDateChange(e.target.value)}
+          className="pl-7 pr-3 py-1.5 text-xs rounded-md
+                     bg-white border border-zinc-300 text-zinc-800
+                     focus:ring-2 focus:ring-orange-400 outline-none"
+        />
+      </div>
 
-              <button
-                onClick={saveDPR}
-                disabled={saving}
-                className="px-4 py-1.5 bg-white text-orange-600 rounded-md text-xs font-bold border border-gray-300 hover:bg-orange-50 hover:border-orange-400 min-w-[90px] shadow-sm transition-all"
-              >
-                {saving ? "Saving…" : "Save DPR"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* Calculate */}
+      <button
+        onClick={loadPreview}
+        disabled={loading}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold
+                   bg-zinc-900 text-white hover:bg-zinc-800 shadow
+                   disabled:opacity-60 transition-all"
+      >
+        <Calculator size={14} />
+        {loading ? "Calculating…" : "Calculate"}
+      </button>
+
+      {/* Auto Toggle 
+      <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold
+                        bg-white border border-zinc-300 text-zinc-700
+                        hover:border-orange-400 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={autoCalculate}
+          onChange={(e) => setAutoCalculate(e.target.checked)}
+          className="accent-orange-500"
+        />
+        Auto
+      </label>*/}
+
+      {/* PDF */}
+      <button
+        onClick={downloadPDF}
+        disabled={generating || loading}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold
+                   bg-zinc-700 text-white hover:bg-zinc-600 shadow
+                   disabled:opacity-60 transition-all"
+      >
+        <FileDown size={14} />
+        {generating ? "Generating…" : "PDF"}
+      </button>
+
+      {/* Save DPR */}
+      <button
+        onClick={saveDPR}
+        disabled={saving}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold
+                   bg-orange-600 text-white hover:bg-orange-700 shadow
+                   disabled:opacity-60 transition-all"
+      >
+        <Save size={14} />
+        {saving ? "Saving…" : "Save DPR"}
+      </button>
+    </div>
+  </div>
+</div>
 
         {/* ================= MAIN CONTENT ================= */}
         {loading && Object.keys(kpis).length === 0 ? (
@@ -375,68 +418,88 @@ export default function DPRPageComplete({ auth }) {
             <div className="p-4 space-y-4">
 
               {/* ================= KPI TABLE ================= */}
-              <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[10px] border-collapse">
-                    <thead>
-                      <tr>
-                        <th
-                          rowSpan="2"
-                          className="bg-gradient-to-b from-gray-700 to-gray-800 text-white px-3 py-2.5 text-left font-bold sticky left-0 z-20 border-r border-gray-600 shadow-md"
-                        >
-                          Parameters
-                        </th>
-                        {["UNIT-1", "UNIT-2", "STATION"].map((u) => (
-                          <th
-                            key={u}
-                            colSpan="3"
-                            className="bg-gradient-to-b from-orange-500 to-orange-600 text-white py-2.5 font-bold border-r border-orange-700 shadow-sm"
-                          >
-                            {u}
-                          </th>
-                        ))}
-                      </tr>
-                      <tr>
-                        {Array(3)
-                          .fill(null)
-                          .flatMap(() =>
-                            ["Day", "Month", "Year"].map((h) => (
-                              <th
-                                key={h}
-                                className="bg-gray-200 text-gray-700 py-1.5 px-2 font-bold border border-gray-300"
-                              >
-                                {h}
-                              </th>
-                            ))
-                          )}
-                      </tr>
-                    </thead>
+<div className="border border-zinc-300 rounded-xl overflow-hidden shadow-sm bg-white">
 
-                    <tbody className="divide-y divide-gray-200">
-                      <Row label="Generation" kpi="generation" unit="MU" decimals={3} />
-                      <Row label="PLF" kpi="plf_percent" unit="%" decimals={2} />
-                      <Row label="Running Hour" kpi="running_hour" unit="Hr" decimals={2} />
-                      <Row label="Plant Availability Factor" kpi="plant_availability_percent" unit="%" decimals={2} />
-                      <Row label="Planned Outage" kpi="planned_outage_hour" unit="Hr" decimals={2} />
-                      <Row label="Planned Outage" kpi="planned_outage_percent" unit="%" decimals={2} />
-                      <Row label="Strategic Outage" kpi="strategic_outage_hour" unit="Hr" decimals={2} />
-                      <Row label="Coal Consumption" kpi="coal_consumption" unit="T" decimals={3} />
-                      <Row label="Specific Coal Consumption" kpi="specific_coal" unit="kg/kWh" decimals={3} />
-                      <Row label="Average GCV of Coal" kpi="gcv" unit="kcal/kg" decimals={2} />
-                      <Row label="Heat Rate" kpi="heat_rate" unit="kcal/kWh" decimals={2} />
-                      <Row label="LDO / HSD Consumption" kpi="oil_consumption" unit="KL" decimals={3} />
-                      <Row label="Specific Oil Consumption" kpi="specific_oil" unit="ml/kWh" decimals={3} />
-                      <Row label="Aux. Power Consumption" kpi="aux_power" unit="MU" decimals={3} />
-                      <Row label="Aux. Power Consumption" kpi="aux_power_percent" unit="%" decimals={2} />
-                      <Row label="Stack Emission (SPM)" kpi="stack_emission" unit="mg/Nm³" decimals={2} />
-                      <Row label="Steam Generation" kpi="steam_generation" unit="T" decimals={3} />
-                      <Row label="Specific Steam Consumption" kpi="specific_steam" unit="T/MWh" decimals={3} />
-                      <Row label="DM Water Consumption" kpi="dm_water" unit="Cu.M" decimals={3} />
-                      <Row label="Specific DM Water Consumption" kpi="specific_dm_percent" unit="%" decimals={2} />
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+  <div className="overflow-x-auto">
+    <table className="w-full text-[11px] border-collapse">
+
+      {/* ===== TABLE HEADER ===== */}
+      <thead>
+        <tr>
+          {/* Parameters */}
+          <th
+            rowSpan="2"
+            className="bg-zinc-600 text-white px-3 py-2.5 text-left font-bold
+                       sticky left-0 z-20 border-r border-zinc-600"
+          >
+            Parameters
+          </th>
+
+          {["UNIT-1", "UNIT-2", "STATION"].map((u) => (
+            <th
+              key={u}
+              colSpan="3"
+              className="bg-orange-600 text-white py-2.5 font-semibold
+                         border-r border-orange-700 tracking-wide"
+            >
+              {u}
+            </th>
+          ))}
+        </tr>
+
+        <tr>
+          {Array(3)
+            .fill(null)
+            .flatMap(() =>
+              ["Day", "Month", "Year"].map((h) => (
+                <th
+                  key={h}
+                  className="bg-zinc-100 text-zinc-700 py-1.5 px-2
+                             font-semibold border border-zinc-300"
+                >
+                  {h}
+                </th>
+              ))
+            )}
+        </tr>
+      </thead>
+
+      {/* ===== TABLE BODY ===== */}
+      <tbody className="divide-y divide-zinc-200">
+
+        <Row label="Generation" kpi="generation" unit="MU" decimals={3} />
+        <Row label="PLF" kpi="plf_percent" unit="%" decimals={2} />
+        <Row label="Running Hours" kpi="running_hour" unit="Hr" decimals={2} />
+        <Row label="Plant Availability Factor" kpi="plant_availability_percent" unit="%" decimals={2} />
+
+        <Row label="Planned Outage" kpi="planned_outage_hour" unit="Hr" decimals={2} />
+        <Row label="Planned Outage" kpi="planned_outage_percent" unit="%" decimals={2} />
+
+        <Row label="Strategic Outage" kpi="strategic_outage_hour" unit="Hr" decimals={2} />
+
+        <Row label="Coal Consumption" kpi="coal_consumption" unit="T" decimals={3} />
+        <Row label="Specific Coal Consumption" kpi="specific_coal" unit="kg/kWh" decimals={3} />
+        <Row label="Average GCV of Coal" kpi="gcv" unit="kcal/kg" decimals={2} />
+        <Row label="Heat Rate" kpi="heat_rate" unit="kcal/kWh" decimals={2} />
+
+        <Row label="LDO / HSD Consumption" kpi="oil_consumption" unit="KL" decimals={3} />
+        <Row label="Specific Oil Consumption" kpi="specific_oil" unit="ml/kWh" decimals={3} />
+
+        <Row label="Aux. Power Consumption" kpi="aux_power" unit="MU" decimals={3} />
+        <Row label="Aux. Power Consumption" kpi="aux_power_percent" unit="%" decimals={2} />
+
+        <Row label="Stack Emission (SPM)" kpi="stack_emission" unit="mg/Nm³" decimals={2} />
+        <Row label="Steam Generation" kpi="steam_generation" unit="T" decimals={3} />
+        <Row label="Specific Steam Consumption" kpi="specific_steam" unit="T/MWh" decimals={3} />
+
+        <Row label="DM Water Consumption" kpi="dm_water" unit="Cu.M" decimals={3} />
+        <Row label="Specific DM Water Consumption" kpi="specific_dm_percent" unit="%" decimals={2} />
+
+      </tbody>
+    </table>
+  </div>
+</div>
+
 
               {/* Three Column Layout */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

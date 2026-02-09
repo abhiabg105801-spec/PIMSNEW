@@ -3,6 +3,9 @@ from sqlalchemy import select, func, delete
 from datetime import datetime
 from utils.timezone_utils import now_ist
 from .dm_models import DMEntryDB
+import logging
+
+logger = logging.getLogger(__name__)
 
 # =======================================================
 # AUTO SAMPLE NUMBER GENERATOR (MODULE + YYYYMM + SEQ)
@@ -45,6 +48,8 @@ async def dm_create_entries(db: AsyncSession, payload: dict):
 
     # parse time safely
     try:
+        if len(raw_time) == 5:  # HH:MM
+            raw_time += ":00"
         py_time = datetime.strptime(raw_time, "%H:%M:%S").time()
     except:
         py_time = datetime.strptime(raw_time, "%H:%M").time()
@@ -57,10 +62,21 @@ async def dm_create_entries(db: AsyncSession, payload: dict):
     rows = []
 
     for entry in payload["entries"]:
+        # CRITICAL: Get location from entry FIRST, then fallback to payload
+        # Frontend sends location inside each entry for chemical matrix
+        entry_location = entry.get("location")
+        if not entry_location:
+            entry_location = payload.get("location")
+        
+        # Debug logging
+        logger.info(f"Creating entry: parameter={entry.get('parameter')}, "
+                   f"location={entry_location}, value={entry.get('value')}")
+        
         row = DMEntryDB(
             sample_no=sample_no,
             date=date_obj,
             time=py_time,
+            shift=payload.get("shift"),
             module=payload["module"],
             category=payload.get("category"),
 
@@ -69,7 +85,9 @@ async def dm_create_entries(db: AsyncSession, payload: dict):
             main_area=payload.get("main_area"),
             main_collection_area=payload.get("main_collection_area"),
             exact_collection_area=payload.get("exact_collection_area"),
-            location=payload.get("location"),
+            
+            # CRITICAL: Use entry_location (from entry.location or payload.location)
+            location=entry_location,
 
             parameter=entry["parameter"],
             value=entry.get("value"),
@@ -79,9 +97,12 @@ async def dm_create_entries(db: AsyncSession, payload: dict):
         rows.append(row)
 
     await db.commit()
+    
+    # Refresh all rows to get DB-generated values
     for r in rows:
         await db.refresh(r)
 
+    logger.info(f"Successfully created {len(rows)} entries for sample {sample_no}")
     return rows
 
 
@@ -157,6 +178,8 @@ async def dm_get_by_sample(db: AsyncSession, sample_no: str):
 async def dm_update_entries(db: AsyncSession, payload: dict):
     sample_no = payload["sample_no"]
 
+    logger.info(f"Updating sample {sample_no}")
+    
     # delete existing rows
     await db.execute(
         delete(DMEntryDB).where(DMEntryDB.sample_no == sample_no)
@@ -171,6 +194,8 @@ async def dm_update_entries(db: AsyncSession, payload: dict):
 # DELETE SAMPLE GROUP
 # =======================================================
 async def dm_delete_by_sample(db: AsyncSession, sample_no: str):
+    logger.info(f"Deleting sample {sample_no}")
+    
     await db.execute(
         delete(DMEntryDB).where(DMEntryDB.sample_no == sample_no)
     )
@@ -178,6 +203,9 @@ async def dm_delete_by_sample(db: AsyncSession, sample_no: str):
     return True
 
 
+# =======================================================
+# GET RAW DATA BY DATE RANGE
+# =======================================================
 async def dm_get_raw_by_range(db, start_date, end_date, module=None):
     stmt = select(DMEntryDB).where(
         DMEntryDB.date.between(start_date, end_date)

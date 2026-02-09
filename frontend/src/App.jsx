@@ -7,7 +7,27 @@ import {
   NavLink,
   useLocation,
 } from "react-router-dom";
+import {
+  Home,
+  Zap,
+  Truck,
+  Wrench,
+  LineChart,
+  Droplets,
+  FlaskConical,
+  FileText,
+  GitBranch,
+  Settings,
+  RotateCcw,
+  CalendarClock,
+  SlidersHorizontal,
+  UserCog,
+  ChevronDown,
+  BarChart3,
+  Mail,
+} from "lucide-react";
 
+/* ================= PAGES ================= */
 import Login from "./pages/Login";
 import Reports from "./pages/Reports";
 import PlantShutdownPage from "./pages/PlantShutdownPage";
@@ -22,20 +42,22 @@ import TotalizerEntry from "./pages/TotalizerEntry";
 import FuelUnloadingPage from "./pages/FuelDashboard";
 import DMPlantPage from "./pages/UniversalPIMSPage";
 import ChemicalStockPage from "./pages/ChemicalStockPage";
-import AdminTotalizerConfigPage from './pages/AdminTotalizerConfigPage';
-import KPIOffsetManagementPage from './pages/KPIOffsetManagementPage';
-import InceptionOffsetManager from './pages/InceptionOffsetManager';
+import AdminTotalizerConfigPage from "./pages/AdminTotalizerConfigPage";
+import KPIOffsetManagementPage from "./pages/KPIOffsetManagementPage";
+import InceptionOffsetManager from "./pages/InceptionOffsetManager";
+import DMWaterPage from './pages/DMWaterPage';
+import DMPlantReport from './pages/DMPlantReport';
 
-/* ================= JWT DECODE ================= */
+/* ================= JWT ================= */
 function decodeJWT(token) {
   try {
-    const base64 = token.split(".")[1];
-    return JSON.parse(atob(base64));
+    return JSON.parse(atob(token.split(".")[1]));
   } catch {
     return null;
   }
 }
 
+/* ================= APP ================= */
 export default function App() {
   const [authHeader, setAuthHeader] = useState(null);
 
@@ -45,8 +67,7 @@ export default function App() {
   }, []);
 
   const handleLogin = (token) => {
-    const jwt = token.replace("Bearer ", "");
-    localStorage.setItem("authToken", jwt);
+    localStorage.setItem("authToken", token.replace("Bearer ", ""));
     setAuthHeader(token);
   };
 
@@ -64,20 +85,16 @@ export default function App() {
   );
 }
 
-/* ======================================================
-   MAIN LAYOUT - DARK STYLISH THEME
-====================================================== */
-
+/* ================= LAYOUT ================= */
 function Layout({ authHeader, onLogout }) {
   const decoded = decodeJWT(authHeader.replace("Bearer ", ""));
   const username = decoded?.sub || "User";
-  const roleId = decoded?.role_id || null;
+  const roleId = decoded?.role_id;
 
   const dmRoles = [1, 2, 3, 5, 7, 8];
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-900">
-      
       <style>{`
         @keyframes glow-pulse {
           0%, 100% { box-shadow: 0 0 20px rgba(249, 115, 22, 0.3); }
@@ -93,46 +110,44 @@ function Layout({ authHeader, onLogout }) {
 
       {/* ================= HEADER ================= */}
       <header className="fixed top-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-xl border-b border-slate-700/50 shadow-2xl">
-        
-        {/* TOP BAR */}
-        <div className="h-16 flex items-center justify-between px-6 relative">
-          
+        {/* TOP BAR - SLIM */}
+        <div className="h-12 flex items-center justify-between px-6 relative">
           {/* Animated Background Pattern */}
           <div className="absolute inset-0 opacity-5">
-            <div className="absolute inset-0" style={{
-              backgroundImage: `radial-gradient(circle at 2px 2px, rgba(249, 115, 22, 0.3) 1px, transparent 0)`,
-              backgroundSize: '30px 30px'
-            }}></div>
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundImage: `radial-gradient(circle at 2px 2px, rgba(249, 115, 22, 0.3) 1px, transparent 0)`,
+                backgroundSize: "30px 30px",
+              }}
+            ></div>
           </div>
 
-          {/* Logo Section */}
-          <div className="flex items-center gap-4 relative z-10">
-            <div className="flex items-center gap-3 px-4 py-2 bg-gradient-to-r from-slate-800 to-slate-700 rounded-lg border border-slate-600/50 shadow-lg">
-              <img src="/jsl-logo.png" alt="JSL Logo" className="h-10 brightness-125 drop-shadow-lg" />
-              <div className="h-8 w-px bg-slate-600"></div>
+          {/* Logo Section - Compact */}
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-slate-800 to-slate-700 rounded-lg border border-slate-600/50 shadow-lg">
+              <img
+                src="/jsl-logo.png"
+                alt="JSL Logo"
+                className="h-7 brightness-125 drop-shadow-lg"
+              />
+              <div className="h-6 w-px bg-slate-600"></div>
               <div>
-                <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Jindal Stainless</div>
-                <div className="text-[10px] font-semibold text-orange-500">Captive Power Plant</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Center Title */}
-          <div className="absolute left-1/2 -translate-x-1/2 hidden xl:block">
-            <div className="flex items-center gap-4">
-              <div className="text-center">
-                <h1 className="text-3xl font-black bg-gradient-to-r from-orange-500 via-orange-400 to-orange-500 bg-clip-text text-transparent tracking-tight">
-                  CAPTIVE POWER PLANT
-                </h1>
-                <div className="flex items-center justify-center gap-2 mt-1">
-                  <div className="h-px w-8 bg-gradient-to-r from-transparent to-orange-500"></div>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-                    PIMS • 2×125 MW + 14 MW
-                  </p>
-                  <div className="h-px w-8 bg-gradient-to-l from-transparent to-orange-500"></div>
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Jindal Stainless
+                </div>
+                <div className="text-[9px] font-semibold text-orange-500">
+                  Captive Power Plant
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Center Title - Simplified */}
+          <div className="absolute left-1/2 -translate-x-1/2 hidden lg:block">
+            <h1 className="text-2xl font-black bg-gradient-to-r from-orange-500 via-orange-400 to-orange-500 bg-clip-text text-transparent tracking-tight">
+              CAPTIVE POWER PLANT | PIMS
+            </h1>
           </div>
 
           {/* User Menu */}
@@ -141,78 +156,77 @@ function Layout({ authHeader, onLogout }) {
           </div>
         </div>
 
-        {/* Glowing Orange Line */}
-        <div className="h-1 bg-gradient-to-r from-transparent via-orange-500 to-transparent animate-glow-pulse"></div>
+        {/* Glowing Orange Line - Thinner */}
+        <div className="h-0.5 bg-gradient-to-r from-transparent via-orange-500 to-transparent animate-glow-pulse"></div>
 
-        {/* ================= NAV BAR ================= */}
+        {/* ================= NAV BAR - SLIM ================= */}
         <nav className="bg-slate-800/90 backdrop-blur-md border-b border-slate-700/30">
-          <div className="max-w-7xl mx-auto flex items-center h-12 gap-1 px-6">
+          <div className="flex items-center justify-center h-9 gap-1 px-6">
+            <NavItem to="/charts" label="Home" Icon={Home} />
 
-            {/* ===== HOME (KPI CHARTS) ===== */}
-            <NavItem to="/charts" label="Home" icon="🏠" />
-
-            {/* ===== 125 MW DROPDOWN ===== */}
-            <DropdownMenu 
-              label="125 MW" 
-              icon="⚡"
+            <DropdownMenu
+              label="125 MW"
+              Icon={Zap}
               items={[
-                { to: "/TotalizerEntry", label: "Daily Data Entry", icon: "📊" },
-                { to: "/fuel-unloading", label: "Fuel Unloading", icon: "🚚" },
-                { to: "/shutdowns", label: "Shutdown Log", icon: "🔧" },
-                { to: "/reports", label: "Report/Trend", icon: "📈" },
+                { to: "/TotalizerEntry", label: "Daily Data Entry", Icon: BarChart3 },
+                { to: "/fuel-unloading", label: "Fuel Unloading", Icon: Truck },
+                { to: "/shutdowns", label: "Shutdown Log", Icon: Wrench },
+                { to: "/reports", label: "Report/Trend", Icon: LineChart },
               ]}
             />
 
-            {/* ===== DM PLANT DROPDOWN ===== */}
             {dmRoles.includes(roleId) && (
-              <DropdownMenu 
-                label="DM Plant" 
-                icon="💧"
+              <DropdownMenu
+                label="DM Plant"
+                Icon={Droplets}
                 items={[
-                  { to: "/dm-plant", label: "DM Data Entry", icon: "📝" },
-                  { to: "/dm-chemical-stock", label: "Chemical Stock", icon: "🧪" },
+                  { to: "/dm-plant", label: "DM Data Entry", Icon: BarChart3 },
+                  { to: "/dm-water", label: "DM Water", Icon: BarChart3 },
+                  { to: "/dm-report", label: "DM Report", Icon: BarChart3 },
+                  { to: "/dm-chemical-stock", label: "Chemical Stock", Icon: FlaskConical },
                 ]}
               />
             )}
 
-            <NavItem to="/DesignDataPage" label="Design Data" icon="📐" />
-            <NavItem to="/LogicDiagramPage" label="Logic Diagrams" icon="🔀" />
+            <NavItem to="/DesignDataPage" label="Design Data" Icon={FileText} />
+            <NavItem to="/LogicDiagramPage" label="Logic Diagrams" Icon={GitBranch} />
 
-            {/* ===== SETTINGS DROPDOWN ===== */}
-            <DropdownMenu 
-              label="Settings" 
-              icon="⚙️"
+            <DropdownMenu
+              label="Settings"
+              Icon={Settings}
               items={[
-                { to: "/totalizerreset", label: "Totalizer Reset", icon: "🔄" },
-                { to: "/inception_offsets", label: "Inception Offsets", icon: "📅" },
-                { to: "/kpi_offsets", label: "KPI Offsets", icon: "📊" },
+                { to: "/totalizerreset", label: "Totalizer Reset", Icon: RotateCcw },
+                { to: "/inception_offsets", label: "Inception Offsets", Icon: CalendarClock },
+                { to: "/kpi_offsets", label: "KPI Offsets", Icon: SlidersHorizontal },
               ]}
             />
 
-            {username === "admin" && <NavItem to="/admin" label="Admin Panel" icon="👤" />}
-
+            {username === "admin" && (
+              <NavItem to="/admin" label="Admin Panel" Icon={UserCog} />
+            )}
           </div>
         </nav>
       </header>
 
       {/* ================= CONTENT ================= */}
-      <main className="flex-1 pt-[113px] pb-1 bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900">
+      <main className="flex-1 pt-[85px] pb-1 bg-white">
         <Routes>
           <Route path="/" element={<Navigate to="/charts" />} />
+          <Route path="/charts" element={<KpiChartsPage auth={authHeader} />} />
           <Route path="/TotalizerEntry" element={<TotalizerEntry auth={authHeader} />} />
           <Route path="/fuel-unloading" element={<FuelUnloadingPage auth={authHeader} />} />
-          <Route path="/reports" element={<Reports auth={authHeader} />} />
           <Route path="/shutdowns" element={<PlantShutdownPage auth={authHeader} />} />
+          <Route path="/reports" element={<Reports auth={authHeader} />} />
           <Route path="/dm-plant" element={<DMPlantPage auth={authHeader} />} />
           <Route path="/dm-chemical-stock" element={<ChemicalStockPage auth={authHeader} />} />
-          <Route path="/charts" element={<KpiChartsPage auth={authHeader} />} />
-          <Route path="/kpi-data" element={<KpiRangeViewer auth={authHeader} />} />
           <Route path="/DesignDataPage" element={<DesignDataPage auth={authHeader} />} />
           <Route path="/LogicDiagramPage" element={<LogicDiagramPage auth={authHeader} />} />
           <Route path="/totalizerreset" element={<AdminTotalizerConfigPage auth={authHeader} />} />
           <Route path="/inception_offsets" element={<InceptionOffsetManager auth={authHeader} />} />
           <Route path="/kpi_offsets" element={<KPIOffsetManagementPage auth={authHeader} />} />
           <Route path="/admin" element={<AdminPanel auth={authHeader} />} />
+          <Route path="/dm-water" element={<DMWaterPage auth={authHeader} />} />
+          <Route path="/dm-report" element={<DMPlantReport auth={authHeader} />} />
         </Routes>
       </main>
 
@@ -229,13 +243,7 @@ function Layout({ authHeader, onLogout }) {
               <span className="text-xs text-green-400 font-bold">System Online</span>
             </div>
           </div>
-          <a 
-            href="mailto:cppsupport@jsl.com" 
-            className="text-xs font-bold text-orange-500 hover:text-orange-400 transition-colors flex items-center gap-2"
-          >
-            <span>📧</span>
-            Contact Support
-          </a>
+          
         </div>
       </footer>
 
@@ -244,92 +252,78 @@ function Layout({ authHeader, onLogout }) {
   );
 }
 
-/* ================= NAV ITEM COMPONENT ================= */
-function NavItem({ to, label, icon }) {
+/* ================= NAV ITEM - SLIM ================= */
+function NavItem({ to, label, Icon }) {
   return (
     <NavLink
       to={to}
       className={({ isActive }) =>
-        `group relative flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all duration-300
-        ${isActive 
-          ? "bg-gradient-to-r from-orange-600 to-orange-500 text-white shadow-lg shadow-orange-500/30" 
-          : "text-slate-300 hover:text-white hover:bg-slate-700/50"
+        `group relative flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all duration-300
+        ${
+          isActive
+            ? "bg-gradient-to-r from-orange-600 to-orange-500 text-white shadow-lg shadow-orange-500/30"
+            : "text-slate-300 hover:text-white hover:bg-slate-700/50"
         }`
       }
     >
-      {({ isActive }) => (
-        <>
-          <span className="text-sm">{icon}</span>
-          <span>{label}</span>
-          {!isActive && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></span>
-          )}
-        </>
-      )}
+      <Icon size={12} />
+      <span>{label}</span>
+      <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></span>
     </NavLink>
   );
 }
 
-/* ================= DROPDOWN MENU COMPONENT - FIXED ================= */
-function DropdownMenu({ label, icon, items }) {
+/* ================= DROPDOWN MENU - SLIM ================= */
+function DropdownMenu({ label, Icon, items }) {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
   const timeoutRef = useRef(null);
-  
-  const isActive = items.some(item => location.pathname === item.to);
+
+  const isActive = items.some((item) => location.pathname === item.to);
 
   const handleMouseEnter = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setIsOpen(true);
   };
 
   const handleMouseLeave = () => {
-    timeoutRef.current = setTimeout(() => {
-      setIsOpen(false);
-    }, 200);
+    timeoutRef.current = setTimeout(() => setIsOpen(false), 200);
   };
 
   useEffect(() => {
     return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
   }, []);
 
   return (
-    <div 
+    <div
       className="relative"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <button
-        className={`group flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all duration-300
-        ${isActive 
-          ? "bg-gradient-to-r from-orange-600 to-orange-500 text-white shadow-lg shadow-orange-500/30" 
-          : "text-slate-300 hover:text-white hover:bg-slate-700/50"
+        className={`group flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all duration-300
+        ${
+          isActive
+            ? "bg-gradient-to-r from-orange-600 to-orange-500 text-white shadow-lg shadow-orange-500/30"
+            : "text-slate-300 hover:text-white hover:bg-slate-700/50"
         }`}
       >
-        <span className="text-sm">{icon}</span>
+        <Icon size={12} />
         <span>{label}</span>
-        <svg 
-          className={`w-3 h-3 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
-          fill="none" 
-          stroke="currentColor" 
-          viewBox="0 0 24 24"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
+        <ChevronDown
+          size={12}
+          className={`transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+        />
         {!isActive && (
           <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></span>
         )}
       </button>
 
       {isOpen && (
-        <div 
-          className="absolute top-full left-0 mt-1 w-56 bg-slate-800 backdrop-blur-xl border border-slate-600 rounded-lg shadow-2xl overflow-hidden dropdown-menu z-50"
+        <div
+          className="absolute top-full left-0 mt-1 w-52 bg-slate-800 backdrop-blur-xl border border-slate-600 rounded-lg shadow-2xl overflow-hidden dropdown-menu z-50"
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
@@ -339,15 +333,16 @@ function DropdownMenu({ label, icon, items }) {
                 key={index}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-2.5 text-xs font-semibold transition-all duration-200
-                  ${isActive 
-                    ? "bg-gradient-to-r from-orange-600/30 to-orange-500/20 text-orange-400 border-l-2 border-orange-500" 
-                    : "text-slate-300 hover:text-white hover:bg-slate-700 border-l-2 border-transparent"
+                  `flex items-center gap-2.5 px-3 py-2 text-[10px] font-semibold transition-all duration-200
+                  ${
+                    isActive
+                      ? "bg-gradient-to-r from-orange-600/30 to-orange-500/20 text-orange-400 border-l-2 border-orange-500"
+                      : "text-slate-300 hover:text-white hover:bg-slate-700 border-l-2 border-transparent"
                   }`
                 }
                 onClick={() => setIsOpen(false)}
               >
-                <span className="text-base">{item.icon}</span>
+                <item.Icon size={12} />
                 <span className="uppercase tracking-wide">{item.label}</span>
               </NavLink>
             ))}

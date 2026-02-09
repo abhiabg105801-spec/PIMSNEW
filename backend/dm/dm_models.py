@@ -6,13 +6,16 @@ from database import Base
 
 class DMEntryDB(Base):
     __tablename__ = "dm_entries"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(Integer, primary_key=True)
 
-    sample_no = Column(String(40), index=True)   # NEW FIELD
+    sample_no = Column(String(40), index=True)
 
     date = Column(Date, nullable=False, index=True)
     time = Column(Time, nullable=False)
+    
+    shift = Column(String(10), nullable=True)  # NEW FIELD for A/B/C
 
     module = Column(String(80), nullable=False, index=True)
     category = Column(String(120), nullable=True)
