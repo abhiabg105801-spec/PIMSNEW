@@ -4,13 +4,39 @@ from dm.chemical_models import ChemicalMasterDB, ChemicalStockTxnDB
 
 
 # =====================================================
-# MASTER
+# MASTER - ENHANCED WITH INITIAL STOCK
 # =====================================================
 async def create_chemical(db: AsyncSession, data):
+    """Create chemical with optional initial stock"""
+    initial_qty = data.pop('initial_stock', 0)
+    initial_cost = data.pop('initial_cost', 0)
+    
     chem = ChemicalMasterDB(**data)
+    chem.available_qty = initial_qty
+    chem.weighted_avg_cost = initial_cost
+    
     db.add(chem)
     await db.commit()
     await db.refresh(chem)
+    
+    # If initial stock provided, create opening balance transaction
+    if initial_qty > 0:
+        from datetime import datetime
+        opening_txn = ChemicalStockTxnDB(
+            chemical_id=chem.id,
+            txn_type="IN",
+            txn_date=datetime.now().date(),
+            txn_time=datetime.now().time(),
+            quantity=initial_qty,
+            unit_cost=initial_cost,
+            previous_stock=0,
+            updated_stock=initial_qty,
+            reason="Opening Balance",
+            remarks="Initial stock entry"
+        )
+        db.add(opening_txn)
+        await db.commit()
+    
     return chem
 
 
@@ -34,10 +60,13 @@ async def list_chemicals(db: AsyncSession):
 
 
 # =====================================================
-# TRANSACTIONS WITH WEIGHTED AVERAGE COST
+# TRANSACTIONS WITH STOCK TRACKING
 # =====================================================
 async def add_txn(db: AsyncSession, data):
     chem = await db.get(ChemicalMasterDB, data["chemical_id"])
+    
+    # ✅ Record previous stock
+    previous_stock = chem.available_qty
     
     if data["txn_type"] == "IN":
         # Calculate weighted average cost
@@ -53,6 +82,10 @@ async def add_txn(db: AsyncSession, data):
         # Use weighted average cost for OUT transactions
         data["unit_cost"] = chem.weighted_avg_cost
         chem.available_qty -= data["quantity"]
+    
+    # ✅ Set stock tracking fields
+    data["previous_stock"] = previous_stock
+    data["updated_stock"] = chem.available_qty
     
     txn = ChemicalStockTxnDB(**data)
     db.add(txn)
@@ -83,10 +116,12 @@ async def update_txn(db: AsyncSession, txn_id: int, data):
 
     # ---- ROLLBACK OLD TXN ----
     if txn.txn_type == "IN":
-        # Reverse weighted average calculation (simplified: just reverse qty)
         chem.available_qty -= txn.quantity
     else:
         chem.available_qty += txn.quantity
+
+    # ✅ Record previous stock before new transaction
+    previous_stock = chem.available_qty
 
     # ---- APPLY NEW TXN ----
     txn.txn_type = data["txn_type"]
@@ -112,6 +147,10 @@ async def update_txn(db: AsyncSession, txn_id: int, data):
         txn.unit_cost = chem.weighted_avg_cost
         chem.available_qty -= data["quantity"]
 
+    # ✅ Update stock tracking fields
+    txn.previous_stock = previous_stock
+    txn.updated_stock = chem.available_qty
+
     await db.commit()
     await db.refresh(txn)
     return txn
@@ -127,16 +166,45 @@ async def delete_txn(db: AsyncSession, txn_id: int):
 
     chem = await db.get(ChemicalMasterDB, txn.chemical_id)
 
-    # rollback
+    # Rollback stock
     if txn.txn_type == "IN":
         chem.available_qty -= txn.quantity
-        # Recalculate weighted average (simplified)
-        if chem.available_qty > 0:
-            # This is approximate - ideally recalculate from all transactions
-            pass
     else:
         chem.available_qty += txn.quantity
 
     await db.delete(txn)
     await db.commit()
     return True
+
+
+# =====================================================
+# ✅ NEW: GET SUMMARY BY CHEMICAL AND DATE RANGE
+# =====================================================
+async def get_chemical_summary(db: AsyncSession, start, end):
+    """Get summary of consumption and receipts per chemical"""
+    
+    stmt = (
+        select(ChemicalStockTxnDB)
+        .where(ChemicalStockTxnDB.txn_date.between(start, end))
+    )
+    txns = (await db.execute(stmt)).scalars().all()
+    
+    summary = {}
+    for txn in txns:
+        chem_id = txn.chemical_id
+        if chem_id not in summary:
+            summary[chem_id] = {
+                'total_in_qty': 0,
+                'total_out_qty': 0,
+                'total_in_value': 0,
+                'total_out_value': 0,
+            }
+        
+        if txn.txn_type == "IN":
+            summary[chem_id]['total_in_qty'] += txn.quantity
+            summary[chem_id]['total_in_value'] += (txn.quantity * txn.unit_cost)
+        else:
+            summary[chem_id]['total_out_qty'] += txn.quantity
+            summary[chem_id]['total_out_value'] += (txn.quantity * txn.unit_cost)
+    
+    return summary

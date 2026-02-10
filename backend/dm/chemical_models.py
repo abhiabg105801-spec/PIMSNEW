@@ -16,7 +16,7 @@ class ChemicalMasterDB(Base):
 
     available_qty = Column(Float, default=0)
     minimum_stock = Column(Float, default=0)
-    weighted_avg_cost = Column(Float, default=0)  # NEW: Weighted average cost
+    weighted_avg_cost = Column(Float, default=0)
 
     created_at = Column(DateTime, default=now_ist)
 
@@ -28,7 +28,7 @@ class ChemicalMasterDB(Base):
 
 
 # =====================================================
-# CHEMICAL STOCK TRANSACTIONS (IN / OUT)
+# CHEMICAL STOCK TRANSACTIONS (IN / OUT) - ENHANCED
 # =====================================================
 class ChemicalStockTxnDB(Base):
     __tablename__ = "chemical_stock_txn"
@@ -47,7 +47,11 @@ class ChemicalStockTxnDB(Base):
     txn_time = Column(Time, nullable=False)
 
     quantity = Column(Float, nullable=False)
-    unit_cost = Column(Float, nullable=False)  # NEW: Cost at transaction time
+    unit_cost = Column(Float, nullable=False)
+    
+    # ✅ NEW: Stock tracking
+    previous_stock = Column(Float, nullable=False, default=0)  # Stock before transaction
+    updated_stock = Column(Float, nullable=False, default=0)   # Stock after transaction
 
     # OUT specific
     feed_point = Column(String, nullable=True)

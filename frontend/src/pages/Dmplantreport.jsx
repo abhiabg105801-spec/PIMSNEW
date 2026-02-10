@@ -1,12 +1,12 @@
 // ======================================================================
-// DM PLANT REPORT - COMPLETE FRONTEND WITH CORPORATE THEME
+// DM PLANT REPORT - FINAL FRONTEND WITH COMBUSTIBLE U1/U2/STATION
 // ======================================================================
 
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { FileText, Download, Calendar, RefreshCw } from "lucide-react";
 
-const DMPlantReportComplete = () => {
+const DMPlantReportFinal = () => {
   const [reportDate, setReportDate] = useState(new Date().toISOString().slice(0, 10));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -52,129 +52,109 @@ const DMPlantReportComplete = () => {
   return (
     <div style={{ 
       minHeight: "100vh", 
-      background: "linear-gradient(to bottom right, #f8fafc, #e2e8f0)",
-      padding: "16px" 
+      backgroundColor: "#f9fafb",
+      padding: "20px" 
     }}>
       
-      {/* HEADER */}
+      {/* MINIMAL HEADER */}
       <div style={{ 
         backgroundColor: "white", 
-        border: "2px solid #cbd5e1", 
-        borderRadius: "12px", 
-        padding: "16px", 
-        marginBottom: "16px",
-        boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
+        border: "1px solid #d1d5db", 
+        borderRadius: "8px", 
+        padding: "16px 20px", 
+        marginBottom: "20px",
+        boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
         display: "flex", 
         alignItems: "center", 
         justifyContent: "space-between" 
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
           <div style={{ 
             padding: "10px", 
-            background: "linear-gradient(135deg, #f97316, #ea580c)", 
-            borderRadius: "10px", 
-            boxShadow: "0 2px 8px rgba(249,115,22,0.3)"
+            backgroundColor: "#374151",
+            borderRadius: "6px"
           }}>
-            <FileText size={24} style={{ color: "white" }} />
+            <FileText size={22} style={{ color: "white" }} />
           </div>
           <div>
             <h1 style={{ 
-              fontSize: "20px", 
+              fontSize: "18px", 
               fontWeight: "bold", 
               margin: 0,
-              background: "linear-gradient(to right, #f97316, #ea580c)",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent"
+              color: "#111827"
             }}>
               DM PLANT REPORT
             </h1>
             <p style={{ 
-              fontSize: "12px", 
-              color: "#64748b", 
+              fontSize: "13px", 
+              color: "#6b7280", 
               margin: 0,
-              fontWeight: "600"
+              fontWeight: "500"
             }}>
-              JSL Stainless Ltd., KNIC, Jajpur Road, Orissa
+              JSL Stainless Ltd.
             </p>
           </div>
         </div>
         
-        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          <Calendar size={16} style={{ color: "#64748b" }} />
+        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+          <Calendar size={18} style={{ color: "#6b7280" }} />
           <input 
             type="date" 
             value={reportDate} 
             onChange={(e) => setReportDate(e.target.value)} 
             style={{ 
-              padding: "6px 12px", 
-              fontSize: "13px",
-              fontWeight: "600",
-              border: "2px solid #cbd5e1", 
-              borderRadius: "6px",
-              outline: "none",
-              transition: "all 0.2s"
+              padding: "8px 12px", 
+              fontSize: "14px",
+              fontWeight: "500",
+              border: "1px solid #d1d5db", 
+              borderRadius: "5px",
+              outline: "none"
             }}
-            onFocus={(e) => e.target.style.borderColor = "#f97316"}
-            onBlur={(e) => e.target.style.borderColor = "#cbd5e1"}
           />
           <button 
             onClick={loadReport} 
             disabled={loading} 
             style={{ 
-              padding: "6px 16px", 
-              background: loading ? "#94a3b8" : "linear-gradient(135deg, #64748b, #475569)", 
+              padding: "8px 18px", 
+              backgroundColor: loading ? "#9ca3af" : "#374151", 
               color: "white", 
-              fontSize: "13px", 
-              fontWeight: "bold", 
-              borderRadius: "6px", 
+              fontSize: "14px", 
+              fontWeight: "600", 
+              borderRadius: "5px", 
               border: "none", 
               cursor: loading ? "not-allowed" : "pointer",
               display: "flex", 
               alignItems: "center", 
-              gap: "6px",
-              boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-              transition: "all 0.2s"
+              gap: "6px"
             }}
-            onMouseEnter={(e) => !loading && (e.target.style.transform = "translateY(-1px)")}
-            onMouseLeave={(e) => e.target.style.transform = "translateY(0)"}
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={16} />
             {loading ? "Loading..." : "Load"}
           </button>
           <button 
             onClick={downloadPDF} 
             style={{ 
-              padding: "6px 16px", 
-              background: "linear-gradient(135deg, #f97316, #ea580c)", 
+              padding: "8px 18px", 
+              backgroundColor: "#374151", 
               color: "white", 
-              fontSize: "13px", 
-              fontWeight: "bold", 
-              borderRadius: "6px", 
+              fontSize: "14px", 
+              fontWeight: "600", 
+              borderRadius: "5px", 
               border: "none", 
               cursor: "pointer",
               display: "flex", 
               alignItems: "center", 
-              gap: "6px",
-              boxShadow: "0 2px 8px rgba(249,115,22,0.3)",
-              transition: "all 0.2s"
-            }}
-            onMouseEnter={(e) => {
-              e.target.style.transform = "translateY(-1px)";
-              e.target.style.boxShadow = "0 4px 12px rgba(249,115,22,0.4)";
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.transform = "translateY(0)";
-              e.target.style.boxShadow = "0 2px 8px rgba(249,115,22,0.3)";
+              gap: "6px"
             }}
           >
-            <Download size={14} />
+            <Download size={16} />
             PDF
           </button>
         </div>
       </div>
 
       {data && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
           <Page1UnitTables unit1={data.unit1} unit2={data.unit2} />
           <Page2AnalysisTables cooling={data.cooling_tower} analysis={data.analysis} />
           <Page3ProductionTables 
@@ -192,32 +172,22 @@ const DMPlantReportComplete = () => {
 // ===============================================
 // UTILITY COMPONENTS
 // ===============================================
-const SectionHeader = ({ title, color = "#64748b" }) => (
+const SectionHeader = ({ title }) => (
   <div style={{ 
-    background: `linear-gradient(135deg, ${color}, ${adjustColor(color, -20)})`,
-    padding: "10px 16px", 
-    borderRadius: "8px 8px 0 0",
-    boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
+    backgroundColor: "#374151",
+    padding: "12px 18px", 
+    borderRadius: "6px 6px 0 0"
   }}>
     <span style={{ 
-      fontSize: "14px", 
+      fontSize: "15px", 
       fontWeight: "bold", 
       color: "white",
-      textTransform: "uppercase",
-      letterSpacing: "0.5px"
+      letterSpacing: "0.3px"
     }}>
       {title}
     </span>
   </div>
 );
-
-const adjustColor = (color, amount) => {
-  const num = parseInt(color.replace("#", ""), 16);
-  const r = Math.max(0, Math.min(255, (num >> 16) + amount));
-  const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amount));
-  const b = Math.max(0, Math.min(255, (num & 0x0000FF) + amount));
-  return "#" + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
-};
 
 // ===============================================
 // PAGE 1: UNIT TABLES
@@ -226,39 +196,39 @@ const Page1UnitTables = ({ unit1, unit2 }) => {
   const locations = ["Condensate", "Drum Water", "Feed Water", "Hot Reheated", "Saturated", "Super Heated"];
   const params = [
     { key: "ph", label: "pH" },
-    { key: "conductivity", label: "Cond." },
+    { key: "conductivity", label: "Cond" },
     { key: "N2H4", label: "N₂H₄" },
     { key: "SiO2", label: "SiO₂" },
     { key: "DO", label: "DO" },
     { key: "TDS", label: "TDS" },
     { key: "PO4", label: "PO₄" },
-    { key: "Hardness", label: "Hard." },
+    { key: "Hardness", label: "Hard" },
     { key: "Fe", label: "Fe" }
   ];
 
   const UnitTable = ({ title, data }) => (
     <div style={{ 
       backgroundColor: "white", 
-      border: "2px solid #cbd5e1", 
-      borderRadius: "12px", 
+      border: "1px solid #d1d5db", 
+      borderRadius: "8px", 
       overflow: "hidden",
-      boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
-      marginBottom: "16px"
+      boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+      marginBottom: "20px"
     }}>
-      <SectionHeader title={title} color="#64748b" />
+      <SectionHeader title={title} />
       
       <div style={{ overflowX: "auto" }}>
         <table style={{ 
           width: "100%", 
-          fontSize: "11px", 
+          fontSize: "13px",
           borderCollapse: "collapse" 
         }}>
           <thead>
-            <tr style={{ background: "linear-gradient(to right, #f1f5f9, #e2e8f0)" }}>
-              <th style={headerCellStyle}>Location</th>
-              <th style={headerCellStyle}>Value</th>
+            <tr style={{ backgroundColor: "#e5e7eb" }}>
+              <th style={headerStyle}>Location</th>
+              <th style={headerStyle}></th>
               {params.map(p => (
-                <th key={p.key} style={headerCellStyle}>{p.label}</th>
+                <th key={p.key} style={headerStyle}>{p.label}</th>
               ))}
             </tr>
           </thead>
@@ -267,32 +237,33 @@ const Page1UnitTables = ({ unit1, unit2 }) => {
               const stats = data[loc] || {};
               return (
                 <React.Fragment key={loc}>
-                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f8fafc" }}>
+                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f9fafb" }}>
                     <td rowSpan={3} style={{
                       ...cellStyle,
                       fontWeight: "700",
-                      backgroundColor: "#f1f5f9",
-                      color: "#334155"
+                      backgroundColor: "#f3f4f6",
+                      color: "#111827",
+                      fontSize: "13px"
                     }}>
                       {loc}
                     </td>
-                    <td style={{ ...cellStyle, fontWeight: "600", color: "#3b82f6" }}>Avg</td>
+                    <td style={{ ...cellStyle, fontWeight: "600", color: "#111827" }}>Avg</td>
                     {params.map(p => (
                       <td key={p.key} style={cellStyle}>
                         {stats[p.key]?.avg ?? "-"}
                       </td>
                     ))}
                   </tr>
-                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f8fafc" }}>
-                    <td style={{ ...cellStyle, fontWeight: "600", color: "#10b981" }}>Max</td>
+                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f9fafb" }}>
+                    <td style={{ ...cellStyle, fontWeight: "600", color: "#111827" }}>Max</td>
                     {params.map(p => (
                       <td key={p.key} style={cellStyle}>
                         {stats[p.key]?.max ?? "-"}
                       </td>
                     ))}
                   </tr>
-                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f8fafc" }}>
-                    <td style={{ ...cellStyle, fontWeight: "600", color: "#f59e0b" }}>Min</td>
+                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f9fafb" }}>
+                    <td style={{ ...cellStyle, fontWeight: "600", color: "#111827" }}>Min</td>
                     {params.map(p => (
                       <td key={p.key} style={cellStyle}>
                         {stats[p.key]?.min ?? "-"}
@@ -310,8 +281,8 @@ const Page1UnitTables = ({ unit1, unit2 }) => {
 
   return (
     <>
-      <UnitTable title="UNIT-1 CHEMICAL TEST RESULTS" data={unit1} />
-      <UnitTable title="UNIT-2 CHEMICAL TEST RESULTS" data={unit2} />
+      <UnitTable title="UNIT-1" data={unit1} />
+      <UnitTable title="UNIT-2" data={unit2} />
     </>
   );
 };
@@ -356,22 +327,22 @@ const CoolingTowerTable = ({ data }) => {
   return (
     <div style={{ 
       backgroundColor: "white", 
-      border: "2px solid #cbd5e1", 
-      borderRadius: "12px", 
+      border: "1px solid #d1d5db", 
+      borderRadius: "8px", 
       overflow: "hidden",
-      boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
-      marginBottom: "16px"
+      boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+      marginBottom: "20px"
     }}>
-      <SectionHeader title="COOLING TOWER ANALYSIS" color="#f97316" />
+      <SectionHeader title="COOLING TOWER ANALYSIS" />
       
       <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", fontSize: "10px", borderCollapse: "collapse" }}>
+        <table style={{ width: "100%", fontSize: "12px", borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ background: "linear-gradient(to right, #f1f5f9, #e2e8f0)" }}>
-              <th style={headerCellStyle}>Area</th>
-              <th style={headerCellStyle}>Value</th>
+            <tr style={{ backgroundColor: "#e5e7eb" }}>
+              <th style={headerStyle}>Area</th>
+              <th style={headerStyle}></th>
               {params.map(p => (
-                <th key={p.key} style={headerCellStyle}>{p.label}</th>
+                <th key={p.key} style={headerStyle}>{p.label}</th>
               ))}
             </tr>
           </thead>
@@ -380,32 +351,33 @@ const CoolingTowerTable = ({ data }) => {
               const stats = data[area] || {};
               return (
                 <React.Fragment key={area}>
-                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f8fafc" }}>
+                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f9fafb" }}>
                     <td rowSpan={3} style={{
                       ...cellStyle,
                       fontWeight: "700",
-                      backgroundColor: "#fef3c7",
-                      color: "#78350f"
+                      backgroundColor: "#f3f4f6",
+                      color: "#111827",
+                      fontSize: "12px"
                     }}>
                       {area}
                     </td>
-                    <td style={{ ...cellStyle, fontWeight: "600", color: "#3b82f6" }}>Avg</td>
+                    <td style={{ ...cellStyle, fontWeight: "600", color: "#111827" }}>Avg</td>
                     {params.map(p => (
                       <td key={p.key} style={cellStyle}>
                         {stats[p.key]?.avg ?? "-"}
                       </td>
                     ))}
                   </tr>
-                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f8fafc" }}>
-                    <td style={{ ...cellStyle, fontWeight: "600", color: "#10b981" }}>Max</td>
+                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f9fafb" }}>
+                    <td style={{ ...cellStyle, fontWeight: "600", color: "#111827" }}>Max</td>
                     {params.map(p => (
                       <td key={p.key} style={cellStyle}>
                         {stats[p.key]?.max ?? "-"}
                       </td>
                     ))}
                   </tr>
-                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f8fafc" }}>
-                    <td style={{ ...cellStyle, fontWeight: "600", color: "#f59e0b" }}>Min</td>
+                  <tr style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f9fafb" }}>
+                    <td style={{ ...cellStyle, fontWeight: "600", color: "#111827" }}>Min</td>
                     {params.map(p => (
                       <td key={p.key} style={cellStyle}>
                         {stats[p.key]?.min ?? "-"}
@@ -435,49 +407,52 @@ const ProximateAnalysisTables = ({ prox_u1, prox_u2 }) => {
                    ash: "", vm: "", fc: "", gcv: "", remarks: "" });
   }
 
+  const calcAvg = (rows, key) => {
+    const vals = rows.map(r => parseFloat(r[key] || 0)).filter(v => v > 0);
+    return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : "0.00";
+  };
+
   return (
     <div style={{ 
       backgroundColor: "white", 
-      border: "2px solid #cbd5e1", 
-      borderRadius: "12px", 
+      border: "1px solid #d1d5db", 
+      borderRadius: "8px", 
       overflow: "hidden",
-      boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
-      marginBottom: "16px"
+      boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+      marginBottom: "20px"
     }}>
-      <SectionHeader title="PROXIMATE ANALYSIS" color="#64748b" />
+      <SectionHeader title="PROXIMATE ANALYSIS" />
       
       <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", fontSize: "10px", borderCollapse: "collapse" }}>
+        <table style={{ width: "100%", fontSize: "12px", borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ background: "linear-gradient(135deg, #f97316, #ea580c)" }}>
-              <th colSpan={9} style={{ ...headerCellStyle, color: "white" }}>UNIT-1</th>
-              <th colSpan={7} style={{ ...headerCellStyle, color: "white" }}>UNIT-2</th>
+            <tr style={{ backgroundColor: "#374151" }}>
+              <th colSpan={8} style={{ ...headerStyle, color: "white", fontSize: "13px" }}>UNIT-1</th>
+              <th colSpan={6} style={{ ...headerStyle, color: "white", fontSize: "13px" }}>UNIT-2</th>
             </tr>
-            <tr style={{ background: "linear-gradient(to right, #f1f5f9, #e2e8f0)" }}>
-              <th style={headerCellStyle}>Shift</th>
-              <th style={headerCellStyle}>Time</th>
-              <th style={headerCellStyle}>Point</th>
-              <th style={headerCellStyle}>Moist%</th>
-              <th style={headerCellStyle}>Ash%</th>
-              <th style={headerCellStyle}>VM%</th>
-              <th style={headerCellStyle}>FC%</th>
-              <th style={headerCellStyle}>GCV</th>
-              <th style={headerCellStyle}>Rmks</th>
-              <th style={headerCellStyle}>Point</th>
-              <th style={headerCellStyle}>Moist%</th>
-              <th style={headerCellStyle}>Ash%</th>
-              <th style={headerCellStyle}>VM%</th>
-              <th style={headerCellStyle}>FC%</th>
-              <th style={headerCellStyle}>GCV</th>
-              <th style={headerCellStyle}>Rmks</th>
+            <tr style={{ backgroundColor: "#e5e7eb" }}>
+              <th style={headerStyle}>Shift</th>
+              <th style={headerStyle}>Time</th>
+              <th style={headerStyle}>Point</th>
+              <th style={headerStyle}>Moist%</th>
+              <th style={headerStyle}>Ash%</th>
+              <th style={headerStyle}>VM%</th>
+              <th style={headerStyle}>GCV</th>
+              <th style={headerStyle}>Rmks</th>
+              <th style={headerStyle}>Point</th>
+              <th style={headerStyle}>Moist%</th>
+              <th style={headerStyle}>Ash%</th>
+              <th style={headerStyle}>VM%</th>
+              <th style={headerStyle}>GCV</th>
+              <th style={headerStyle}>Rmks</th>
             </tr>
           </thead>
           <tbody>
             {u1_rows.map((u1, i) => {
               const u2 = u2_rows[i];
               return (
-                <tr key={i} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f8fafc" }}>
-                  <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#fef3c7" }}>
+                <tr key={i} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f9fafb" }}>
+                  <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#f3f4f6" }}>
                     {u1.shift}
                   </td>
                   <td style={cellStyle}>{u1.time}</td>
@@ -485,19 +460,32 @@ const ProximateAnalysisTables = ({ prox_u1, prox_u2 }) => {
                   <td style={cellStyle}>{u1.moisture || ""}</td>
                   <td style={cellStyle}>{u1.ash || ""}</td>
                   <td style={cellStyle}>{u1.vm || ""}</td>
-                  <td style={cellStyle}>{u1.fc || ""}</td>
                   <td style={cellStyle}>{u1.gcv || ""}</td>
-                  <td style={{ ...cellStyle, fontSize: "9px" }}>{u1.remarks || ""}</td>
+                  <td style={{ ...cellStyle, fontSize: "11px" }}>{u1.remarks || ""}</td>
                   <td style={cellStyle}>{u2.collection_point}</td>
                   <td style={cellStyle}>{u2.moisture || ""}</td>
                   <td style={cellStyle}>{u2.ash || ""}</td>
                   <td style={cellStyle}>{u2.vm || ""}</td>
-                  <td style={cellStyle}>{u2.fc || ""}</td>
                   <td style={cellStyle}>{u2.gcv || ""}</td>
-                  <td style={{ ...cellStyle, fontSize: "9px" }}>{u2.remarks || ""}</td>
+                  <td style={{ ...cellStyle, fontSize: "11px" }}>{u2.remarks || ""}</td>
                 </tr>
               );
             })}
+            {/* AVERAGE ROW */}
+            <tr style={{ backgroundColor: "#e5e7eb", fontWeight: "bold" }}>
+              <td colSpan={3} style={{ ...cellStyle, textAlign: "right", fontWeight: "700" }}>AVERAGE:</td>
+              <td style={cellStyle}>{calcAvg(u1_rows, 'moisture')}</td>
+              <td style={cellStyle}>{calcAvg(u1_rows, 'ash')}</td>
+              <td style={cellStyle}>{calcAvg(u1_rows, 'vm')}</td>
+              <td style={cellStyle}>{calcAvg(u1_rows, 'gcv')}</td>
+              <td style={cellStyle}></td>
+              <td style={{ ...cellStyle, textAlign: "right", fontWeight: "700" }}>AVG:</td>
+              <td style={cellStyle}>{calcAvg(u2_rows, 'moisture')}</td>
+              <td style={cellStyle}>{calcAvg(u2_rows, 'ash')}</td>
+              <td style={cellStyle}>{calcAvg(u2_rows, 'vm')}</td>
+              <td style={cellStyle}>{calcAvg(u2_rows, 'gcv')}</td>
+              <td style={cellStyle}></td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -520,49 +508,53 @@ const SieveAndCombustibleTables = ({ sieve_u1, sieve_u2, combustible }) => {
 
   const comb_rows = combustible.slice(0, 10);
 
+  const calcAvg = (rows, key) => {
+    const vals = rows.map(r => parseFloat(r[key] || 0)).filter(v => v > 0);
+    return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : "0.00";
+  };
+
   return (
     <div style={{ 
       display: "grid", 
       gridTemplateColumns: "2fr 1fr", 
-      gap: "16px" 
+      gap: "20px" 
     }}>
       {/* SIEVE TABLE */}
       <div style={{ 
         backgroundColor: "white", 
-        border: "2px solid #cbd5e1", 
-        borderRadius: "12px", 
+        border: "1px solid #d1d5db", 
+        borderRadius: "8px", 
         overflow: "hidden",
-        boxShadow: "0 4px 6px rgba(0,0,0,0.1)"
+        boxShadow: "0 1px 3px rgba(0,0,0,0.1)"
       }}>
-        <SectionHeader title="SIEVE ANALYSIS" color="#64748b" />
+        <SectionHeader title="SIEVE ANALYSIS" />
         
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", fontSize: "10px", borderCollapse: "collapse" }}>
+          <table style={{ width: "100%", fontSize: "12px", borderCollapse: "collapse" }}>
             <thead>
-              <tr style={{ background: "linear-gradient(135deg, #f97316, #ea580c)" }}>
-                <th colSpan={6} style={{ ...headerCellStyle, color: "white" }}>UNIT-1</th>
-                <th colSpan={5} style={{ ...headerCellStyle, color: "white" }}>UNIT-2</th>
+              <tr style={{ backgroundColor: "#374151" }}>
+                <th colSpan={6} style={{ ...headerStyle, color: "white", fontSize: "13px" }}>UNIT-1</th>
+                <th colSpan={4} style={{ ...headerStyle, color: "white", fontSize: "13px" }}>UNIT-2</th>
               </tr>
-              <tr style={{ background: "linear-gradient(to right, #f1f5f9, #e2e8f0)" }}>
-                <th style={headerCellStyle}>Shift</th>
-                <th style={headerCellStyle}>Time</th>
-                <th style={headerCellStyle}>Point</th>
-                <th style={headerCellStyle}>200M</th>
-                <th style={headerCellStyle}>100M</th>
-                <th style={headerCellStyle}>&gt;50M</th>
-                <th style={headerCellStyle}>Shift</th>
-                <th style={headerCellStyle}>Point</th>
-                <th style={headerCellStyle}>200M</th>
-                <th style={headerCellStyle}>100M</th>
-                <th style={headerCellStyle}>&gt;50M</th>
+              <tr style={{ backgroundColor: "#e5e7eb" }}>
+                <th style={headerStyle}>Shift</th>
+                <th style={headerStyle}>Time</th>
+                <th style={headerStyle}>Point</th>
+                <th style={headerStyle}>200M</th>
+                <th style={headerStyle}>100M</th>
+                <th style={headerStyle}>&gt;50M</th>
+                <th style={headerStyle}>Point</th>
+                <th style={headerStyle}>200M</th>
+                <th style={headerStyle}>100M</th>
+                <th style={headerStyle}>&gt;50M</th>
               </tr>
             </thead>
             <tbody>
               {s1_rows.map((s1, i) => {
                 const s2 = s2_rows[i];
                 return (
-                  <tr key={i} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f8fafc" }}>
-                    <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#fef3c7" }}>
+                  <tr key={i} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f9fafb" }}>
+                    <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#f3f4f6" }}>
                       {s1.shift}
                     </td>
                     <td style={cellStyle}>{s1.time}</td>
@@ -570,7 +562,6 @@ const SieveAndCombustibleTables = ({ sieve_u1, sieve_u2, combustible }) => {
                     <td style={cellStyle}>{s1.size_200 || ""}</td>
                     <td style={cellStyle}>{s1.size_100 || ""}</td>
                     <td style={cellStyle}>{s1.size_50 || ""}</td>
-                    <td style={cellStyle}>{s2.shift}</td>
                     <td style={cellStyle}>{s2.collection_point}</td>
                     <td style={cellStyle}>{s2.size_200 || ""}</td>
                     <td style={cellStyle}>{s2.size_100 || ""}</td>
@@ -578,46 +569,80 @@ const SieveAndCombustibleTables = ({ sieve_u1, sieve_u2, combustible }) => {
                   </tr>
                 );
               })}
+              {/* AVERAGE ROW */}
+              <tr style={{ backgroundColor: "#e5e7eb", fontWeight: "bold" }}>
+                <td colSpan={3} style={{ ...cellStyle, textAlign: "right", fontWeight: "700" }}>AVERAGE:</td>
+                <td style={cellStyle}>{calcAvg(s1_rows, 'size_200')}</td>
+                <td style={cellStyle}>{calcAvg(s1_rows, 'size_100')}</td>
+                <td style={cellStyle}>{calcAvg(s1_rows, 'size_50')}</td>
+                <td style={{ ...cellStyle, textAlign: "right", fontWeight: "700" }}>AVG:</td>
+                <td style={cellStyle}>{calcAvg(s2_rows, 'size_200')}</td>
+                <td style={cellStyle}>{calcAvg(s2_rows, 'size_100')}</td>
+                <td style={cellStyle}>{calcAvg(s2_rows, 'size_50')}</td>
+              </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* COMBUSTIBLE TABLE */}
+      {/* COMBUSTIBLE TABLE - WITH UNIT-1, UNIT-2, STATION */}
       <div style={{ 
         backgroundColor: "white", 
-        border: "2px solid #cbd5e1", 
-        borderRadius: "12px", 
+        border: "1px solid #d1d5db", 
+        borderRadius: "8px", 
         overflow: "hidden",
-        boxShadow: "0 4px 6px rgba(0,0,0,0.1)"
+        boxShadow: "0 1px 3px rgba(0,0,0,0.1)"
       }}>
-        <SectionHeader title="COMBUSTIBLE ANALYSIS" color="#f97316" />
+        <SectionHeader title="COMBUSTIBLE ANALYSIS" />
         
-        <table style={{ width: "100%", fontSize: "10px", borderCollapse: "collapse" }}>
+        <table style={{ width: "100%", fontSize: "12px", borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ background: "linear-gradient(to right, #f1f5f9, #e2e8f0)" }}>
-              <th style={headerCellStyle}>Parameter</th>
-              <th style={headerCellStyle}>U#1</th>
-              <th style={headerCellStyle}>U#2</th>
-              <th style={headerCellStyle}>Station</th>
+            <tr style={{ backgroundColor: "#e5e7eb" }}>
+              <th style={headerStyle}>Parameter</th>
+              <th style={headerStyle}>Unit-1</th>
+              <th style={headerStyle}>Unit-2</th>
+              <th style={headerStyle}>Station</th>
             </tr>
           </thead>
           <tbody>
             {comb_rows.map((c, i) => {
-              const param = c.bah ? "UBC%(FlyAsh)" : c.ah ? "UBC%(ECOAsh)" : "UBC%(BotAsh)";
-              const val = c.bah || c.ah || c.esp || "";
+              // Determine parameter and values
+              let param = "", u1_val = "", u2_val = "";
+              
+              if (c.unit1_bah || c.unit2_bah) {
+                param = "UBC% (BAH)";
+                u1_val = c.unit1_bah || "";
+                u2_val = c.unit2_bah || "";
+              } else if (c.unit1_ah || c.unit2_ah) {
+                param = "UBC% (AH)";
+                u1_val = c.unit1_ah || "";
+                u2_val = c.unit2_ah || "";
+              } else if (c.unit1_esp || c.unit2_esp) {
+                param = "UBC% (ESP)";
+                u1_val = c.unit1_esp || "";
+                u2_val = c.unit2_esp || "";
+              }
+              
+              // Calculate station average
+              const vals = [];
+              if (u1_val && u1_val !== "") vals.push(parseFloat(u1_val));
+              if (u2_val && u2_val !== "") vals.push(parseFloat(u2_val));
+              const station = vals.length > 0 ? (vals.reduce((a,b) => a+b, 0) / vals.length).toFixed(2) : "";
+              
               return (
-                <tr key={i} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f8fafc" }}>
+                <tr key={i} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f9fafb" }}>
                   <td style={{ ...cellStyle, textAlign: "left", fontWeight: "600" }}>{param}</td>
-                  <td style={cellStyle}>{val}</td>
-                  <td style={cellStyle}></td>
-                  <td style={cellStyle}>{c.station || ""}</td>
+                  <td style={cellStyle}>{u1_val}</td>
+                  <td style={cellStyle}>{u2_val}</td>
+                  <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#f3f4f6" }}>
+                    {station}
+                  </td>
                 </tr>
               );
             })}
             {[...Array(Math.max(0, 10 - comb_rows.length))].map((_, i) => (
               <tr key={`empty-${i}`} style={{ 
-                backgroundColor: (comb_rows.length + i) % 2 === 0 ? "white" : "#f8fafc" 
+                backgroundColor: (comb_rows.length + i) % 2 === 0 ? "white" : "#f9fafb" 
               }}>
                 <td style={cellStyle}></td>
                 <td style={cellStyle}></td>
@@ -636,7 +661,7 @@ const SieveAndCombustibleTables = ({ sieve_u1, sieve_u2, combustible }) => {
 // PAGE 3: PRODUCTION + CHEMICAL + DESIGN
 // ===============================================
 const Page3ProductionTables = ({ production, chemical, design, reportDate }) => (
-  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+  <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
     <ProductionTable data={production} reportDate={reportDate} />
     <ChemicalInventoryTable data={chemical} />
     <DesignParametersTable data={design} />
@@ -644,44 +669,41 @@ const Page3ProductionTables = ({ production, chemical, design, reportDate }) => 
 );
 
 const ProductionTable = ({ data, reportDate }) => {
-  const first = new Date(reportDate);
-  first.setDate(1);
-  
   return (
     <div style={{ 
       backgroundColor: "white", 
-      border: "2px solid #cbd5e1", 
-      borderRadius: "12px", 
+      border: "1px solid #d1d5db", 
+      borderRadius: "8px", 
       overflow: "hidden",
-      boxShadow: "0 4px 6px rgba(0,0,0,0.1)"
+      boxShadow: "0 1px 3px rgba(0,0,0,0.1)"
     }}>
-      <SectionHeader title="PRODUCTION & CONSUMPTION REPORT" color="#64748b" />
+      <SectionHeader title="PRODUCTION & CONSUMPTION" />
       
       <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", fontSize: "10px", borderCollapse: "collapse" }}>
+        <table style={{ width: "100%", fontSize: "12px", borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ background: "linear-gradient(to right, #f1f5f9, #e2e8f0)" }}>
-              <th style={headerCellStyle}>Shift</th>
-              <th style={headerCellStyle}>Prod(T)</th>
-              <th style={headerCellStyle}>2x125MW</th>
-              <th style={headerCellStyle}>14MW</th>
-              <th style={headerCellStyle}>COBP</th>
-              <th style={headerCellStyle}>Total</th>
-              <th style={headerCellStyle}>T1%</th>
-              <th style={headerCellStyle}>T2%</th>
-              <th style={headerCellStyle}>T1(MT)</th>
-              <th style={headerCellStyle}>T2(MT)</th>
-              <th style={headerCellStyle}>Tot(MT)</th>
-              <th style={headerCellStyle}></th>
-              <th style={headerCellStyle}>Day</th>
-              <th style={headerCellStyle}>Month</th>
-              <th style={headerCellStyle}>Year</th>
+            <tr style={{ backgroundColor: "#e5e7eb" }}>
+              <th style={headerStyle}>Shift</th>
+              <th style={headerStyle}>Prod</th>
+              <th style={headerStyle}>2x125</th>
+              <th style={headerStyle}>14MW</th>
+              <th style={headerStyle}>COBP</th>
+              <th style={headerStyle}>Total</th>
+              <th style={headerStyle}>T1%</th>
+              <th style={headerStyle}>T1(MT)</th>
+              <th style={headerStyle}>T2%</th>
+              <th style={headerStyle}>T2(MT)</th>
+              <th style={headerStyle}>Tot(MT)</th>
+              <th style={headerStyle}></th>
+              <th style={headerStyle}>Day</th>
+              <th style={headerStyle}>Month</th>
+              <th style={headerStyle}>Year</th>
             </tr>
           </thead>
           <tbody>
             {["A", "B", "C"].map((shift, i) => {
               const s = data.shifts[shift];
-              const label = i === 0 ? "Prod." : i === 1 ? "Cons." : "2X125";
+              const label = i === 0 ? "Prod" : i === 1 ? "Cons" : "2X125";
               const day = i === 0 ? data.cumulative.day_prod : 
                          i === 1 ? data.cumulative.day_cons : 
                          data.cumulative.day_2x125;
@@ -692,8 +714,8 @@ const ProductionTable = ({ data, reportDate }) => {
                           i === 1 ? data.cumulative.year_cons : 
                           data.cumulative.year_2x125;
               return (
-                <tr key={shift} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f8fafc" }}>
-                  <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#fef3c7" }}>
+                <tr key={shift} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f9fafb" }}>
+                  <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#f3f4f6" }}>
                     {shift}
                   </td>
                   <td style={cellStyle}>{s.produced || 0}</td>
@@ -701,12 +723,12 @@ const ProductionTable = ({ data, reportDate }) => {
                   <td style={cellStyle}>{s.cons_14mw || 0}</td>
                   <td style={cellStyle}>{s.cons_cobp || 0}</td>
                   <td style={cellStyle}>{s.total || 0}</td>
-                  <td style={cellStyle}></td>
-                  <td style={cellStyle}></td>
-                  <td style={cellStyle}></td>
-                  <td style={cellStyle}></td>
-                  <td style={cellStyle}></td>
-                  <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#e0f2fe" }}>
+                  <td style={cellStyle}>{s.tank1_percent.toFixed(1)}%</td>
+                  <td style={cellStyle}>{s.tank1_mt.toFixed(1)}</td>
+                  <td style={cellStyle}>{s.tank2_percent.toFixed(1)}%</td>
+                  <td style={cellStyle}>{s.tank2_mt.toFixed(1)}</td>
+                  <td style={cellStyle}>{s.total_mt.toFixed(1)}</td>
+                  <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#e5e7eb" }}>
                     {label}
                   </td>
                   <td style={cellStyle}>{day}</td>
@@ -716,7 +738,7 @@ const ProductionTable = ({ data, reportDate }) => {
               );
             })}
             <tr style={{ backgroundColor: "white", fontWeight: "700" }}>
-              <td style={{ ...cellStyle, backgroundColor: "#f97316", color: "white" }}>Total</td>
+              <td style={{ ...cellStyle, backgroundColor: "#374151", color: "white" }}>Total</td>
               <td style={cellStyle}>{data.day_total.produced || 0}</td>
               <td style={cellStyle}>{data.day_total.cons_2x125 || 0}</td>
               <td style={cellStyle}>{data.day_total.cons_14mw || 0}</td>
@@ -727,14 +749,14 @@ const ProductionTable = ({ data, reportDate }) => {
               <td style={cellStyle}></td>
               <td style={cellStyle}></td>
               <td style={cellStyle}></td>
-              <td style={{ ...cellStyle, backgroundColor: "#e0f2fe" }}>14MW</td>
+              <td style={{ ...cellStyle, backgroundColor: "#e5e7eb" }}>14MW</td>
               <td style={cellStyle}>{data.cumulative.day_14mw}</td>
               <td style={cellStyle}>{data.cumulative.month_14mw}</td>
               <td style={cellStyle}>{data.cumulative.year_14mw}</td>
             </tr>
-            <tr style={{ backgroundColor: "#f8fafc" }}>
+            <tr style={{ backgroundColor: "#f9fafb" }}>
               <td colSpan={11} style={cellStyle}></td>
-              <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#e0f2fe" }}>COBP</td>
+              <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#e5e7eb" }}>COBP</td>
               <td style={cellStyle}>{data.cumulative.day_cobp}</td>
               <td style={cellStyle}>{data.cumulative.month_cobp}</td>
               <td style={cellStyle}>{data.cumulative.year_cobp}</td>
@@ -749,38 +771,36 @@ const ProductionTable = ({ data, reportDate }) => {
 const ChemicalInventoryTable = ({ data }) => (
   <div style={{ 
     backgroundColor: "white", 
-    border: "2px solid #cbd5e1", 
-    borderRadius: "12px", 
+    border: "1px solid #d1d5db", 
+    borderRadius: "8px", 
     overflow: "hidden",
-    boxShadow: "0 4px 6px rgba(0,0,0,0.1)"
+    boxShadow: "0 1px 3px rgba(0,0,0,0.1)"
   }}>
-    <SectionHeader title="CHEMICAL INVENTORY" color="#f97316" />
+    <SectionHeader title="CHEMICAL INVENTORY" />
     
     <div style={{ overflowX: "auto" }}>
-      <table style={{ width: "100%", fontSize: "10px", borderCollapse: "collapse" }}>
+      <table style={{ width: "100%", fontSize: "12px", borderCollapse: "collapse" }}>
         <thead>
-          <tr style={{ background: "linear-gradient(135deg, #f97316, #ea580c)" }}>
-            <th style={{ ...headerCellStyle, color: "white" }}></th>
-            <th colSpan={2} style={{ ...headerCellStyle, color: "white" }}>DM PLANT</th>
-            <th colSpan={6} style={{ ...headerCellStyle, color: "white" }}>BOILER</th>
-            <th colSpan={4} style={{ ...headerCellStyle, color: "white" }}>COOLING TOWER</th>
-            <th style={{ ...headerCellStyle, color: "white" }}></th>
+          <tr style={{ backgroundColor: "#374151" }}>
+            <th style={{ ...headerStyle, color: "white" }}></th>
+            <th colSpan={2} style={{ ...headerStyle, color: "white" }}>DM PLANT</th>
+            <th colSpan={6} style={{ ...headerStyle, color: "white" }}>BOILER</th>
+            <th colSpan={4} style={{ ...headerStyle, color: "white" }}>COOLING TOWER</th>
           </tr>
-          <tr style={{ background: "linear-gradient(to right, #f1f5f9, #e2e8f0)" }}>
-            <th style={headerCellStyle}></th>
-            <th style={headerCellStyle}>HCL</th>
-            <th style={headerCellStyle}>NaOH</th>
-            <th style={headerCellStyle}>TSP</th>
-            <th style={headerCellStyle}>NH₃</th>
-            <th style={headerCellStyle}>N₂H₄</th>
-            <th style={headerCellStyle}>H₂SO₄</th>
-            <th style={headerCellStyle}>Hypo</th>
-            <th style={headerCellStyle}>OrgPO₄</th>
-            <th style={headerCellStyle}>SHMP</th>
-            <th style={headerCellStyle}>TER</th>
-            <th style={headerCellStyle}>ZnCl₂</th>
-            <th style={headerCellStyle}>BDEOPO</th>
-            <th style={headerCellStyle}>Rmks</th>
+          <tr style={{ backgroundColor: "#e5e7eb" }}>
+            <th style={headerStyle}></th>
+            <th style={headerStyle}>HCL</th>
+            <th style={headerStyle}>NaOH</th>
+            <th style={headerStyle}>TSP</th>
+            <th style={headerStyle}>NH₃</th>
+            <th style={headerStyle}>N₂H₄</th>
+            <th style={headerStyle}>H₂SO₄</th>
+            <th style={headerStyle}>Hypo</th>
+            <th style={headerStyle}>Org</th>
+            <th style={headerStyle}>SHMP</th>
+            <th style={headerStyle}>TER</th>
+            <th style={headerStyle}>ZnCl</th>
+            <th style={headerStyle}>BD</th>
           </tr>
         </thead>
         <tbody>
@@ -789,8 +809,8 @@ const ChemicalInventoryTable = ({ data }) => (
                          type === "received" ? "Received" : 
                          type === "consumed" ? "Consumed" : "Final";
             return (
-              <tr key={type} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f8fafc" }}>
-                <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#e0f2fe" }}>
+              <tr key={type} style={{ backgroundColor: i % 2 === 0 ? "white" : "#f9fafb" }}>
+                <td style={{ ...cellStyle, fontWeight: "700", backgroundColor: "#f3f4f6" }}>
                   {label}
                 </td>
                 <td style={cellStyle}>{data.dm_plant.HCL[type] || 0}</td>
@@ -805,7 +825,6 @@ const ChemicalInventoryTable = ({ data }) => (
                 <td style={cellStyle}>{data.cooling_tower.TER_Polymer[type] || 0}</td>
                 <td style={cellStyle}>{data.cooling_tower.Zinc_Chloride[type] || 0}</td>
                 <td style={cellStyle}>{data.cooling_tower.BD_EOPO[type] || 0}</td>
-                <td style={cellStyle}></td>
               </tr>
             );
           })}
@@ -818,32 +837,33 @@ const ChemicalInventoryTable = ({ data }) => (
 const DesignParametersTable = ({ data }) => (
   <div style={{ 
     backgroundColor: "white", 
-    border: "2px solid #cbd5e1", 
-    borderRadius: "12px", 
+    border: "1px solid #d1d5db", 
+    borderRadius: "8px", 
     overflow: "hidden",
-    boxShadow: "0 4px 6px rgba(0,0,0,0.1)"
+    boxShadow: "0 1px 3px rgba(0,0,0,0.1)"
   }}>
-    <SectionHeader title="DESIGN PARAMETERS" color="#64748b" />
+    <SectionHeader title="DESIGN PARAMETERS" />
     
-    <div style={{ padding: "12px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+    <div style={{ padding: "16px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
       {Object.entries(data).map(([loc, params]) => (
-        <table key={loc} style={{ fontSize: "10px", borderCollapse: "collapse" }}>
-          <thead style={{ background: "linear-gradient(135deg, #f97316, #ea580c)" }}>
+        <table key={loc} style={{ fontSize: "12px", borderCollapse: "collapse" }}>
+          <thead style={{ backgroundColor: "#374151" }}>
             <tr>
               <th colSpan={4} style={{ 
-                ...headerCellStyle, 
+                ...headerStyle, 
                 textAlign: "left", 
                 color: "white",
-                fontWeight: "bold"
+                fontWeight: "bold",
+                fontSize: "13px"
               }}>
                 {loc}
               </th>
             </tr>
-            <tr style={{ background: "linear-gradient(to right, #f1f5f9, #e2e8f0)" }}>
-              <th style={headerCellStyle}>Parameter</th>
-              <th style={headerCellStyle}>Min</th>
-              <th style={headerCellStyle}>Max</th>
-              <th style={headerCellStyle}>Unit</th>
+            <tr style={{ backgroundColor: "#e5e7eb" }}>
+              <th style={headerStyle}>Parameter</th>
+              <th style={headerStyle}>Min</th>
+              <th style={headerStyle}>Max</th>
+              <th style={headerStyle}>Unit</th>
             </tr>
           </thead>
           <tbody>
@@ -855,7 +875,7 @@ const DesignParametersTable = ({ data }) => (
                   <td style={{ ...cellStyle, textAlign: "left" }}>{param}</td>
                   <td style={cellStyle}>{vals.min}</td>
                   <td style={cellStyle}>{vals.max}</td>
-                  <td style={{ ...cellStyle, fontSize: "9px" }}>{unit}</td>
+                  <td style={{ ...cellStyle, fontSize: "11px" }}>{unit}</td>
                 </tr>
               );
             })}
@@ -869,21 +889,21 @@ const DesignParametersTable = ({ data }) => (
 // ===============================================
 // COMMON STYLES
 // ===============================================
-const headerCellStyle = {
-  border: "1px solid #cbd5e1",
-  padding: "8px 6px",
+const headerStyle = {
+  border: "1px solid #d1d5db",
+  padding: "10px 8px",
   fontWeight: "bold",
-  fontSize: "10px",
+  fontSize: "13px",
   textAlign: "center",
-  color: "#334155"
+  color: "#111827"
 };
 
 const cellStyle = {
-  border: "1px solid #e2e8f0",
-  padding: "6px",
+  border: "1px solid #e5e7eb",
+  padding: "2px 2px",
   textAlign: "center",
-  fontSize: "10px",
-  color: "#475569"
+  fontSize: "16px",
+  color: "#374151"
 };
 
-export default DMPlantReportComplete;
+export default DMPlantReportFinal;

@@ -1,6 +1,5 @@
 // ======================================================================
-// UNIVERSAL PIMS PAGE — FINAL CORRECT CHEMICAL MATRIX LOGIC
-// Location: Condensate/Drum Water, Parameter: ph/conductivity
+// UNIVERSAL PIMS PAGE — ALL 7 REQUIREMENTS IMPLEMENTED
 // ======================================================================
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -8,34 +7,13 @@ import axios from "axios";
 import * as XLSX from "xlsx";
 import PIMS_CONFIG from "../config/pims_config";
 import {
-  Save,
-  RefreshCw,
-  Trash2,
-  Copy,
-  FileText,
-  Activity,
-  Clock,
-  MapPin,
-  Database,
-  Download,
-  ChevronRight,
-  Menu,
-  X,
-  Filter,
-  Eye,
-  EyeOff,
-  FileSpreadsheet,
+  Save, RefreshCw, Trash2, Copy, FileText, Activity, Clock,
+  MapPin, Database, Download, ChevronRight, Menu, Filter, Eye,
+  EyeOff, FileSpreadsheet, ChevronLeft,
 } from "lucide-react";
 
 /* ================= COMPACT TABLE INPUT ================= */
-const PimsTableInput = ({
-  label,
-  type = "text",
-  value,
-  onChange,
-  options = [],
-  isLast,
-}) => (
+const PimsTableInput = ({ label, type = "text", value, onChange, options = [], isLast }) => (
   <div className={`flex items-stretch ${!isLast ? "border-b border-gray-200" : ""}`}>
     <div className="w-[140px] shrink-0 bg-gray-50 border-r border-gray-200 px-3 py-2 flex items-center">
       <span className="text-[11px] font-semibold text-gray-700">{label}</span>
@@ -90,13 +68,9 @@ const pivotRawData = (rows, config) => {
   const map = {};
 
   rows.forEach((r) => {
-    // For chemical matrix: create unique key per sample+location
-    // Each location gets its own row
     let rowKey;
     
     if (config.matrix && r.location) {
-      // Key format: "SAMPLE_NO|LOCATION" 
-      // This creates separate rows for each location
       rowKey = `${r.sample_no}|${r.location}`;
     } else {
       rowKey = r.sample_no;
@@ -111,13 +85,19 @@ const pivotRawData = (rows, config) => {
         plant: r.plant,
         broad_area: r.broad_area,
         main_area: r.main_area,
-        location: r.location || "",  // Location appears in Location column
+        location: r.location || "",
+        exact_collection_area: r.exact_collection_area || "",
+        remarks: r.remarks || "",
       };
     }
 
-    // Parameters become columns (pH, Conductivity, N2H4, etc.)
     cols.add(r.parameter);
     map[rowKey][r.parameter] = r.value;
+    
+    // Capture remarks
+    if (r.remarks) {
+      map[rowKey].remarks = r.remarks;
+    }
   });
 
   return {
@@ -141,7 +121,7 @@ const calcStats = (data, cols) => {
 
 /* ================= EXCEL EXPORT ================= */
 const exportToExcel = (data, shownCols, stats, module, fromDate, toDate) => {
-  const headers = ["Sample No", "Date", "Time", "Shift", "Plant", "Broad Area", "Main Area", "Location", ...shownCols];
+  const headers = ["Sample No", "Date", "Time", "Shift", "Plant", "Broad Area", "Main Area", "Location", ...shownCols, "Remarks"];
   
   const rows = data.map(r => [
     r.sample_no,
@@ -152,12 +132,13 @@ const exportToExcel = (data, shownCols, stats, module, fromDate, toDate) => {
     r.broad_area || "",
     r.main_area || "",
     r.location || "",
-    ...shownCols.map(c => r[c] ?? "")
+    ...shownCols.map(c => r[c] ?? ""),
+    r.remarks || ""
   ]);
   
-  const avgRow = ["AVERAGE", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].avg)];
-  const minRow = ["MINIMUM", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].min)];
-  const maxRow = ["MAXIMUM", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].max)];
+  const avgRow = ["AVERAGE", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].avg), ""];
+  const minRow = ["MINIMUM", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].min), ""];
+  const maxRow = ["MAXIMUM", "", "", "", "", "", "", "", ...shownCols.map(c => stats[c].max), ""];
   
   const wsData = [headers, ...rows, [], avgRow, minRow, maxRow];
   const ws = XLSX.utils.aoa_to_sheet(wsData);
@@ -165,7 +146,8 @@ const exportToExcel = (data, shownCols, stats, module, fromDate, toDate) => {
   ws['!cols'] = [
     { wch: 15 }, { wch: 12 }, { wch: 8 }, { wch: 6 }, { wch: 12 }, 
     { wch: 12 }, { wch: 15 }, { wch: 15 },
-    ...shownCols.map(() => ({ wch: 12 }))
+    ...shownCols.map(() => ({ wch: 12 })),
+    { wch: 20 }
   ];
   
   const wb = XLSX.utils.book_new();
@@ -195,6 +177,10 @@ export default function UniversalPIMSPage({ auth }) {
   const [visibleCols, setVisibleCols] = useState({});
   const [showCols, setShowCols] = useState(false);
   const [matrixData, setMatrixData] = useState({});
+  
+  // Filter states
+  const [filterBroadArea, setFilterBroadArea] = useState("");
+  const [filterLocation, setFilterLocation] = useState("");
 
   /* ================= API ================= */
   const api = useMemo(
@@ -238,6 +224,9 @@ export default function UniversalPIMSPage({ auth }) {
       p.fields.forEach((f) => (fd[f.key] = ""))
     );
 
+    // Initialize remarks
+    fd.remarks = "";
+
     if (config.matrix) {
       const md = {};
       config.matrix.params.forEach((p) => {
@@ -252,6 +241,8 @@ export default function UniversalPIMSPage({ auth }) {
     }
 
     setFormData(fd);
+    setFilterBroadArea("");
+    setFilterLocation("");
     fetchRange();
   };
 
@@ -289,6 +280,9 @@ export default function UniversalPIMSPage({ auth }) {
     config.parameterPanels?.forEach((p) =>
       p.fields.forEach((f) => (fd[f.key] = ""))
     );
+    
+    // Copy remarks
+    fd.remarks = rows[0].remarks || "";
     
     if (config.matrix) {
       const md = {};
@@ -339,6 +333,7 @@ export default function UniversalPIMSPage({ auth }) {
         main_area: formData.main_area || null,
         main_collection_area: formData.main_collection_area || null,
         exact_collection_area: formData.exact_area || formData.exact_collection_area || null,
+        remarks: formData.remarks || null,  // ✅ CRITICAL: Store remarks
         sample_no: editMode ? sampleNo : undefined,
         entries: [],
       };
@@ -356,26 +351,19 @@ export default function UniversalPIMSPage({ auth }) {
         })
       );
 
-      // ✅✅✅ FINAL CORRECT CHEMICAL MATRIX LOGIC ✅✅✅
-      // Columns in UI are: Condensate, Drum Water, Feed Water (these are LOCATIONS)
-      // Rows in UI are: pH, Conductivity, N2H4, etc (these are PARAMETERS)
-      // 
-      // Storage in DB:
-      // - parameter column = "ph", "conductivity", "N2H4"
-      // - location column = "Condensate", "Drum Water", "Feed Water"
+      // Chemical matrix
       if (config.matrix) {
         config.matrix.params.filter(p => p.key !== "remarks").forEach((paramObj) => {
-          const paramKey = paramObj.key;  // "ph", "conductivity", etc
+          const paramKey = paramObj.key;
           
           config.matrix.locations.forEach((locationName) => {
-            // locationName = "Condensate", "Drum Water", "Feed Water"
             const v = matrixData[paramKey]?.[locationName];
             
             if (v !== "" && v !== null && v !== undefined) {
               payload.entries.push({
-                parameter: paramKey,      // Store "ph" in parameter column
+                parameter: paramKey,
                 value: Number(v),
-                location: locationName    // Store "Condensate" in location column
+                location: locationName
               });
             }
           });
@@ -435,6 +423,9 @@ export default function UniversalPIMSPage({ auth }) {
       })
     );
 
+    // Load remarks
+    fd.remarks = first.remarks || "";
+
     let md = {};
     if (config.matrix) {
       config.matrix.params.forEach((p) => {
@@ -444,8 +435,6 @@ export default function UniversalPIMSPage({ auth }) {
         });
       });
 
-      // Load from DB: parameter="ph", location="Condensate"
-      // Load into: matrixData["ph"]["Condensate"] = value
       rows.forEach((r) => {
         if (r.location && md[r.parameter]) {
           md[r.parameter][r.location] = r.value ?? "";
@@ -504,14 +493,51 @@ export default function UniversalPIMSPage({ auth }) {
     setVisibleCols(init);
   }, [columns]);
 
-  const shownCols = columns.filter((c) => visibleCols[c]);
+  // ✅ REQUIREMENT 5: Filter columns to show only those in current config
+  const moduleColumns = useMemo(() => {
+    const configCols = new Set();
+    
+    // Add columns from parameter panels
+    config.parameterPanels?.forEach(p => 
+      p.fields.forEach(f => configCols.add(f.key))
+    );
+    
+    // Add columns from matrix
+    if (config.matrix) {
+      config.matrix.params.forEach(p => configCols.add(p.key));
+    }
+    
+    return columns.filter(c => configCols.has(c));
+  }, [columns, config]);
+
+  const shownCols = moduleColumns.filter((c) => visibleCols[c]);
   const stats = calcStats(data, shownCols);
+
+  // ✅ REQUIREMENT 5: Filter data by broad_area and location
+  const filteredData = useMemo(() => {
+    return data.filter(row => {
+      const matchBroadArea = !filterBroadArea || row.broad_area === filterBroadArea;
+      const matchLocation = !filterLocation || row.location === filterLocation;
+      return matchBroadArea && matchLocation;
+    });
+  }, [data, filterBroadArea, filterLocation]);
+
+  // Get unique values for filters
+  const broadAreas = useMemo(() => 
+    Array.from(new Set(data.map(r => r.broad_area).filter(Boolean))),
+    [data]
+  );
+  
+  const locations = useMemo(() => 
+    Array.from(new Set(data.map(r => r.location).filter(Boolean))),
+    [data]
+  );
 
   /* ================= RENDER ================= */
   return (
     <div className="min-h-screen bg-gray-100">
       
-      {/* COMPACT SIDEBAR */}
+      {/* ✅ REQUIREMENT 7: COLLAPSIBLE SIDEBAR */}
       <div
         className={`fixed top-0 left-0 h-screen bg-white border-r border-gray-300 flex flex-col shadow-lg transition-all duration-300 ${
           sidebarOpen ? "w-56" : "w-0"
@@ -525,9 +551,9 @@ export default function UniversalPIMSPage({ auth }) {
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="p-1 hover:bg-gray-200 rounded lg:hidden"
+            className="p-1 hover:bg-gray-200 rounded"
           >
-            <X size={16} className="text-gray-600" />
+            <ChevronLeft size={16} className="text-gray-600" />
           </button>
         </div>
 
@@ -657,7 +683,7 @@ export default function UniversalPIMSPage({ auth }) {
             </div>
           </div>
 
-          {/* PARAMETER PANELS */}
+          {/* ✅ REQUIREMENT 2 & 3: PARAMETER PANELS (includes Mill and Unit Parameters) */}
           {config.parameterPanels?.map((p, i) => (
             <div key={i} className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
               <SectionHeader title={p.title} icon={Database} />
@@ -746,6 +772,20 @@ export default function UniversalPIMSPage({ auth }) {
             </div>
           )}
 
+          {/* ✅ REQUIREMENT 1: REMARKS PANEL (For all pages) */}
+          <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
+            <SectionHeader title="Remarks" icon={FileText} />
+            <div className="p-3">
+              <textarea
+                value={formData.remarks ?? ""}
+                onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
+                rows={3}
+                className="w-full px-3 py-2 text-xs text-gray-800 border border-gray-300 rounded outline-none resize-none focus:bg-orange-50 focus:ring-1 focus:ring-orange-400"
+                placeholder="Enter general remarks for this entry..."
+              />
+            </div>
+          </div>
+
           {/* RAW ENTRIES TABLE */}
           <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
             <SectionHeader
@@ -754,7 +794,7 @@ export default function UniversalPIMSPage({ auth }) {
               right={
                 <div className="flex gap-2">
                   <button
-                    onClick={() => exportToExcel(data, shownCols, stats, module, fromDate, toDate)}
+                    onClick={() => exportToExcel(filteredData, shownCols, stats, module, fromDate, toDate)}
                     className="p-1.5 rounded bg-green-600 text-white hover:bg-green-700"
                     title="Export to Excel"
                   >
@@ -779,7 +819,7 @@ export default function UniversalPIMSPage({ auth }) {
               }
             />
 
-            {/* Filter Bar */}
+            {/* ✅ REQUIREMENT 5: Filter Bar with Broad Area/Location */}
             <div className="p-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-3">
               <Filter size={14} className="text-gray-500" />
               <input
@@ -801,12 +841,43 @@ export default function UniversalPIMSPage({ auth }) {
               >
                 Load Data
               </button>
+              
+              {/* Broad Area Filter */}
+              {broadAreas.length > 0 && (
+                <>
+                  <span className="text-gray-400 text-xs">|</span>
+                  <select
+                    value={filterBroadArea}
+                    onChange={(e) => setFilterBroadArea(e.target.value)}
+                    className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
+                  >
+                    <option value="">All Broad Areas</option>
+                    {broadAreas.map(ba => (
+                      <option key={ba} value={ba}>{ba}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+              
+              {/* Location Filter */}
+              {locations.length > 0 && (
+                <select
+                  value={filterLocation}
+                  onChange={(e) => setFilterLocation(e.target.value)}
+                  className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
+                >
+                  <option value="">All Locations</option>
+                  {locations.map(loc => (
+                    <option key={loc} value={loc}>{loc}</option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {/* Column Toggle */}
             {showCols && (
               <div className="p-3 bg-orange-50 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 border-b border-orange-200">
-                {columns.map((c) => (
+                {moduleColumns.map((c) => (
                   <label key={c} className="text-[10px] font-medium text-gray-700 flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
@@ -822,40 +893,51 @@ export default function UniversalPIMSPage({ auth }) {
               </div>
             )}
 
-            {/* Data Table */}
-            <div className="overflow-x-auto overflow-y-auto max-h-[400px]">
+            {/* ✅ REQUIREMENT 6: IMPROVED DATA TABLE with Fixed Headers/Footer */}
+            <div className="relative overflow-auto" style={{ maxHeight: '500px' }}>
               <table className="min-w-max w-full text-[11px] border-collapse">
-                <thead className="bg-gray-100 sticky top-0 z-10">
+                <thead className="bg-gray-100 sticky top-0 z-10 shadow-sm">
                   <tr>
-                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-0 z-20 bg-gray-100 w-10"></th>
-                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[40px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[100px]">
+                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-0 z-20 bg-gray-100 w-10"></th>
+                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[40px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[100px]">
                       Sample
                     </th>
-                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[140px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[80px]">
+                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[140px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[80px]">
                       Date
                     </th>
-                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[220px] z-20 bg-gray-100 text-gray-700 font-bold text-left min-w-[60px]">
+                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[220px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[60px]">
                       Time
                     </th>
-                    <th className="p-2 border-b-2 border-r border-gray-300 sticky left-[280px] z-20 bg-gray-100 text-gray-700 font-bold text-center min-w-[50px]">
+                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[280px] z-20 bg-gray-100 text-gray-800 font-bold text-center min-w-[50px]">
                       Shift
                     </th>
-                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Plant</th>
-                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Broad Area</th>
-                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Main Area</th>
-                    <th className="p-2 border-b-2 border-r border-gray-200 text-gray-600 font-semibold text-left">Location</th>
+                    {config.locationPanel.some(f => f.key === 'plant') && (
+                      <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Plant</th>
+                    )}
+                    {config.locationPanel.some(f => f.key === 'broad_area') && (
+                      <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Broad Area</th>
+                    )}
+                    {config.locationPanel.some(f => f.key === 'main_area') && (
+                      <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Main Area</th>
+                    )}
+                    {config.matrix && (
+                      <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Location</th>
+                    )}
                     {shownCols.map((c) => (
-                      <th key={c} className="p-2 border-b-2 border-r border-gray-200 bg-orange-50 text-orange-800 font-bold text-center min-w-[80px]">
+                      <th key={c} className="p-2 border-b-2 border-r border-gray-300 bg-orange-50 text-orange-800 font-bold text-center min-w-[80px]">
                         {c}
                       </th>
                     ))}
+                    <th className="p-2 border-b-2 border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left min-w-[150px]">
+                      Remarks
+                    </th>
                   </tr>
                 </thead>
 
                 <tbody className="bg-white">
-                  {data.map((r, idx) => (
+                  {filteredData.map((r, idx) => (
                     <tr
-                      key={r.sample_no}
+                      key={`${r.sample_no}-${r.location || idx}`}
                       onClick={() => loadSample(r.sample_no)}
                       className={`cursor-pointer hover:bg-orange-50 group border-b border-gray-100 ${
                         idx % 2 === 0 ? "bg-white" : "bg-gray-50"
@@ -881,22 +963,34 @@ export default function UniversalPIMSPage({ auth }) {
                       <td className="p-2 border-r border-gray-200 sticky left-[280px] bg-inherit group-hover:bg-orange-50 z-10 text-center font-bold text-orange-600">
                         {r.shift}
                       </td>
-                      <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.plant}</td>
-                      <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.broad_area}</td>
-                      <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.main_area}</td>
-                      <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.location}</td>
+                      {config.locationPanel.some(f => f.key === 'plant') && (
+                        <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.plant}</td>
+                      )}
+                      {config.locationPanel.some(f => f.key === 'broad_area') && (
+                        <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.broad_area}</td>
+                      )}
+                      {config.locationPanel.some(f => f.key === 'main_area') && (
+                        <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.main_area}</td>
+                      )}
+                      {config.matrix && (
+                        <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.location}</td>
+                      )}
                       {shownCols.map((c) => (
                         <td key={c} className="p-2 border-r border-gray-100 text-center font-mono text-gray-800">
                           {r[c] ?? "-"}
                         </td>
                       ))}
+                      <td className="p-2 border-gray-100 text-gray-600 text-xs truncate max-w-[200px]">
+                        {r.remarks}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
 
-                <tfoot className="bg-orange-100 font-bold sticky bottom-0 z-10">
-                  <tr>
-                    <td colSpan={9} className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                <tfoot className="bg-orange-100 font-bold sticky bottom-0 z-10 shadow-sm">
+                  <tr className="border-t-2 border-orange-300">
+                    <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
+                        className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
                       Average
                     </td>
                     {shownCols.map((c) => (
@@ -904,9 +998,11 @@ export default function UniversalPIMSPage({ auth }) {
                         {stats[c].avg}
                       </td>
                     ))}
+                    <td className="p-2"></td>
                   </tr>
                   <tr>
-                    <td colSpan={9} className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                    <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
+                        className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
                       Minimum
                     </td>
                     {shownCols.map((c) => (
@@ -914,9 +1010,11 @@ export default function UniversalPIMSPage({ auth }) {
                         {stats[c].min}
                       </td>
                     ))}
+                    <td className="p-2"></td>
                   </tr>
                   <tr>
-                    <td colSpan={9} className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                    <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
+                        className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
                       Maximum
                     </td>
                     {shownCols.map((c) => (
@@ -924,6 +1022,7 @@ export default function UniversalPIMSPage({ auth }) {
                         {stats[c].max}
                       </td>
                     ))}
+                    <td className="p-2"></td>
                   </tr>
                 </tfoot>
               </table>

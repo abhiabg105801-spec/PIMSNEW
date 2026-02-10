@@ -6,13 +6,14 @@ from datetime import datetime
 from database import get_db
 from .chemical_crud import *
 from .chemical_schemas import *
-from .chemical_pdf import generate_chemical_stock_pdf, generate_inventory_summary_pdf
+
 router = APIRouter(prefix="/api/chemical", tags=["Chemical Stock"])
 
 
 # ================= MASTER =================
 @router.post("/master")
 async def add_master(data: ChemicalMasterCreate, db: AsyncSession = Depends(get_db)):
+    """Create new chemical with optional initial stock"""
     return await create_chemical(db, data.dict())
 
 
@@ -75,6 +76,20 @@ async def delete_transaction(
         raise HTTPException(404, "Transaction not found")
     return {"deleted": txn_id}
 
+
+# ================= ✅ NEW: SUMMARY ENDPOINT =================
+@router.get("/summary")
+async def get_summary(
+    start: str,
+    end: str,
+    db: AsyncSession = Depends(get_db)
+):
+    """Get consumption and receipts summary per chemical for date range"""
+    s = datetime.strptime(start, "%Y-%m-%d").date()
+    e = datetime.strptime(end, "%Y-%m-%d").date()
+    return await get_chemical_summary(db, s, e)
+
+
 @router.get("/txn/report/pdf")
 async def generate_transaction_pdf(
     start: str,
@@ -85,7 +100,6 @@ async def generate_transaction_pdf(
 ):
     """Generate PDF report for transactions"""
     
-    # Get transactions
     s = datetime.strptime(start, "%Y-%m-%d").date()
     e = datetime.strptime(end, "%Y-%m-%d").date()
     transactions = await list_txns(db, s, e)
@@ -105,6 +119,8 @@ async def generate_transaction_pdf(
             'txn_time': str(txn.txn_time),
             'quantity': txn.quantity,
             'unit_cost': txn.unit_cost,
+            'previous_stock': txn.previous_stock,
+            'updated_stock': txn.updated_stock,
             'feed_point': txn.feed_point,
             'reason': txn.reason,
             'remarks': txn.remarks
@@ -148,35 +164,11 @@ async def generate_transaction_pdf(
         'txn_type': txn_type
     }
     
-    # Generate PDF
+    # Generate PDF (you'll need to update your PDF generation to include prev/updated stock)
+    from .chemical_pdf import generate_chemical_stock_pdf
     pdf_buffer = generate_chemical_stock_pdf(filtered_txns, masters, filters, summary)
     
-    # Return as streaming response
     filename = f"Chemical_Stock_Report_{start}_to_{end}.pdf"
-    
-    return StreamingResponse(
-        pdf_buffer,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
-    )
-
-
-@router.get("/inventory/report/pdf")
-async def generate_inventory_pdf(db: AsyncSession = Depends(get_db)):
-    """Generate PDF report for current inventory"""
-    
-    masters_db = await list_chemicals(db)
-    masters = [{
-        'id': m.id,
-        'chemical_name': m.chemical_name,
-        'available_qty': m.available_qty,
-        'minimum_stock': m.minimum_stock,
-        'weighted_avg_cost': m.weighted_avg_cost
-    } for m in masters_db]
-    
-    pdf_buffer = generate_inventory_summary_pdf(masters)
-    
-    filename = f"Chemical_Inventory_Summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
     
     return StreamingResponse(
         pdf_buffer,
