@@ -37,6 +37,7 @@ export default function DPRPageComplete({ auth }) {
   const [generating, setGenerating] = useState(false);
   const [autoCalculate, setAutoCalculate] = useState(false);
   const [offsetsApplied, setOffsetsApplied] = useState({});
+  const [dmWaterTotal, setDmWaterTotal] = useState(0);
 
   const [stationManualData, setStationManualData] = useState({
     stn_net_export_exbus: "",
@@ -55,6 +56,7 @@ export default function DPRPageComplete({ auth }) {
     setLdoStock(null);
     setShutdownDetails([]);
     setRemarks("");
+    setDmWaterTotal(0);
     setOffsetsApplied({});
     setStationManualData({
       stn_net_export_exbus: "",
@@ -82,6 +84,7 @@ export default function DPRPageComplete({ auth }) {
       setLdoStock(data.ldo_stock || null);
       setShutdownDetails(data.shutdown_details || []);
       setOffsetsApplied(data.offsets_applied || {});
+      await loadDMWaterTotal();
       
     } catch (err) {
       console.error("Preview load failed", err);
@@ -128,6 +131,25 @@ export default function DPRPageComplete({ auth }) {
     setReportDate(newDate);
     resetAllData();
   };
+
+  const loadDMWaterTotal = async () => {
+  try {
+    const url = `${API_URL}/dpr/dm-water-total?date=${encodeURIComponent(reportDate)}`;
+    const res = await fetch(url, {
+      headers: { Authorization: authHeader },
+    });
+    
+    if (res.ok) {
+      const data = await res.json();
+      setDmWaterTotal(data.total_dm_production || 0);
+    } else {
+      setDmWaterTotal(0);
+    }
+  } catch (err) {
+    console.error("DM water total load failed", err);
+    setDmWaterTotal(0);
+  }
+};
 
   const saveRemarks = async () => {
     setSavingRemarks(true);
@@ -502,205 +524,249 @@ export default function DPRPageComplete({ auth }) {
 
 
               {/* Three Column Layout */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                {/* STATION PARAMETERS */}
-                <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md">
-                  <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white font-bold py-2.5 px-4 text-xs flex items-center gap-2 shadow-sm">
-                    <span>⚙️</span>
-                    <span>STATION PARAMETERS</span>
-                  </div>
+              {/* Three Column Layout - Updated */}
+<div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+  
+  {/* LEFT COLUMN - STATION PARAMETERS (Day/Month/Year) */}
+  <div className="space-y-4">
+    {/* Main Station Parameters */}
+    <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md">
+      <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white font-bold py-2.5 px-4 text-xs flex items-center gap-2 shadow-sm">
+        <span>⚙️</span>
+        <span>STATION PARAMETERS</span>
+      </div>
 
-                  <table className="w-full text-[10px]">
-                    <thead>
-                      <tr className="bg-gray-200 font-bold border-b border-gray-300">
-                        <td className="py-2 px-3 text-left bg-gray-100 border-r border-gray-300">Parameter</td>
-                        <td className="py-2 px-3 text-center bg-white border-r border-gray-300">Day</td>
-                        <td className="py-2 px-3 text-center bg-white border-r border-gray-300">Month</td>
-                        <td className="py-2 px-3 text-center bg-white">Year</td>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {[
-                        { label: "Stn. net Export (Ex-Bus)", kpi: "stn_net_export_mu", unit: "MU", decimals: 3 },
-                        { label: "Avg. Raw Water Used", kpi: "avg_raw_water_m3_per_hr", unit: "Cu.M/Hr", decimals: 2 },
-                        { label: "Total Raw Water Used", kpi: "total_raw_water_used_m3", unit: "Cu.M", decimals: 2 },
-                        { label: "Sp. Raw Water Used", kpi: "sp_raw_water_l_per_kwh", unit: "Ltr/kWh", decimals: 3 },
-                        { label: "RO Plant Running Hour", kpi: "ro_running_hour", unit: "Hr", decimals: 2 },
-                        { label: "RO Plant Production", kpi: "ro_production_cum", unit: "Cu.M", decimals: 2 },
-                        { label: "Indonesian Coal", kpi: "coal_indonesian_percent", unit: "%", decimals: 2 },
-                        { label: "South African Coal", kpi: "coal_southafrica_percent", unit: "%", decimals: 2 },
-                        { label: "Domestic Coal", kpi: "coal_domestic_percent", unit: "%", decimals: 2 },
-                        { label: "Clarifier Reservoir Level", kpi: "clarifier_level", unit: "%", decimals: 2 },
-                      ].map((item, idx) => (
-                        <tr key={idx} className="group even:bg-gray-50 hover:bg-orange-50 transition-colors duration-150">
-                          <td className="py-2 px-3 font-semibold text-gray-700 group-hover:text-orange-900 group-hover:bg-orange-100 border-r border-gray-200 transition-colors duration-150">
-                            {item.label}
-                            <span className="text-[9px] text-gray-500 ml-1 font-medium group-hover:text-orange-700">({item.unit})</span>
-                          </td>
-                          <td className="py-2 px-3 text-center font-bold text-gray-700 border-r border-gray-200">
-                            {v("Station", item.kpi, "day", item.decimals)}
-                          </td>
-                          <td className="py-2 px-3 text-center font-bold text-gray-700 border-r border-gray-200">
-                            {v("Station", item.kpi, "month", item.decimals)}
-                          </td>
-                          <td className="py-2 px-3 text-center font-bold text-gray-700">
-                            {v("Station", item.kpi, "year", item.decimals)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+      <table className="w-full text-[10px]">
+        <thead>
+          <tr className="bg-gray-200 font-bold border-b border-gray-300">
+            <td className="py-2 px-3 text-left bg-gray-100 border-r border-gray-300">Parameter</td>
+            <td className="py-2 px-3 text-center bg-white border-r border-gray-300">Day</td>
+            <td className="py-2 px-3 text-center bg-white border-r border-gray-300">Month</td>
+            <td className="py-2 px-3 text-center bg-white">Year</td>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-200">
+          {[
+            { label: "Stn. net Export (Ex-Bus)", kpi: "stn_net_export_mu", unit: "MU", decimals: 3 },
+            { label: "Avg. Raw Water Used", kpi: "avg_raw_water_m3_per_hr", unit: "Cu.M/Hr", decimals: 2 },
+            { label: "Total Raw Water Used", kpi: "total_raw_water_used_m3", unit: "Cu.M", decimals: 2 },
+            { label: "Sp. Raw Water Used", kpi: "sp_raw_water_l_per_kwh", unit: "Ltr/kWh", decimals: 3 },
+            { label: "RO Plant Running Hour", kpi: "ro_running_hour", unit: "Hr", decimals: 2 },
+            { label: "RO Plant Production", kpi: "ro_production_cum", unit: "Cu.M", decimals: 2 },
+          ].map((item, idx) => (
+            <tr key={idx} className="group even:bg-gray-50 hover:bg-orange-50 transition-colors duration-150">
+              <td className="py-2 px-3 font-semibold text-gray-700 group-hover:text-orange-900 group-hover:bg-orange-100 border-r border-gray-200 transition-colors duration-150">
+                {item.label}
+                <span className="text-[9px] text-gray-500 ml-1 font-medium group-hover:text-orange-700">({item.unit})</span>
+              </td>
+              <td className="py-2 px-3 text-center font-bold text-gray-700 border-r border-gray-200">
+                {v("Station", item.kpi, "day", item.decimals)}
+              </td>
+              <td className="py-2 px-3 text-center font-bold text-gray-700 border-r border-gray-200">
+                {v("Station", item.kpi, "month", item.decimals)}
+              </td>
+              <td className="py-2 px-3 text-center font-bold text-gray-700">
+                {v("Station", item.kpi, "year", item.decimals)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
 
-                {/* LDO STATUS */}
-                <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md">
-                  <div className="bg-gradient-to-r from-gray-600 to-gray-700 text-white font-bold py-2.5 px-4 text-xs flex items-center gap-2 shadow-sm">
-                    <span>🛢️</span>
-                    <span>LDO STATUS</span>
-                  </div>
+    {/* Day Only Parameters */}
+    <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md">
+      <div className="bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold py-2.5 px-4 text-xs flex items-center gap-2 shadow-sm">
+        <span>📊</span>
+        <span>DAY PARAMETERS</span>
+      </div>
 
-                  <table className="w-full text-[10px]">
-                    <thead>
-                      <tr className="bg-gray-200 font-bold border-b border-gray-300">
-                        <td className="py-2 px-3 text-left bg-gray-100 border-r border-gray-300">Description</td>
-                        <td className="py-2 px-3 text-center bg-white border-r border-gray-300">Tank 1</td>
-                        <td className="py-2 px-3 text-center bg-white">Tank 2</td>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {[
-                        { label: "Initial Stock", t1: ldoStock?.tank1?.initial_stock, t2: ldoStock?.tank2?.initial_stock },
-                        { label: "Receipt (Today)", t1: ldoStock?.tank1?.receipt_today, t2: ldoStock?.tank2?.receipt_today },
-                        { label: "Receipt: Month", t1: ldoStock?.tank1?.receipt_month, t2: ldoStock?.tank2?.receipt_month },
-                        { label: "Receipt: Yearly", t1: ldoStock?.tank1?.receipt_year, t2: ldoStock?.tank2?.receipt_year },
-                        { label: "Usage 125 MW #1", t1: ldoStock?.usage?.unit1_tank1_day, t2: ldoStock?.usage?.unit1_tank2_day, highlight: true },
-                        { label: "Usage 125 MW #2", t1: ldoStock?.usage?.unit2_tank1_day, t2: ldoStock?.usage?.unit2_tank2_day, highlight: true },
-                        { label: "Total Usage CPP", t1: ldoStock?.usage?.tank1_total_day, t2: ldoStock?.usage?.tank2_total_day, bold: true },
-                        { label: `Used: ${new Date(reportDate).toLocaleDateString('en-US', { month: 'short' })}`, t1: ldoStock?.usage?.tank1_total_month, t2: ldoStock?.usage?.tank2_total_month, bold: true },
-                        { label: "Used: Yearly", t1: ldoStock?.usage?.tank1_total_year, t2: ldoStock?.usage?.tank2_total_year, bold: true },
-                        { label: "Closing Stock", t1: ldoStock?.tank1?.closing_stock, t2: ldoStock?.tank2?.closing_stock, success: true },
-                      ].map((item, idx) => (
-                        <tr key={idx} className={`group even:bg-gray-50 hover:bg-orange-50 transition-colors duration-150 ${item.bold ? 'bg-gray-100' : ''} ${item.success ? 'bg-green-50' : ''}`}>
-                          <td className={`py-2 px-3 font-semibold text-gray-700 group-hover:text-orange-900 group-hover:bg-orange-100 border-r border-gray-200 transition-colors duration-150 ${item.bold ? 'font-bold' : ''}`}>
-                            {item.label}
-                          </td>
-                          <td className={`py-2 px-3 text-center font-bold border-r border-gray-200 ${item.highlight ? 'text-orange-600' : item.success ? 'text-green-700' : 'text-gray-700'}`}>
-                            {item.t1?.toFixed(2) || "0.00"}
-                          </td>
-                          <td className={`py-2 px-3 text-center font-bold ${item.highlight ? 'text-orange-600' : item.success ? 'text-green-700' : 'text-gray-700'}`}>
-                            {item.t2?.toFixed(2) || "0.00"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+      <table className="w-full text-[10px]">
+        <thead>
+          <tr className="bg-gray-200 font-bold border-b border-gray-300">
+            <td className="py-2 px-3 text-left bg-gray-100 border-r border-gray-300">Parameter</td>
+            <td className="py-2 px-3 text-center bg-white">Day</td>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-200">
+          {/* DM Water Production */}
+          <tr className="group even:bg-gray-50 hover:bg-blue-50 transition-colors duration-150">
+            <td className="py-2 px-3 font-semibold text-gray-700 group-hover:text-blue-900 group-hover:bg-blue-100 border-r border-gray-200 transition-colors duration-150">
+              DM Water Production
+              <span className="text-[9px] text-gray-500 ml-1 font-medium group-hover:text-blue-700">(Cu.M)</span>
+            </td>
+            <td className="py-2 px-3 text-center font-bold text-gray-700">
+              {dmWaterTotal.toFixed(2)}
+            </td>
+          </tr>
+          
+          {[
+            { label: "Indonesian Coal", kpi: "coal_indonesian_percent", unit: "%", decimals: 2 },
+            { label: "South African Coal", kpi: "coal_southafrica_percent", unit: "%", decimals: 2 },
+            { label: "Domestic Coal", kpi: "coal_domestic_percent", unit: "%", decimals: 2 },
+            { label: "Clarifier Reservoir Level", kpi: "clarifier_level", unit: "%", decimals: 2 },
+          ].map((item, idx) => (
+            <tr key={idx} className="group even:bg-gray-50 hover:bg-blue-50 transition-colors duration-150">
+              <td className="py-2 px-3 font-semibold text-gray-700 group-hover:text-blue-900 group-hover:bg-blue-100 border-r border-gray-200 transition-colors duration-150">
+                {item.label}
+                <span className="text-[9px] text-gray-500 ml-1 font-medium group-hover:text-blue-700">({item.unit})</span>
+              </td>
+              <td className="py-2 px-3 text-center font-bold text-gray-700">
+                {v("Station", item.kpi, "day", item.decimals)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
 
-                {/* UNIT STATUS SINCE INCEPTION */}
-                <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md">
-                  <div className="bg-gradient-to-r from-gray-700 to-gray-800 text-white font-bold py-2.5 px-4 text-xs flex items-center gap-2 shadow-sm">
-                    <span>🏭</span>
-                    <span>UNIT STATUS SINCE INCEPTION</span>
-                  </div>
+  {/* MIDDLE COLUMN - LDO STATUS */}
+  <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md h-fit">
+    <div className="bg-gradient-to-r from-gray-600 to-gray-700 text-white font-bold py-2.5 px-4 text-xs flex items-center gap-2 shadow-sm">
+      <span>🛢️</span>
+      <span>LDO STATUS</span>
+    </div>
 
-                  <div className="p-4 space-y-3">
-                    {/* Unit-1 */}
-                    <div className="border border-gray-300 rounded-lg overflow-hidden bg-white shadow-sm">
-                      <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-3 py-2 font-bold text-[11px]">
-                        UNIT - 1
-                      </div>
-                      <div className="p-3 space-y-2">
-                        <div className="flex justify-between items-center">
-                          <span className="text-[10px] font-semibold text-gray-600">Total Generation</span>
-                          <span className="text-[11px] font-bold text-gray-800">
-                            {kpis?.["Unit-1"]?.inception?.gen_mu_since_inception?.toFixed(3) || "—"} <span className="text-[9px] text-gray-500">MU</span>
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-[10px] font-semibold text-gray-600">Total Running Hours</span>
-                          <span className="text-[11px] font-bold text-gray-800">
-                            {kpis?.["Unit-1"]?.inception?.running_hours_since_inception?.toFixed(2) || "—"} <span className="text-[9px] text-gray-500">Hrs</span>
-                          </span>
-                        </div>
-                        <div className="pt-2 border-t border-gray-200">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-semibold text-gray-600">Current Status:</span>
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold shadow-sm ${
-                                  kpis?.["Unit-1"]?.inception?.running_since_status === "RUNNING"
-                                    ? "bg-green-100 text-green-800 border border-green-300"
-                                    : "bg-orange-100 text-orange-800border border-orange-300"
-}`}
->
-{kpis?.["Unit-1"]?.inception?.running_since_status || "—"}
-</span>
-</div>
-</div>
-{kpis?.["Unit-1"]?.inception?.running_since_datetime && (
-<div className="mt-2 text-[10px] text-gray-600">
-<span className="font-semibold">Since:</span>{" "}
-<span className="font-bold text-gray-800">
-{new Date(kpis["Unit-1"].inception.running_since_datetime).toLocaleString("en-IN", {
-dateStyle: "medium",
-timeStyle: "short",
-})}
-</span>
-</div>
-)}
-</div>
-</div>
-</div>
-                {/* Unit-2 */}
-                <div className="border border-gray-300 rounded-lg overflow-hidden bg-white shadow-sm">
-                  <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-3 py-2 font-bold text-[11px]">
-                    UNIT - 2
-                  </div>
-                  <div className="p-3 space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] font-semibold text-gray-600">Total Generation</span>
-                      <span className="text-[11px] font-bold text-gray-800">
-                        {kpis?.["Unit-2"]?.inception?.gen_mu_since_inception?.toFixed(3) || "—"} <span className="text-[9px] text-gray-500">MU</span>
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] font-semibold text-gray-600">Total Running Hours</span>
-                      <span className="text-[11px] font-bold text-gray-800">
-                        {kpis?.["Unit-2"]?.inception?.running_hours_since_inception?.toFixed(2) || "—"} <span className="text-[9px] text-gray-500">Hrs</span>
-                      </span>
-                    </div>
-                    <div className="pt-2 border-t border-gray-200">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-semibold text-gray-600">Current Status:</span>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`px-2.5 py-1 rounded-md text-[10px] font-bold shadow-sm ${
-                              kpis?.["Unit-2"]?.inception?.running_since_status === "RUNNING"
-                                ? "bg-green-100 text-green-800 border border-green-300"
-                                : "bg-orange-100 text-orange-800 border border-orange-300"
-                            }`}
-                          >
-                            {kpis?.["Unit-2"]?.inception?.running_since_status || "—"}
-                          </span>
-                        </div>
-                      </div>
-                      {kpis?.["Unit-2"]?.inception?.running_since_datetime && (
-                        <div className="mt-2 text-[10px] text-gray-600">
-                          <span className="font-semibold">Since:</span>{" "}
-                          <span className="font-bold text-gray-800">
-                            {new Date(kpis["Unit-2"].inception.running_since_datetime).toLocaleString("en-IN", {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            })}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+    <table className="w-full text-[10px]">
+      <thead>
+        <tr className="bg-gray-200 font-bold border-b border-gray-300">
+          <td className="py-2 px-3 text-left bg-gray-100 border-r border-gray-300">Description</td>
+          <td className="py-2 px-3 text-center bg-white border-r border-gray-300">Tank 1</td>
+          <td className="py-2 px-3 text-center bg-white">Tank 2</td>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-200">
+        {[
+          { label: "Initial Stock", t1: ldoStock?.tank1?.initial_stock, t2: ldoStock?.tank2?.initial_stock },
+          { label: "Receipt (Today)", t1: ldoStock?.tank1?.receipt_today, t2: ldoStock?.tank2?.receipt_today },
+          { label: "Receipt: Month", t1: ldoStock?.tank1?.receipt_month, t2: ldoStock?.tank2?.receipt_month },
+          { label: "Receipt: Yearly", t1: ldoStock?.tank1?.receipt_year, t2: ldoStock?.tank2?.receipt_year },
+          { label: "Usage 125 MW #1", t1: ldoStock?.usage?.unit1_tank1_day, t2: ldoStock?.usage?.unit1_tank2_day, highlight: true },
+          { label: "Usage 125 MW #2", t1: ldoStock?.usage?.unit2_tank1_day, t2: ldoStock?.usage?.unit2_tank2_day, highlight: true },
+          { label: "Total Usage CPP", t1: ldoStock?.usage?.tank1_total_day, t2: ldoStock?.usage?.tank2_total_day, bold: true },
+          { label: `Used: ${new Date(reportDate).toLocaleDateString('en-US', { month: 'short' })}`, t1: ldoStock?.usage?.tank1_total_month, t2: ldoStock?.usage?.tank2_total_month, bold: true },
+          { label: "Used: Yearly", t1: ldoStock?.usage?.tank1_total_year, t2: ldoStock?.usage?.tank2_total_year, bold: true },
+          { label: "Closing Stock", t1: ldoStock?.tank1?.closing_stock, t2: ldoStock?.tank2?.closing_stock, success: true },
+        ].map((item, idx) => (
+          <tr key={idx} className={`group even:bg-gray-50 hover:bg-orange-50 transition-colors duration-150 ${item.bold ? 'bg-gray-100' : ''} ${item.success ? 'bg-green-50' : ''}`}>
+            <td className={`py-2 px-3 font-semibold text-gray-700 group-hover:text-orange-900 group-hover:bg-orange-100 border-r border-gray-200 transition-colors duration-150 ${item.bold ? 'font-bold' : ''}`}>
+              {item.label}
+            </td>
+            <td className={`py-2 px-3 text-center font-bold border-r border-gray-200 ${item.highlight ? 'text-orange-600' : item.success ? 'text-green-700' : 'text-gray-700'}`}>
+              {item.t1?.toFixed(2) || "0.00"}
+            </td>
+            <td className={`py-2 px-3 text-center font-bold ${item.highlight ? 'text-orange-600' : item.success ? 'text-green-700' : 'text-gray-700'}`}>
+              {item.t2?.toFixed(2) || "0.00"}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  {/* RIGHT COLUMN - UNIT STATUS SINCE INCEPTION */}
+  <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md h-fit">
+    <div className="bg-gradient-to-r from-gray-700 to-gray-800 text-white font-bold py-2.5 px-4 text-xs flex items-center gap-2 shadow-sm">
+      <span>🏭</span>
+      <span>UNIT STATUS SINCE INCEPTION</span>
+    </div>
+
+    <div className="p-4 space-y-3">
+      {/* Unit-1 */}
+      <div className="border border-gray-300 rounded-lg overflow-hidden bg-white shadow-sm">
+        <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-3 py-2 font-bold text-[11px]">
+          UNIT - 1
+        </div>
+        <div className="p-3 space-y-2">
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-semibold text-gray-600">Total Generation</span>
+            <span className="text-[11px] font-bold text-gray-800">
+              {kpis?.["Unit-1"]?.inception?.gen_mu_since_inception?.toFixed(3) || "—"} <span className="text-[9px] text-gray-500">MU</span>
+            </span>
           </div>
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-semibold text-gray-600">Total Running Hours</span>
+            <span className="text-[11px] font-bold text-gray-800">
+              {kpis?.["Unit-1"]?.inception?.running_hours_since_inception?.toFixed(2) || "—"} <span className="text-[9px] text-gray-500">Hrs</span>
+            </span>
+          </div>
+          <div className="pt-2 border-t border-gray-200">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[10px] font-semibold text-gray-600">Current Status:</span>
+              <span
+                className={`px-2.5 py-1 rounded-md text-[10px] font-bold shadow-sm ${
+                  kpis?.["Unit-1"]?.inception?.running_since_status === "RUNNING"
+                    ? "bg-green-100 text-green-800 border border-green-300"
+                    : "bg-orange-100 text-orange-800 border border-orange-300"
+                }`}
+              >
+                {kpis?.["Unit-1"]?.inception?.running_since_status || "—"}
+              </span>
+            </div>
+            {kpis?.["Unit-1"]?.inception?.running_since_datetime && (
+              <div className="text-[9px] text-gray-600 bg-gray-50 p-2 rounded border border-gray-200">
+                <span className="font-semibold">Since:</span>{" "}
+                <span className="font-bold text-gray-800">
+                  {new Date(kpis["Unit-1"].inception.running_since_datetime).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Unit-2 */}
+      <div className="border border-gray-300 rounded-lg overflow-hidden bg-white shadow-sm">
+        <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-3 py-2 font-bold text-[11px]">
+          UNIT - 2
+        </div>
+        <div className="p-3 space-y-2">
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-semibold text-gray-600">Total Generation</span>
+            <span className="text-[11px] font-bold text-gray-800">
+              {kpis?.["Unit-2"]?.inception?.gen_mu_since_inception?.toFixed(3) || "—"} <span className="text-[9px] text-gray-500">MU</span>
+            </span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-semibold text-gray-600">Total Running Hours</span>
+            <span className="text-[11px] font-bold text-gray-800">
+              {kpis?.["Unit-2"]?.inception?.running_hours_since_inception?.toFixed(2) || "—"} <span className="text-[9px] text-gray-500">Hrs</span>
+            </span>
+          </div>
+          <div className="pt-2 border-t border-gray-200">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[10px] font-semibold text-gray-600">Current Status:</span>
+              <span
+                className={`px-2.5 py-1 rounded-md text-[10px] font-bold shadow-sm ${
+                  kpis?.["Unit-2"]?.inception?.running_since_status === "RUNNING"
+                    ? "bg-green-100 text-green-800 border border-green-300"
+                    : "bg-orange-100 text-orange-800 border border-orange-300"
+                }`}
+              >
+                {kpis?.["Unit-2"]?.inception?.running_since_status || "—"}
+              </span>
+            </div>
+            {kpis?.["Unit-2"]?.inception?.running_since_datetime && (
+              <div className="text-[9px] text-gray-600 bg-gray-50 p-2 rounded border border-gray-200">
+                <span className="font-semibold">Since:</span>{" "}
+                <span className="font-bold text-gray-800">
+                  {new Date(kpis["Unit-2"].inception.running_since_datetime).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
           {/* Shutdown Details */}
           <div className="border border-gray-300 rounded-lg overflow-hidden shadow-md">

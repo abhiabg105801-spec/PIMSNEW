@@ -10,9 +10,10 @@ from utils.timezone_utils import now_ist
 from typing import Dict, Any
 import logging
 from sqlalchemy.orm import Session
-
+from sqlalchemy import func, and_
 from database import get_db
 from models import UserDB, ShutdownRecordDB, UnitInceptionMetricsDB, TotalizerReadingDB,KPIRecordDB,DPRRemarksDB , MonthlyKPIDB, YearlyKPIDB
+from dm.dm_models import DMEntryDB
 from auth import get_current_user
 from services.kpi_calculator import KPICalculator
 from services.kpi_persistence import load_kpis_from_db
@@ -566,7 +567,35 @@ async def dpr_kpi_preview(
     }
 
 
-
+@router.get("/dm-water-total")
+async def get_dm_water_total(
+    date: str = Query(..., description="Date in YYYY-MM-DD format"),
+    db: AsyncSession = Depends(get_db),
+    current_user: UserDB = Depends(get_current_user),
+):
+    """Get total DM water production for a specific date"""
+    try:
+        report_date = parse_iso_date(date)
+        
+        # Query total production for the date from dm_production parameter
+        stmt = select(func.sum(DMEntryDB.value)).where(
+            and_(
+                func.date(DMEntryDB.date) == report_date,
+                DMEntryDB.parameter == "dm_production"
+            )
+        )
+        
+        result = await db.execute(stmt)
+        total = result.scalar()
+        
+        return {
+            "date": date,
+            "total_dm_production": round(float(total), 2) if total else 0.0
+        }
+        
+    except Exception as e:
+        logger.error(f"Error fetching DM water total: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/kpi/save")
 async def save_dpr_kpis(

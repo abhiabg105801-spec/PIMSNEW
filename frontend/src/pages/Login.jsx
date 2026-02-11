@@ -6,7 +6,8 @@ import {
   ArrowRightIcon,
 } from "@heroicons/react/24/outline";
 
-const COMPANY_LOGO = "/Logo-Dark.png"; // 👈 CHANGE IF NEEDED
+const COMPANY_LOGO = "/Logo-Dark.png";
+const BG_IMAGE = "/pims-bg.png";
 
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState("");
@@ -41,140 +42,134 @@ export default function Login({ onLogin }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
+    <div className="min-h-screen flex relative text-white overflow-hidden">
 
-      {/* ================= PREMIUM BACKGROUND ================= */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
-        {/* Animated mesh */}
-        <div className="absolute inset-0 opacity-40 bg-[radial-gradient(circle_at_20%_20%,rgba(255,140,0,0.25),transparent_40%),radial-gradient(circle_at_80%_30%,rgba(255,180,60,0.15),transparent_45%),radial-gradient(circle_at_50%_80%,rgba(255,120,0,0.18),transparent_40%)] animate-pulse" />
-        {/* Noise overlay */}
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZmlsdGVyIGlkPSJuIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjgiIG51bU9jdGF2ZXM9IjQiLz48L2ZpbHRlcj48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbHRlcj0idXJsKCNuKSIgb3BhY2l0eT0iMC4wMyIvPjwvc3ZnPg==')] opacity-30" />
+      {/* ================= FULLSCREEN BACKGROUND ================= */}
+<div
+  className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+  style={{
+    backgroundImage: `url(${BG_IMAGE})`,
+  }}
+/>
+
+{/* Soft dark overlay for readability */}
+<div className="absolute inset-0 bg-black/55" />
+
+      {/* ================= JSL LOGO (TOP RIGHT) ================= */}
+      <div className="absolute top-6 right-10 z-30">
+        <img src={COMPANY_LOGO} alt="JSL Logo" className="h-12 opacity-95" />
       </div>
 
-      {/* ================= HEADER ================= */}
-      <header className="absolute top-0 inset-x-0 z-20">
-        <div className="bg-slate-950/90 backdrop-blur border-b border-orange-500/30">
-          <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      {/* ================= LEFT HERO TEXT ================= */}
+      <div className="relative z-20 w-1/2 hidden lg:flex flex-col justify-center px-20">
+        <h1 className="text-4xl font-extrabold tracking-tight">
+          <span className="text-gray-300">PIMS</span>{" "}
+          <span className="text-orange-500">SYSTEM</span>
+        </h1>
 
-            {/* Logo + Title */}
-            <div className="flex items-center gap-4">
-              <img
-                src={COMPANY_LOGO}
-                alt="Company Logo"
-                className="h-10 w-auto object-contain"
-                onError={(e) => (e.currentTarget.style.display = "none")}
-              />
-              <div>
-                <h1 className="text-zinc-400 font-extrabold tracking-tight text-lg">
-                  CAPTIVE POWER PLANT
-                </h1>
-                <p className="text-orange-400 text-xs font-bold">
-                  2×125 MW + 14 MW • PIMS
-                </p>
-              </div>
-            </div>
+        <h2 className="mt-3 text-xl font-semibold text-gray-300">
+          captive power plant
+        </h2>
 
-            {/* Status */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-800 border border-slate-700">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-green-400 text-xs font-bold tracking-wider">
-                ONLINE
-              </span>
-            </div>
-          </div>
+        <p className="mt-5 text-gray-400 max-w-md text-sm leading-relaxed">
+          Daily KPIs • Performance Monitoring • Lab Data •  
+          PDF/Excel Reports • Historical Trends • Logic Diagram
+        </p>
+
+        <div className="mt-4 text-sm text-orange-400 font-semibold">
+          2 × 125 MW CPP + 14 MW • DM Plant
         </div>
-      </header>
+      </div>
 
-      {/* ================= LOGIN CARD ================= */}
-      <div
-        className={`relative z-30 w-full max-w-sm transition-all duration-700 ${
-          mounted ? "opacity-100 scale-100" : "opacity-0 scale-95"
-        }`}
-      >
-        <div className="bg-white/95 backdrop-blur-xl rounded-xl shadow-2xl border border-white/30 overflow-hidden">
+      {/* ================= SMALL LOGIN CARD ================= */}
+      <div className="relative z-30 flex-1 flex items-center justify-center px-6">
+        <div
+          className={`w-full max-w-xs transition-all duration-500 ${
+            mounted ? "opacity-100 scale-100" : "opacity-0 scale-95"
+          }`}
+        >
+          <div className="bg-slate-900/85 rounded-xl shadow-2xl border border-orange-500/30 overflow-hidden">
 
-          {/* Card Header */}
-          <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-6 py-4 text-center">
-            <h2 className="text-white font-bold tracking-wide text-lg">
-              PIMS LOGIN
-            </h2>
-            <p className="text-orange-100 text-xs">
-              Plant Information Management System
-            </p>
-          </div>
+            {/* Header */}
+            <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3 text-center">
+              <h2 className="text-white font-bold text-sm tracking-wide">
+                Secure Login
+              </h2>
+            </div>
 
-          {/* Form */}
-          <div className="px-6 py-6">
-            <form onSubmit={handleLogin} className="space-y-4">
+            {/* Form */}
+            <div className="px-6 py-6">
+              <form onSubmit={handleLogin} className="space-y-4">
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 uppercase">
-                  User ID
-                </label>
-                <input
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
-                  className="w-full mt-1 px-3 py-2.5 text-sm border-2 border-slate-200 rounded-lg focus:border-orange-500 focus:ring-orange-500/20 focus:ring-2 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700 uppercase">
-                  Password
-                </label>
-                <div className="relative mt-1">
+                <div>
+                  <label className="text-[10px] uppercase text-gray-400 font-semibold">
+                    User ID
+                  </label>
                   <input
-                    type={showPass ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
                     required
-                    className="w-full px-3 py-2.5 text-sm border-2 border-slate-200 rounded-lg pr-10 focus:border-orange-500 focus:ring-orange-500/20 focus:ring-2 outline-none"
+                    className="w-full mt-1 px-3 py-2 text-xs bg-slate-800 border border-slate-600 rounded-md focus:border-orange-500 outline-none"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass(!showPass)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-orange-600"
-                  >
-                    {showPass ? (
-                      <EyeSlashIcon className="w-5 h-5" />
-                    ) : (
-                      <EyeIcon className="w-5 h-5" />
-                    )}
-                  </button>
                 </div>
-              </div>
 
-              {error && (
-                <div className="text-xs bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-md">
-                  {error}
+                <div>
+                  <label className="text-[10px] uppercase text-gray-400 font-semibold">
+                    Password
+                  </label>
+                  <div className="relative mt-1">
+                    <input
+                      type={showPass ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      className="w-full px-3 py-2 text-xs bg-slate-800 border border-slate-600 rounded-md pr-9 focus:border-orange-500 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass(!showPass)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-orange-500"
+                    >
+                      {showPass ? (
+                        <EyeSlashIcon className="w-4 h-4" />
+                      ) : (
+                        <EyeIcon className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
-              )}
 
-              <button
-                disabled={loading}
-                className="w-full py-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:to-orange-700 text-white font-bold rounded-lg flex items-center justify-center gap-2 shadow-lg"
-              >
-                {loading ? (
-                  <span className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-                ) : (
-                  <>
-                    LOGIN <ArrowRightIcon className="w-4 h-4" />
-                  </>
+                {error && (
+                  <div className="text-[11px] bg-red-900/40 border border-red-500 text-red-300 px-2 py-1 rounded">
+                    {error}
+                  </div>
                 )}
-              </button>
-            </form>
 
-            <div className="mt-4 pt-4 border-t text-xs text-center text-slate-600 flex items-center justify-center gap-2">
-              <ShieldCheckIcon className="w-4 h-4 text-green-600" />
-              256-bit Encrypted Secure Login
+                <button
+                  disabled={loading}
+                  className="w-full py-2 bg-gradient-to-r from-orange-500 to-orange-600 text-white text-xs font-bold rounded-md flex items-center justify-center gap-1 shadow-md"
+                >
+                  {loading ? (
+                    <span className="animate-spin w-3 h-3 border-2 border-white border-t-transparent rounded-full" />
+                  ) : (
+                    <>
+                      LOGIN <ArrowRightIcon className="w-3 h-3" />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <div className="mt-4 pt-3 border-t border-slate-700 text-[10px] text-center text-gray-400 flex items-center justify-center gap-1">
+                <ShieldCheckIcon className="w-3 h-3 text-green-400" />
+                Secure Access
+              </div>
             </div>
           </div>
         </div>
       </div>
 
       {/* Footer */}
-      <footer className="absolute bottom-4 inset-x-0 text-center text-xs text-slate-400 z-20">
+      <footer className="absolute bottom-4 inset-x-0 text-center text-[11px] text-gray-400 z-20">
         Jindal Stainless Limited • Jajpur, Odisha • © 2026
       </footer>
     </div>

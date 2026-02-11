@@ -1,5 +1,5 @@
 // ======================================================================
-// UNIVERSAL PIMS PAGE — ALL 7 REQUIREMENTS IMPLEMENTED
+// UNIVERSAL PIMS PAGE — ALL 7 REQUIREMENTS IMPLEMENTED + PREVIOUS DAY KPIs
 // ======================================================================
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -9,7 +9,7 @@ import PIMS_CONFIG from "../config/pims_config";
 import {
   Save, RefreshCw, Trash2, Copy, FileText, Activity, Clock,
   MapPin, Database, Download, ChevronRight, Menu, Filter, Eye,
-  EyeOff, FileSpreadsheet, ChevronLeft,
+  EyeOff, FileSpreadsheet, ChevronLeft, Zap,
 } from "lucide-react";
 
 /* ================= COMPACT TABLE INPUT ================= */
@@ -94,7 +94,6 @@ const pivotRawData = (rows, config) => {
     cols.add(r.parameter);
     map[rowKey][r.parameter] = r.value;
     
-    // Capture remarks
     if (r.remarks) {
       map[rowKey].remarks = r.remarks;
     }
@@ -181,6 +180,10 @@ export default function UniversalPIMSPage({ auth }) {
   // Filter states
   const [filterBroadArea, setFilterBroadArea] = useState("");
   const [filterLocation, setFilterLocation] = useState("");
+  
+  // Previous Day KPIs states
+  const [previousDayKPIs, setPreviousDayKPIs] = useState(null);
+  const [loadingPrevKPIs, setLoadingPrevKPIs] = useState(false);
 
   /* ================= API ================= */
   const api = useMemo(
@@ -224,7 +227,6 @@ export default function UniversalPIMSPage({ auth }) {
       p.fields.forEach((f) => (fd[f.key] = ""))
     );
 
-    // Initialize remarks
     fd.remarks = "";
 
     if (config.matrix) {
@@ -244,7 +246,37 @@ export default function UniversalPIMSPage({ auth }) {
     setFilterBroadArea("");
     setFilterLocation("");
     fetchRange();
+    
+    // Fetch previous day KPIs if proximate_analysis
+    if (module === "proximate") {
+      fetchPreviousDayKPIs(fd.sampling_date || today);
+    }
   };
+
+  /* ================= FETCH PREVIOUS DAY KPIs ================= */
+  const fetchPreviousDayKPIs = async (currentDate) => {
+    if (module !== "proximate") return;
+    
+    setLoadingPrevKPIs(true);
+    try {
+      const res = await api.get("/previous-day-kpis", {
+        params: { current_date: currentDate }
+      });
+      setPreviousDayKPIs(res.data);
+    } catch (err) {
+      console.error("Failed to fetch previous day KPIs:", err);
+      setPreviousDayKPIs(null);
+    } finally {
+      setLoadingPrevKPIs(false);
+    }
+  };
+
+  // Watch for date changes in proximate_analysis
+  useEffect(() => {
+    if (module === "proximate" && formData.sampling_date) {
+      fetchPreviousDayKPIs(formData.sampling_date);
+    }
+  }, [formData.sampling_date, module]);
 
   /* ================= RAW DATA OPS ================= */
   const fetchRange = async () => {
@@ -281,7 +313,6 @@ export default function UniversalPIMSPage({ auth }) {
       p.fields.forEach((f) => (fd[f.key] = ""))
     );
     
-    // Copy remarks
     fd.remarks = rows[0].remarks || "";
     
     if (config.matrix) {
@@ -333,12 +364,11 @@ export default function UniversalPIMSPage({ auth }) {
         main_area: formData.main_area || null,
         main_collection_area: formData.main_collection_area || null,
         exact_collection_area: formData.exact_area || formData.exact_collection_area || null,
-        remarks: formData.remarks || null,  // ✅ CRITICAL: Store remarks
+        remarks: formData.remarks || null,
         sample_no: editMode ? sampleNo : undefined,
         entries: [],
       };
 
-      // Standard parameter panels
       config.parameterPanels?.forEach((p) =>
         p.fields.forEach((f) => {
           const v = formData[f.key];
@@ -351,7 +381,6 @@ export default function UniversalPIMSPage({ auth }) {
         })
       );
 
-      // Chemical matrix
       if (config.matrix) {
         config.matrix.params.filter(p => p.key !== "remarks").forEach((paramObj) => {
           const paramKey = paramObj.key;
@@ -423,7 +452,6 @@ export default function UniversalPIMSPage({ auth }) {
       })
     );
 
-    // Load remarks
     fd.remarks = first.remarks || "";
 
     let md = {};
@@ -493,16 +521,13 @@ export default function UniversalPIMSPage({ auth }) {
     setVisibleCols(init);
   }, [columns]);
 
-  // ✅ REQUIREMENT 5: Filter columns to show only those in current config
   const moduleColumns = useMemo(() => {
     const configCols = new Set();
     
-    // Add columns from parameter panels
     config.parameterPanels?.forEach(p => 
       p.fields.forEach(f => configCols.add(f.key))
     );
     
-    // Add columns from matrix
     if (config.matrix) {
       config.matrix.params.forEach(p => configCols.add(p.key));
     }
@@ -513,7 +538,6 @@ export default function UniversalPIMSPage({ auth }) {
   const shownCols = moduleColumns.filter((c) => visibleCols[c]);
   const stats = calcStats(data, shownCols);
 
-  // ✅ REQUIREMENT 5: Filter data by broad_area and location
   const filteredData = useMemo(() => {
     return data.filter(row => {
       const matchBroadArea = !filterBroadArea || row.broad_area === filterBroadArea;
@@ -522,7 +546,6 @@ export default function UniversalPIMSPage({ auth }) {
     });
   }, [data, filterBroadArea, filterLocation]);
 
-  // Get unique values for filters
   const broadAreas = useMemo(() => 
     Array.from(new Set(data.map(r => r.broad_area).filter(Boolean))),
     [data]
@@ -537,7 +560,7 @@ export default function UniversalPIMSPage({ auth }) {
   return (
     <div className="min-h-screen bg-gray-100">
       
-      {/* ✅ REQUIREMENT 7: COLLAPSIBLE SIDEBAR */}
+      {/* COLLAPSIBLE SIDEBAR */}
       <div
         className={`fixed top-0 left-0 h-screen bg-white border-r border-gray-300 flex flex-col shadow-lg transition-all duration-300 ${
           sidebarOpen ? "w-56" : "w-0"
@@ -683,361 +706,502 @@ export default function UniversalPIMSPage({ auth }) {
             </div>
           </div>
 
-          {/* ✅ REQUIREMENT 2 & 3: PARAMETER PANELS (includes Mill and Unit Parameters) */}
-          {config.parameterPanels?.map((p, i) => (
-            <div key={i} className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
-              <SectionHeader title={p.title} icon={Database} />
-              <div className="grid grid-cols-1 lg:grid-cols-2">
-                <div className="divide-y divide-gray-200 border-r border-gray-200">
-                  {p.fields
-                    .slice(0, Math.ceil(p.fields.length / 2))
-                    .map((f, idx, subArr) => (
-                      <PimsTableInput
-                        key={f.key}
-                        label={f.label}
-                        type={f.type}
-                        value={formData[f.key]}
-                        isLast={idx === subArr.length - 1}
-                        onChange={(e) =>
-                          setFormData({ ...formData, [f.key]: e.target.value })
-                        }
-                      />
-                    ))}
+          {/* PREVIOUS DAY PERFORMANCE - Only for Proximate Analysis */}
+          {module === "proximate" && previousDayKPIs && (
+            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-300 rounded-lg shadow-md overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 border-b-2 border-blue-700">
+                <div className="flex items-center gap-2">
+                  <Zap size={16} className="text-white" strokeWidth={2.5} />
+                  <h3 className="text-xs font-bold text-white uppercase">
+                    Previous Day Performance ({previousDayKPIs.date})
+                  </h3>
                 </div>
-                <div className="divide-y divide-gray-200">
-                  {p.fields
-                    .slice(Math.ceil(p.fields.length / 2))
-                    .map((f, idx, subArr) => (
-                      <PimsTableInput
-                        key={f.key}
-                        label={f.label}
-                        type={f.type}
-                        value={formData[f.key]}
-                        isLast={idx === subArr.length - 1}
-                        onChange={(e) =>
-                          setFormData({ ...formData, [f.key]: e.target.value })
-                        }
-                      />
-                    ))}
+                {loadingPrevKPIs && (
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                )}
+              </div>
+
+              <div className="p-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  
+                  {/* Unit-1 Card */}
+                  <div className="bg-white border border-gray-300 rounded-lg shadow-sm overflow-hidden">
+                    <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-3 py-2">
+                      <h4 className="text-xs font-bold text-white">UNIT - 1</h4>
+                    </div>
+                    <div className="p-3 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10px] font-semibold text-gray-600">Generation</span>
+                        <span className="text-xs font-bold text-gray-800">
+                          {previousDayKPIs.unit1.generation_mu?.toFixed(3) || "—"} 
+                          <span className="text-[9px] text-gray-500 ml-1">MU</span>
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10px] font-semibold text-gray-600">Coal Consumption</span>
+                        <span className="text-xs font-bold text-gray-800">
+                          {previousDayKPIs.unit1.coal_consumption_mt?.toFixed(2) || "—"} 
+                          <span className="text-[9px] text-gray-500 ml-1">MT</span>
+                        </span>
+                      </div>
+                      <div className="pt-2 border-t border-gray-200">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[10px] font-semibold text-gray-600">Heat Rate</span>
+                          <span className={`text-sm font-bold px-2 py-1 rounded ${
+                            previousDayKPIs.unit1.heat_rate_kcal_per_kwh 
+                              ? previousDayKPIs.unit1.heat_rate_kcal_per_kwh <= 2400 
+                                ? "bg-green-100 text-green-800" 
+                                : previousDayKPIs.unit1.heat_rate_kcal_per_kwh <= 2600
+                                  ? "bg-yellow-100 text-yellow-800"
+                                  : "bg-red-100 text-red-800"
+                              : "bg-gray-100 text-gray-800"
+                          }`}>
+                            {previousDayKPIs.unit1.heat_rate_kcal_per_kwh?.toFixed(0) || "—"}
+                            {previousDayKPIs.unit1.heat_rate_kcal_per_kwh &&(
+<span className="text-[9px] ml-1">kcal/kWh</span>
+)}
+</span>
+</div>
+</div>
+</div>
+</div>
+              {/* Unit-2 Card */}
+              <div className="bg-white border border-gray-300 rounded-lg shadow-sm overflow-hidden">
+                <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-3 py-2">
+                  <h4 className="text-xs font-bold text-white">UNIT - 2</h4>
+                </div>
+                <div className="p-3 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] font-semibold text-gray-600">Generation</span>
+                    <span className="text-xs font-bold text-gray-800">
+                      {previousDayKPIs.unit2.generation_mu?.toFixed(3) || "—"} 
+                      <span className="text-[9px] text-gray-500 ml-1">MU</span>
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] font-semibold text-gray-600">Coal Consumption</span>
+                    <span className="text-xs font-bold text-gray-800">
+                      {previousDayKPIs.unit2.coal_consumption_mt?.toFixed(2) || "—"} 
+                      <span className="text-[9px] text-gray-500 ml-1">MT</span>
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-gray-200">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-semibold text-gray-600">Heat Rate</span>
+                      <span className={`text-sm font-bold px-2 py-1 rounded ${
+                        previousDayKPIs.unit2.heat_rate_kcal_per_kwh 
+                          ? previousDayKPIs.unit2.heat_rate_kcal_per_kwh <= 2400 
+                            ? "bg-green-100 text-green-800" 
+                            : previousDayKPIs.unit2.heat_rate_kcal_per_kwh <= 2600
+                              ? "bg-yellow-100 text-yellow-800"
+                              : "bg-red-100 text-red-800"
+                          : "bg-gray-100 text-gray-800"
+                      }`}>
+                        {previousDayKPIs.unit2.heat_rate_kcal_per_kwh?.toFixed(0) || "—"}
+                        {previousDayKPIs.unit2.heat_rate_kcal_per_kwh && (
+                          <span className="text-[9px] ml-1">kcal/kWh</span>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Average GCV Card */}
+              <div className="bg-white border border-gray-300 rounded-lg shadow-sm overflow-hidden">
+                <div className="bg-gradient-to-r from-indigo-500 to-indigo-600 px-3 py-2">
+                  <h4 className="text-xs font-bold text-white">COAL QUALITY</h4>
+                </div>
+                <div className="p-3 flex flex-col justify-center h-[calc(100%-36px)]">
+                  <div className="text-center">
+                    <div className="text-[10px] font-semibold text-gray-600 mb-2">
+                      Average GCV (As Received)
+                    </div>
+                    <div className={`text-2xl font-bold px-3 py-2 rounded inline-block ${
+                      previousDayKPIs.avg_gcv_kcal_per_kg 
+                        ? previousDayKPIs.avg_gcv_kcal_per_kg >= 4000 
+                          ? "bg-green-100 text-green-800" 
+                          : previousDayKPIs.avg_gcv_kcal_per_kg >= 3500
+                            ? "bg-yellow-100 text-yellow-800"
+                            : "bg-red-100 text-red-800"
+                        : "bg-gray-100 text-gray-800"
+                    }`}>
+                      {previousDayKPIs.avg_gcv_kcal_per_kg?.toFixed(0) || "—"}
+                    </div>
+                    {previousDayKPIs.avg_gcv_kcal_per_kg && (
+                      <div className="text-[9px] text-gray-500 mt-1 font-semibold">
+                        kcal/kg
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-          ))}
 
-          {/* CHEMICAL MATRIX */}
-          {config.matrix && (
-            <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
-              <SectionHeader title="Chemical Matrix Parameters" icon={Database} />
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-xs border-collapse">
-                  <thead className="bg-gray-100">
-                    <tr>
-                      <th className="p-2 border border-gray-300 text-left font-bold text-gray-700">Parameter</th>
-                      {config.matrix.locations.map((loc) => (
-                        <th key={loc} className="p-2 border border-gray-300 text-center font-bold text-gray-700">
-                          {loc}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {config.matrix.params.filter(p => p.key !== "remarks").map((p, idx) => (
-                      <tr key={p.key} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
-                        <td className="p-2 border border-gray-300 font-semibold text-gray-700">{p.label}</td>
-                        {config.matrix.locations.map((loc) => (
-                          <td key={loc} className="p-2 border border-gray-300">
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={matrixData[p.key]?.[loc] ?? ""}
-                              onChange={(e) =>
-                                setMatrixData({
-                                  ...matrixData,
-                                  [p.key]: {
-                                    ...matrixData[p.key],
-                                    [loc]: e.target.value,
-                                  },
-                                })
-                              }
-                              className="w-full px-2 py-1 text-xs border border-gray-300 rounded focus:bg-orange-50 focus:ring-1 focus:ring-orange-400"
-                              placeholder="0.00"
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ✅ REQUIREMENT 1: REMARKS PANEL (For all pages) */}
-          <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
-            <SectionHeader title="Remarks" icon={FileText} />
-            <div className="p-3">
-              <textarea
-                value={formData.remarks ?? ""}
-                onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
-                rows={3}
-                className="w-full px-3 py-2 text-xs text-gray-800 border border-gray-300 rounded outline-none resize-none focus:bg-orange-50 focus:ring-1 focus:ring-orange-400"
-                placeholder="Enter general remarks for this entry..."
-              />
-            </div>
-          </div>
-
-          {/* RAW ENTRIES TABLE */}
-          <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
-            <SectionHeader
-              title="Raw Data Log"
-              icon={FileText}
-              right={
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => exportToExcel(filteredData, shownCols, stats, module, fromDate, toDate)}
-                    className="p-1.5 rounded bg-green-600 text-white hover:bg-green-700"
-                    title="Export to Excel"
-                  >
-                    <FileSpreadsheet size={14} />
-                  </button>
-                  <button
-                    onClick={downloadPDF}
-                    className="p-1.5 rounded bg-red-600 text-white hover:bg-red-700"
-                    title="Export to PDF"
-                  >
-                    <Download size={14} />
-                  </button>
-                  <button
-                    onClick={() => setShowCols(!showCols)}
-                    className={`p-1.5 rounded ${
-                      showCols ? "bg-white/30" : "bg-white/20"
-                    } text-white hover:bg-white/40`}
-                  >
-                    {showCols ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
-                </div>
-              }
-            />
-
-            {/* ✅ REQUIREMENT 5: Filter Bar with Broad Area/Location */}
-            <div className="p-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-3">
-              <Filter size={14} className="text-gray-500" />
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
-              />
-              <span className="text-gray-400 text-xs">to</span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
-              />
-              <button
-                onClick={fetchRange}
-                className="px-3 py-1 bg-orange-500 text-white text-xs font-bold rounded hover:bg-orange-600"
-              >
-                Load Data
-              </button>
-              
-              {/* Broad Area Filter */}
-              {broadAreas.length > 0 && (
-                <>
-                  <span className="text-gray-400 text-xs">|</span>
-                  <select
-                    value={filterBroadArea}
-                    onChange={(e) => setFilterBroadArea(e.target.value)}
-                    className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
-                  >
-                    <option value="">All Broad Areas</option>
-                    {broadAreas.map(ba => (
-                      <option key={ba} value={ba}>{ba}</option>
-                    ))}
-                  </select>
-                </>
-              )}
-              
-              {/* Location Filter */}
-              {locations.length > 0 && (
-                <select
-                  value={filterLocation}
-                  onChange={(e) => setFilterLocation(e.target.value)}
-                  className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
-                >
-                  <option value="">All Locations</option>
-                  {locations.map(loc => (
-                    <option key={loc} value={loc}>{loc}</option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            {/* Column Toggle */}
-            {showCols && (
-              <div className="p-3 bg-orange-50 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 border-b border-orange-200">
-                {moduleColumns.map((c) => (
-                  <label key={c} className="text-[10px] font-medium text-gray-700 flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={visibleCols[c]}
-                      onChange={() =>
-                        setVisibleCols({ ...visibleCols, [c]: !visibleCols[c] })
-                      }
-                      className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
-                    />
-                    <span className="truncate">{c}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-
-            {/* ✅ REQUIREMENT 6: IMPROVED DATA TABLE with Fixed Headers/Footer */}
-            <div className="relative overflow-auto" style={{ maxHeight: '500px' }}>
-              <table className="min-w-max w-full text-[11px] border-collapse">
-                <thead className="bg-gray-100 sticky top-0 z-10 shadow-sm">
-                  <tr>
-                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-0 z-20 bg-gray-100 w-10"></th>
-                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[40px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[100px]">
-                      Sample
-                    </th>
-                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[140px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[80px]">
-                      Date
-                    </th>
-                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[220px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[60px]">
-                      Time
-                    </th>
-                    <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[280px] z-20 bg-gray-100 text-gray-800 font-bold text-center min-w-[50px]">
-                      Shift
-                    </th>
-                    {config.locationPanel.some(f => f.key === 'plant') && (
-                      <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Plant</th>
-                    )}
-                    {config.locationPanel.some(f => f.key === 'broad_area') && (
-                      <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Broad Area</th>
-                    )}
-                    {config.locationPanel.some(f => f.key === 'main_area') && (
-                      <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Main Area</th>
-                    )}
-                    {config.matrix && (
-                      <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Location</th>
-                    )}
-                    {shownCols.map((c) => (
-                      <th key={c} className="p-2 border-b-2 border-r border-gray-300 bg-orange-50 text-orange-800 font-bold text-center min-w-[80px]">
-                        {c}
-                      </th>
-                    ))}
-                    <th className="p-2 border-b-2 border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left min-w-[150px]">
-                      Remarks
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="bg-white">
-                  {filteredData.map((r, idx) => (
-                    <tr
-                      key={`${r.sample_no}-${r.location || idx}`}
-                      onClick={() => loadSample(r.sample_no)}
-                      className={`cursor-pointer hover:bg-orange-50 group border-b border-gray-100 ${
-                        idx % 2 === 0 ? "bg-white" : "bg-gray-50"
-                      }`}
-                    >
-                      <td className="p-2 border-r border-gray-200 sticky left-0 bg-inherit group-hover:bg-orange-50 z-10 text-center">
-                        <button
-                          onClick={(e) => deleteSample(e, r.sample_no)}
-                          className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-100 rounded"
-                        >
-                          <Trash2 size={12} className="text-red-500" />
-                        </button>
-                      </td>
-                      <td className="p-2 border-r border-gray-200 sticky left-[40px] bg-inherit group-hover:bg-orange-50 z-10 font-bold text-gray-800">
-                        {r.sample_no}
-                      </td>
-                      <td className="p-2 border-r border-gray-200 sticky left-[140px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
-                        {r.date}
-                      </td>
-                      <td className="p-2 border-r border-gray-200 sticky left-[220px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
-                        {r.time}
-                      </td>
-                      <td className="p-2 border-r border-gray-200 sticky left-[280px] bg-inherit group-hover:bg-orange-50 z-10 text-center font-bold text-orange-600">
-                        {r.shift}
-                      </td>
-                      {config.locationPanel.some(f => f.key === 'plant') && (
-                        <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.plant}</td>
-                      )}
-                      {config.locationPanel.some(f => f.key === 'broad_area') && (
-                        <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.broad_area}</td>
-                      )}
-                      {config.locationPanel.some(f => f.key === 'main_area') && (
-                        <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.main_area}</td>
-                      )}
-                      {config.matrix && (
-                        <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.location}</td>
-                      )}
-                      {shownCols.map((c) => (
-                        <td key={c} className="p-2 border-r border-gray-100 text-center font-mono text-gray-800">
-                          {r[c] ?? "-"}
-                        </td>
-                      ))}
-                      <td className="p-2 border-gray-100 text-gray-600 text-xs truncate max-w-[200px]">
-                        {r.remarks}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-
-                <tfoot className="bg-orange-100 font-bold sticky bottom-0 z-10 shadow-sm">
-                  <tr className="border-t-2 border-orange-300">
-                    <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
-                        className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
-                      Average
-                    </td>
-                    {shownCols.map((c) => (
-                      <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
-                        {stats[c].avg}
-                      </td>
-                    ))}
-                    <td className="p-2"></td>
-                  </tr>
-                  <tr>
-                    <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
-                        className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
-                      Minimum
-                    </td>
-                    {shownCols.map((c) => (
-                      <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
-                        {stats[c].min}
-                      </td>
-                    ))}
-                    <td className="p-2"></td>
-                  </tr>
-                  <tr>
-                    <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
-                        className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
-                      Maximum
-                    </td>
-                    {shownCols.map((c) => (
-                      <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
-                        {stats[c].max}
-                      </td>
-                    ))}
-                    <td className="p-2"></td>
-                  </tr>
-                </tfoot>
-              </table>
+            {/* Info Note */}
+            <div className="mt-3 p-2 bg-blue-50 border border-blue-200 rounded text-[10px] text-blue-800">
+              <strong>Note:</strong> Heat rates are calculated using previous day's generation, coal consumption, and average GCV from lab samples.
+              Color coding: <span className="font-bold text-green-700">Green (≤2400)</span>, 
+              <span className="font-bold text-yellow-700"> Yellow (2400-2600)</span>, 
+              <span className="font-bold text-red-700"> Red (2600)</span> kcal/kWh
             </div>
           </div>
         </div>
+      )}
+
+      {/* PARAMETER PANELS */}
+      {config.parameterPanels?.map((p, i) => (
+        <div key={i} className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
+          <SectionHeader title={p.title} icon={Database} />
+          <div className="grid grid-cols-1 lg:grid-cols-2">
+            <div className="divide-y divide-gray-200 border-r border-gray-200">
+              {p.fields
+                .slice(0, Math.ceil(p.fields.length / 2))
+                .map((f, idx, subArr) => (
+                  <PimsTableInput
+                    key={f.key}
+                    label={f.label}
+                    type={f.type}
+                    value={formData[f.key]}
+                    isLast={idx === subArr.length - 1}
+                    onChange={(e) =>
+                      setFormData({ ...formData, [f.key]: e.target.value })
+                    }
+                  />
+                ))}
+            </div>
+            <div className="divide-y divide-gray-200">
+              {p.fields
+                .slice(Math.ceil(p.fields.length / 2))
+                .map((f, idx, subArr) => (
+                  <PimsTableInput
+                    key={f.key}
+                    label={f.label}
+                    type={f.type}
+                    value={formData[f.key]}
+                    isLast={idx === subArr.length - 1}
+                    onChange={(e) =>
+                      setFormData({ ...formData, [f.key]: e.target.value })
+                    }
+                  />
+                ))}
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {/* CHEMICAL MATRIX */}
+      {config.matrix && (
+        <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
+          <SectionHeader title="Chemical Matrix Parameters" icon={Database} />
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-xs border-collapse">
+              <thead className="bg-gray-100">
+                <tr>
+                  <th className="p-2 border border-gray-300 text-left font-bold text-gray-700">Parameter</th>
+                  {config.matrix.locations.map((loc) => (
+                    <th key={loc} className="p-2 border border-gray-300 text-center font-bold text-gray-700">
+                      {loc}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {config.matrix.params.filter(p => p.key !== "remarks").map((p, idx) => (
+                  <tr key={p.key} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                    <td className="p-2 border border-gray-300 font-semibold text-gray-700">{p.label}</td>
+                    {config.matrix.locations.map((loc) => (
+                      <td key={loc} className="p-2 border border-gray-300">
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={matrixData[p.key]?.[loc] ?? ""}
+                          onChange={(e) =>
+                            setMatrixData({
+                              ...matrixData,
+                              [p.key]: {
+                                ...matrixData[p.key],
+                                [loc]: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-full px-2 py-1 text-xs border border-gray-300 rounded focus:bg-orange-50 focus:ring-1 focus:ring-orange-400"
+                          placeholder="0.00"
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* REMARKS PANEL */}
+      <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
+        <SectionHeader title="Remarks" icon={FileText} />
+        <div className="p-3">
+          <textarea
+            value={formData.remarks ?? ""}
+            onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
+            rows={3}
+            className="w-full px-3 py-2 text-xs text-gray-800 border border-gray-300 rounded outline-none resize-none focus:bg-orange-50 focus:ring-1 focus:ring-orange-400"
+            placeholder="Enter general remarks for this entry..."
+          />
+        </div>
       </div>
 
-      {/* Mobile Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-20 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+      {/* RAW ENTRIES TABLE */}
+      <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
+        <SectionHeader
+          title="Raw Data Log"
+          icon={FileText}
+          right={
+            <div className="flex gap-2">
+              <button
+                onClick={() => exportToExcel(filteredData, shownCols, stats, module, fromDate, toDate)}
+                className="p-1.5 rounded bg-green-600 text-white hover:bg-green-700"
+                title="Export to Excel"
+              >
+                <FileSpreadsheet size={14} />
+              </button>
+              <button
+                onClick={downloadPDF}
+                className="p-1.5 rounded bg-red-600 text-white hover:bg-red-700"
+                title="Export to PDF"
+              >
+                <Download size={14} />
+              </button>
+              <button
+                onClick={() => setShowCols(!showCols)}
+                className={`p-1.5 rounded ${
+                  showCols ? "bg-white/30" : "bg-white/20"
+                } text-white hover:bg-white/40`}
+              >
+                {showCols ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+          }
         />
-      )}
+
+        {/* Filter Bar */}
+        <div className="p-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-3">
+          <Filter size={14} className="text-gray-500" />
+          <input
+            type="date"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
+          />
+          <span className="text-gray-400 text-xs">to</span>
+          <input
+            type="date"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
+          />
+          <button
+            onClick={fetchRange}
+            className="px-3 py-1 bg-orange-500 text-white text-xs font-bold rounded hover:bg-orange-600"
+          >
+            Load Data
+          </button>
+          
+          {broadAreas.length > 0 && (
+            <>
+              <span className="text-gray-400 text-xs">|</span>
+              <select
+                value={filterBroadArea}
+                onChange={(e) => setFilterBroadArea(e.target.value)}
+                className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
+              >
+                <option value="">All Broad Areas</option>
+                {broadAreas.map(ba => (
+                  <option key={ba} value={ba}>{ba}</option>
+                ))}
+              </select>
+            </>
+          )}
+          
+          {locations.length > 0 && (
+            <select
+              value={filterLocation}
+              onChange={(e) => setFilterLocation(e.target.value)}
+              className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-orange-400"
+            >
+              <option value="">All Locations</option>
+              {locations.map(loc => (
+                <option key={loc} value={loc}>{loc}</option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {/* Column Toggle */}
+        {showCols && (
+          <div className="p-3 bg-orange-50 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 border-b border-orange-200">
+            {moduleColumns.map((c) => (
+              <label key={c} className="text-[10px] font-medium text-gray-700 flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={visibleCols[c]}
+                  onChange={() =>
+                    setVisibleCols({ ...visibleCols, [c]: !visibleCols[c] })
+                  }
+                  className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                />
+                <span className="truncate">{c}</span>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {/* Data Table */}
+        <div className="relative overflow-auto" style={{ maxHeight: '500px' }}>
+          <table className="min-w-max w-full text-[11px] border-collapse">
+            <thead className="bg-gray-100 sticky top-0 z-10 shadow-sm">
+              <tr>
+                <th className="p-2 border-b-2 border-r border-gray-400 sticky left-0 z-20 bg-gray-100 w-10"></th>
+                <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[40px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[100px]">
+                  Sample
+                </th>
+                <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[140px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[80px]">
+                  Date
+                </th>
+                <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[220px] z-20 bg-gray-100 text-gray-800 font-bold text-left min-w-[60px]">
+                  Time
+                </th>
+                <th className="p-2 border-b-2 border-r border-gray-400 sticky left-[280px] z-20 bg-gray-100 text-gray-800 font-bold text-center min-w-[50px]">
+                  Shift
+                </th>
+                {config.locationPanel.some(f => f.key === 'plant') && (
+                  <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Plant</th>
+                )}
+                {config.locationPanel.some(f => f.key === 'broad_area') && (
+                  <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Broad Area</th>
+                )}
+                {config.locationPanel.some(f => f.key === 'main_area') && (
+                  <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Main Area</th>
+                )}
+                {config.matrix && (
+                  <th className="p-2 border-b-2 border-r border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left">Location</th>
+                )}
+                {shownCols.map((c) => (
+                  <th key={c} className="p-2 border-b-2 border-r border-gray-300 bg-orange-50 text-orange-800 font-bold text-center min-w-[80px]">
+                    {c}
+                  </th>
+                ))}
+                <th className="p-2 border-b-2 border-gray-300 bg-gray-100 text-gray-700 font-semibold text-left min-w-[150px]">
+                  Remarks
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="bg-white">
+              {filteredData.map((r, idx) => (
+                <tr
+                  key={`${r.sample_no}-${r.location || idx}`}
+                  onClick={() => loadSample(r.sample_no)}
+                  className={`cursor-pointer hover:bg-orange-50 group border-b border-gray-100 ${
+                    idx % 2 === 0 ? "bg-white" : "bg-gray-50"
+                  }`}
+                >
+                  <td className="p-2 border-r border-gray-200 sticky left-0 bg-inherit group-hover:bg-orange-50 z-10 text-center">
+                    <button
+                      onClick={(e) => deleteSample(e, r.sample_no)}
+                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-100 rounded"
+                    >
+                      <Trash2 size={12} className="text-red-500" />
+                    </button>
+                  </td>
+                  <td className="p-2 border-r border-gray-200 sticky left-[40px] bg-inherit group-hover:bg-orange-50 z-10 font-bold text-gray-800">
+                    {r.sample_no}
+                  </td>
+                  <td className="p-2 border-r border-gray-200 sticky left-[140px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
+                    {r.date}
+                  </td>
+                  <td className="p-2 border-r border-gray-200 sticky left-[220px] bg-inherit group-hover:bg-orange-50 z-10 text-gray-600">
+                    {r.time}
+                  </td>
+                  <td className="p-2 border-r border-gray-200 sticky left-[280px] bg-inherit group-hover:bg-orange-50 z-10 text-center font-bold text-orange-600">
+                    {r.shift}
+                  </td>
+                  {config.locationPanel.some(f => f.key === 'plant') && (
+                    <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.plant}</td>
+                  )}
+                  {config.locationPanel.some(f => f.key === 'broad_area') && (
+                    <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.broad_area}</td>
+                  )}
+                  {config.locationPanel.some(f => f.key === 'main_area') && (
+                    <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.main_area}</td>
+                  )}
+                  {config.matrix && (
+                    <td className="p-2 border-r border-gray-100 text-gray-700 truncate">{r.location}</td>
+                  )}
+                  {shownCols.map((c) => (
+                    <td key={c} className="p-2 border-r border-gray-100 text-center font-mono text-gray-800">
+                      {r[c] ?? "-"}
+                    </td>
+                  ))}
+                  <td className="p-2 border-gray-100 text-gray-600 text-xs truncate max-w-[200px]">
+                    {r.remarks}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+
+            <tfoot className="bg-orange-100 font-bold sticky bottom-0 z-10 shadow-sm">
+              <tr className="border-t-2 border-orange-300">
+                <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
+                    className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                  Average
+                </td>
+                {shownCols.map((c) => (
+                  <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
+                    {stats[c].avg}
+                  </td>
+                ))}
+                <td className="p-2"></td>
+              </tr>
+              <tr>
+                <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
+                    className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                  Minimum
+                </td>
+                {shownCols.map((c) => (
+                  <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
+                    {stats[c].min}
+                  </td>
+                ))}
+                <td className="p-2"></td>
+              </tr>
+              <tr>
+                <td colSpan={5 + (config.locationPanel.filter(f => ['plant', 'broad_area', 'main_area'].includes(f.key)).length) + (config.matrix ? 1 : 0)} 
+                    className="p-2 border-r border-orange-300 text-right text-orange-800 uppercase text-[10px] font-black">
+                  Maximum
+                </td>
+                {shownCols.map((c) => (
+                  <td key={c} className="p-2 border-r border-orange-200 text-center text-orange-700 font-bold">
+                    {stats[c].max}
+                  </td>
+                ))}
+                <td className="p-2"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
     </div>
-  );
+  </div>
+
+  {/* Mobile Overlay */}
+  {sidebarOpen && (
+    <div
+      className="fixed inset-0 bg-black/50 z-20 lg:hidden"
+      onClick={() => setSidebarOpen(false)}
+    />
+  )}
+</div>
+);
 }

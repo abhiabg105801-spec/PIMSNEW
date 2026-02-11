@@ -1,6 +1,7 @@
 # routers/dpr_pdf_final.py
 from reportlab.lib.colors import Color
 
+from routers.dpr_router import get_dm_water_total
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -91,7 +92,8 @@ def create_dpr_pdf(
     ldo_stock: Dict[str, Any],
     shutdown_details: list = None,
     remarks: str = "",
-    monthly_summary: Dict[str, Any] = None
+    monthly_summary: Dict[str, Any] = None,
+    dm_water_total: float = 0.0
 ) -> str:
     """Generate DPR PDF report - Professional A4 Portrait Layout with Monthly Summary"""
     
@@ -337,8 +339,8 @@ def create_dpr_pdf(
         station_section_width = (available_width - label_width) * (3/9)
         
         # ========== STATION PARAMETERS ==========
-        station_data = [
-            ["STATION PARAMETERS", "", "", ""],
+        # ========== STATION PARAMETERS (Day/Month/Year) ==========
+        station_data_main = [
             ["Parameter", "Day", "Month", "Year"],
             ["Stn. net Export (Ex-Bus), MU", station_val("stn_net_export_mu", "day", 3), station_val("stn_net_export_mu", "month", 3), station_val("stn_net_export_mu", "year", 3)],
             ["Avg. Raw Water, Cu.M/Hr", station_val("avg_raw_water_m3_per_hr", "day", 2), station_val("avg_raw_water_m3_per_hr", "month", 2), station_val("avg_raw_water_m3_per_hr", "year", 2)],
@@ -346,37 +348,98 @@ def create_dpr_pdf(
             ["Sp. Raw Water, L/kWh", station_val("sp_raw_water_l_per_kwh", "day", 3), station_val("sp_raw_water_l_per_kwh", "month", 3), station_val("sp_raw_water_l_per_kwh", "year", 3)],
             ["RO Running Hour", station_val("ro_running_hour", "day", 2), station_val("ro_running_hour", "month", 2), station_val("ro_running_hour", "year", 2)],
             ["RO Production, Cu.M", station_val("ro_production_cum", "day", 2), station_val("ro_production_cum", "month", 2), station_val("ro_production_cum", "year", 2)],
-            ["Indonesian Coal %", station_val("coal_indonesian_percent", "day", 2), station_val("coal_indonesian_percent", "month", 2), station_val("coal_indonesian_percent", "year", 2)],
-            ["South African Coal %", station_val("coal_southafrica_percent", "day", 2), station_val("coal_southafrica_percent", "month", 2), station_val("coal_southafrica_percent", "year", 2)],
-            ["Domestic Coal %", station_val("coal_domestic_percent", "day", 2), station_val("coal_domestic_percent", "month", 2), station_val("coal_domestic_percent", "year", 2)],
-            ["Clarifier Reservoir Lvl %", station_val("clarifier_level", "day", 2), station_val("clarifier_level", "month", 2), station_val("clarifier_level", "year", 2)],
         ]
-        
+
         data_col_width = station_section_width / 3
-        station_col_widths = [label_width, data_col_width, data_col_width, data_col_width]
-        
-        station_table = Table(station_data, colWidths=station_col_widths)
-        station_table.setStyle(TableStyle([
-            ('SPAN', (0, 0), (3, 0)),
-            ('BACKGROUND', (0, 0), (3, 0), COLOR_PRIMARY),
-            ('BACKGROUND', (0, 1), (3, 1), COLOR_SECONDARY),
-            ('TEXTCOLOR', (0, 0), (3, 1), COLOR_WHITE),
-            ('FONTNAME', (0, 0), (3, 1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (3, 0), 8),
-            ('FONTSIZE', (0, 1), (3, 1), 7),
-            ('FONTSIZE', (0, 2), (3, -1), 7),
+        station_main_col_widths = [label_width, data_col_width, data_col_width, data_col_width]
+
+        station_main_table = Table(station_data_main, colWidths=station_main_col_widths, repeatRows=1)
+        station_main_table.setStyle(TableStyle([
+            # Header row (Day/Month/Year)
+            ('BACKGROUND', (0, 0), (3, 0), COLOR_SECONDARY),
+            ('TEXTCOLOR', (0, 0), (3, 0), COLOR_WHITE),
+            ('FONTNAME', (0, 0), (3, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (3, 0), 7),
             ('ALIGN', (0, 0), (3, 0), 'CENTER'),
+            ('VALIGN', (0, 0), (3, 0), 'MIDDLE'),
+            
+            # Data rows
+            ('FONTSIZE', (0, 1), (3, -1), 7),
             ('ALIGN', (1, 1), (3, -1), 'CENTER'),
-            ('ALIGN', (0, 2), (0, -1), 'LEFT'),
-            ('BACKGROUND', (0, 2), (0, -1), COLOR_LIGHT),
-            ('FONTNAME', (0, 2), (0, -1), 'Helvetica-Bold'),
+            ('ALIGN', (0, 1), (0, -1), 'LEFT'),
+            
+            # Label column styling
+            ('BACKGROUND', (0, 1), (0, -1), COLOR_LIGHT),
+            ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
+            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_DARK),
+            
+            # Data columns styling
+            ('FONTNAME', (1, 1), (3, -1), 'Helvetica-Bold'),
+            ('TEXTCOLOR', (1, 1), (3, -1), COLOR_DARK),
+            
+            # Grid and padding
             ('GRID', (0, 0), (3, -1), 0.3, COLOR_ACCENT),
             ('LEFTPADDING', (0, 0), (3, -1), 2),
             ('RIGHTPADDING', (0, 0), (3, -1), 2),
             ('TOPPADDING', (0, 0), (3, -1), 2),
             ('BOTTOMPADDING', (0, 0), (3, -1), 2),
         ]))
+        # ========== DAY ONLY PARAMETERS (No Header) ==========
+        station_data_day = [
+            
+            ["Indonesian Coal %", station_val("coal_indonesian_percent", "day", 2)],
+            ["South African Coal %", station_val("coal_southafrica_percent", "day", 2)],
+            ["Domestic Coal %", station_val("coal_domestic_percent", "day", 2)],
+            ["DM Water Production, Cu.M", f"{dm_water_total:.2f}"],
+            ["Clarifier Reservoir Lvl %", station_val("clarifier_level", "day", 2)],
+        ]
+
+        day_col_width = station_section_width / 1
+        station_day_col_widths = [label_width, day_col_width]
+
+        station_day_table = Table(station_data_day, colWidths=station_day_col_widths)
+        station_day_table.setStyle(TableStyle([
+            # All rows styling
+            ('FONTSIZE', (0, 0), (1, -1), 7),
+            ('ALIGN', (1, 0), (1, -1), 'CENTER'),
+            ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+            
+            # Label column (left)
+            ('BACKGROUND', (0, 0), (0, -1), COLOR_LIGHT),
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('TEXTCOLOR', (0, 0), (0, -1), COLOR_DARK),
+            
+            # Data column (right)
+            ('FONTNAME', (1, 0), (1, -1), 'Helvetica-Bold'),
+            ('TEXTCOLOR', (1, 0), (1, -1), COLOR_DARK),
+            
+            # Grid and padding
+            ('GRID', (0, 0), (1, -1), 0.3, COLOR_ACCENT),
+            ('LEFTPADDING', (0, 0), (1, -1), 2),
+            ('RIGHTPADDING', (0, 0), (1, -1), 2),
+            ('TOPPADDING', (0, 0), (1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (1, -1), 2),
+        ]))
+
+        # Stack both station tables vertically
         
+        
+
+        station_container_data = [
+            [station_main_table],
+            
+            [station_day_table]
+        ]
+
+        station_container = Table(station_container_data, colWidths=[label_width + station_section_width])
+        station_container.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+                
         # ========== LDO STATUS ==========
         ldo_data = [
             ["LDO STATUS", "", ""],
@@ -425,32 +488,38 @@ def create_dpr_pdf(
         inception_card_label = unit_section_width * 0.45
         inception_card_data = unit_section_width * 0.55
         
-        # Unit-1 Card
+        # Unit-1 Card (Update the data array)
+        # Unit-1 Card - FIXED to show datetime
         unit1_inception = kpi_data.get("Unit-1", {}).get("inception", {})
         unit1_status = unit1_inception.get("running_since_status", "—")
         unit1_time = unit1_inception.get("running_since_datetime", "")
-        
+
         unit1_data = [
             ["UNIT - 1"],
             ["Total Generation", f"{format_value(unit1_inception.get('gen_mu_since_inception'), 3)} MU"],
             ["Total Running Hours", f"{format_value(unit1_inception.get('running_hours_since_inception'), 2)} Hrs"],
             ["Current Status:", unit1_status],
         ]
-        
+
+        # Add "Since" row if datetime exists
         if unit1_time:
             try:
-                dt = datetime.fromisoformat(unit1_time)
+                from datetime import datetime
+                dt = datetime.fromisoformat(str(unit1_time))
                 unit1_data.append(["Since:", dt.strftime('%d %b %Y, %H:%M')])
-            except:
-                pass
-        
+            except Exception as e:
+                logger.warning(f"Could not parse unit1 datetime: {e}")
+
         unit1_table = Table(unit1_data, colWidths=[inception_card_label, inception_card_data])
-        
+
         # Determine status color
         status_bg_u1 = colors.HexColor('#dcfce7') if unit1_status == "RUNNING" else colors.HexColor('#fed7aa')
         status_text_u1 = colors.HexColor('#166534') if unit1_status == "RUNNING" else colors.HexColor('#c2410c')
-        
-        unit1_table.setStyle(TableStyle([
+
+        # Dynamic styling based on number of rows
+        has_since_u1 = len(unit1_data) > 4
+
+        unit1_styles = [
             # Header
             ('SPAN', (0, 0), (1, 0)),
             ('BACKGROUND', (0, 0), (1, 0), COLOR_PRIMARY),
@@ -474,11 +543,6 @@ def create_dpr_pdf(
             ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
             ('ALIGN', (1, 3), (1, 3), 'CENTER'),
             
-            # Since row (if exists)
-            ('FONTSIZE', (0, 4), (1, 4), 6) if len(unit1_data) > 4 else ('FONTSIZE', (0, 3), (1, 3), 7),
-            ('TEXTCOLOR', (1, 4), (1, 4), COLOR_DARK) if len(unit1_data) > 4 else ('TEXTCOLOR', (1, 3), (1, 3), COLOR_DARK),
-            ('FONTNAME', (1, 4), (1, 4), 'Helvetica-Bold') if len(unit1_data) > 4 else ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
-            
             # Borders
             ('BOX', (0, 0), (1, -1), 0.3, COLOR_ACCENT),
             ('LINEBELOW', (0, 0), (1, 0), 0.5, COLOR_PRIMARY),
@@ -489,34 +553,52 @@ def create_dpr_pdf(
             ('RIGHTPADDING', (0, 0), (1, -1), 3),
             ('TOPPADDING', (0, 0), (1, -1), 2),
             ('BOTTOMPADDING', (0, 0), (1, -1), 2),
-        ]))
-        
-        # Unit-2 Card
+        ]
+
+        # Add "Since" row styling if it exists
+        if has_since_u1:
+            unit1_styles.extend([
+                ('FONTSIZE', (0, 4), (1, 4), 6),
+                ('TEXTCOLOR', (0, 4), (0, 4), COLOR_SECONDARY),
+                ('TEXTCOLOR', (1, 4), (1, 4), COLOR_DARK),
+                ('FONTNAME', (1, 4), (1, 4), 'Helvetica'),
+                ('ALIGN', (1, 4), (1, 4), 'RIGHT'),
+                ('BACKGROUND', (0, 4), (1, 4), colors.HexColor('#f9fafb')),
+            ])
+
+        unit1_table.setStyle(TableStyle(unit1_styles))
+
+        # Unit-2 Card - FIXED to show datetime
         unit2_inception = kpi_data.get("Unit-2", {}).get("inception", {})
         unit2_status = unit2_inception.get("running_since_status", "—")
         unit2_time = unit2_inception.get("running_since_datetime", "")
-        
+
         unit2_data = [
             ["UNIT - 2"],
             ["Total Generation", f"{format_value(unit2_inception.get('gen_mu_since_inception'), 3)} MU"],
             ["Total Running Hours", f"{format_value(unit2_inception.get('running_hours_since_inception'), 2)} Hrs"],
             ["Current Status:", unit2_status],
         ]
-        
+
+        # Add "Since" row if datetime exists
         if unit2_time:
             try:
-                dt = datetime.fromisoformat(unit2_time)
+                from datetime import datetime
+                dt = datetime.fromisoformat(str(unit2_time))
                 unit2_data.append(["Since:", dt.strftime('%d %b %Y, %H:%M')])
-            except:
-                pass
-        
+            except Exception as e:
+                logger.warning(f"Could not parse unit2 datetime: {e}")
+
         unit2_table = Table(unit2_data, colWidths=[inception_card_label, inception_card_data])
-        
+
         # Determine status color
         status_bg_u2 = colors.HexColor('#dcfce7') if unit2_status == "RUNNING" else colors.HexColor('#fed7aa')
         status_text_u2 = colors.HexColor('#166534') if unit2_status == "RUNNING" else colors.HexColor('#c2410c')
-        
-        unit2_table.setStyle(TableStyle([
+
+        # Dynamic styling based on number of rows
+        has_since_u2 = len(unit2_data) > 4
+
+        unit2_styles = [
             # Header
             ('SPAN', (0, 0), (1, 0)),
             ('BACKGROUND', (0, 0), (1, 0), COLOR_PRIMARY),
@@ -540,11 +622,6 @@ def create_dpr_pdf(
             ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
             ('ALIGN', (1, 3), (1, 3), 'CENTER'),
             
-            # Since row (if exists)
-            ('FONTSIZE', (0, 4), (1, 4), 6) if len(unit2_data) > 4 else ('FONTSIZE', (0, 3), (1, 3), 7),
-            ('TEXTCOLOR', (1, 4), (1, 4), COLOR_DARK) if len(unit2_data) > 4 else ('TEXTCOLOR', (1, 3), (1, 3), COLOR_DARK),
-            ('FONTNAME', (1, 4), (1, 4), 'Helvetica-Bold') if len(unit2_data) > 4 else ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
-            
             # Borders
             ('BOX', (0, 0), (1, -1), 0.3, COLOR_ACCENT),
             ('LINEBELOW', (0, 0), (1, 0), 0.5, COLOR_PRIMARY),
@@ -555,10 +632,23 @@ def create_dpr_pdf(
             ('RIGHTPADDING', (0, 0), (1, -1), 3),
             ('TOPPADDING', (0, 0), (1, -1), 2),
             ('BOTTOMPADDING', (0, 0), (1, -1), 2),
-        ]))
+        ]
+
+        # Add "Since" row styling if it exists
+        if has_since_u2:
+            unit2_styles.extend([
+                ('FONTSIZE', (0, 4), (1, 4), 6),
+                ('TEXTCOLOR', (0, 4), (0, 4), COLOR_SECONDARY),
+                ('TEXTCOLOR', (1, 4), (1, 4), COLOR_DARK),
+                ('FONTNAME', (1, 4), (1, 4), 'Helvetica'),
+                ('ALIGN', (1, 4), (1, 4), 'RIGHT'),
+                ('BACKGROUND', (0, 4), (1, 4), colors.HexColor('#f9fafb')),
+            ])
+
+        unit2_table.setStyle(TableStyle(unit2_styles))
         
         # Combine Unit-1 and Unit-2 cards vertically with header
-        inception_header_data = [["UNIT STATUS SINCE INCEPTION"]]
+        inception_header_data = [["UNIT STATUS "]]
         inception_header_table = Table(inception_header_data, colWidths=[unit_section_width])
         inception_header_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (0, 0), COLOR_DARK),
@@ -599,7 +689,7 @@ def create_dpr_pdf(
         ]))
         
         # Combine three tables side by side
-        three_col_data = [[station_table, ldo_table, inception_container]]
+        three_col_data = [[station_container, ldo_table, inception_container]]
         three_col_table = Table(three_col_data, colWidths=[label_width + station_section_width, unit_section_width, unit_section_width])
         three_col_table.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
@@ -914,6 +1004,14 @@ async def download_dpr_pdf(
         kpi_data = result.get("kpis", {})
         ldo_stock = result.get("ldo_stock", {})
         shutdown_details = result.get("shutdown_details", [])
+
+        # Fetch DM water total
+        dm_water_result = await get_dm_water_total(
+            date=report_date.isoformat(),
+            db=db,
+            current_user=current_user
+        )
+        dm_water_total = dm_water_result.get("total_dm_production", 0.0)
         
         # Fetch remarks
         from models import DPRRemarksDB
@@ -937,7 +1035,8 @@ async def download_dpr_pdf(
             ldo_stock, 
             shutdown_details, 
             remarks,
-            monthly_summary
+            monthly_summary,
+            dm_water_total
         )
         
         logger.info("=" * 60)
