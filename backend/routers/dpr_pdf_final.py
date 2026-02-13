@@ -14,7 +14,6 @@ import traceback
 import tempfile
 from reportlab.platypus import Image
 
-
 # Check if reportlab is installed
 try:
     from reportlab.lib import colors
@@ -69,7 +68,6 @@ async def get_monthly_summary_data(db: AsyncSession, report_date: date):
     from models import UserDB
     
     try:
-        # Create a dummy user for internal call
         class DummyUser:
             username = "system"
             email = "system@internal"
@@ -95,7 +93,7 @@ def create_dpr_pdf(
     monthly_summary: Dict[str, Any] = None,
     dm_water_total: float = 0.0
 ) -> str:
-    """Generate DPR PDF report - Professional A4 Portrait Layout with Monthly Summary"""
+    """Generate DPR PDF report - Professional Light Theme A4 Portrait"""
     
     if not REPORTLAB_AVAILABLE:
         raise HTTPException(
@@ -111,7 +109,6 @@ def create_dpr_pdf(
     os.makedirs(temp_dir, exist_ok=True)
     
     try:
-        # A4 Portrait with minimal margins
         page_width, page_height = A4
         COMPANY_LOGO_PATH = "./jsl-logo-guide.png" 
         
@@ -127,28 +124,38 @@ def create_dpr_pdf(
         elements = []
         styles = getSampleStyleSheet()
         
-        # Professional color palette - Orange, Gray, White theme
-        COLOR_PRIMARY = colors.HexColor('#f97316')      # Orange
-        COLOR_SECONDARY = colors.HexColor("#6B7280")    # Gray
-        COLOR_DARK = colors.HexColor("#374151")         # Dark Gray
+        # ============================================
+        # MODERN LIGHT CORPORATE COLOR PALETTE
+        # ============================================
+        COLOR_ORANGE_PRIMARY = HexColor('#F97316')      # Orange primary
+        COLOR_ORANGE_LIGHT = HexColor('#FED7AA')        # Light orange
+        COLOR_ORANGE_DARK = HexColor('#EA580C')         # Dark orange
+        
+        COLOR_GRAY_900 = HexColor('#111827')            # Almost black
+        COLOR_GRAY_800 = HexColor('#1F2937')            # Dark gray
+        COLOR_GRAY_700 = HexColor('#374151')            # Medium dark gray
+        COLOR_GRAY_600 = HexColor('#4B5563')            # Medium gray
+        COLOR_GRAY_500 = HexColor('#6B7280')            # Gray
+        COLOR_GRAY_400 = HexColor('#9CA3AF')            # Light gray
+        COLOR_GRAY_300 = HexColor('#D1D5DB')            # Very light gray
+        COLOR_GRAY_200 = HexColor('#E5E7EB')            # Ultra light gray
+        COLOR_GRAY_100 = HexColor('#F3F4F6')            # Off white
+        COLOR_GRAY_50 = HexColor('#F9FAFB')             # Almost white
+        
+        COLOR_BLUE_LIGHT = HexColor('#DBEAFE')          # Light blue
+        COLOR_GREEN_LIGHT = HexColor('#D1FAE5')         # Light green
+        COLOR_GREEN_TEXT = HexColor('#065F46')          # Green text
+        COLOR_RED_LIGHT = HexColor('#FEE2E2')           # Light red
+        COLOR_RED_TEXT = HexColor('#991B1B')            # Red text
+        
         COLOR_WHITE = colors.white
-        COLOR_LIGHT = colors.HexColor('#f3f4f6')        # Light Gray
-        COLOR_ACCENT = colors.HexColor('#9ca3af')       # Medium Gray
-        COLOR_SUCCESS = colors.HexColor('#16a34a')
-        COLOR_DANGER = colors.HexColor('#dc2626')
-
-        COLOR_ORANGE = HexColor("#F97316")
-        COLOR_GRAY_DARK = HexColor("#374151")
-        COLOR_GRAY_MED = HexColor("#6B7280")
-        COLOR_GRAY_LIGHT = HexColor("#F3F4F6")
         
         # Calculate available width
         available_width = page_width - 12*mm
 
         # ===============================
-        # HEADER - Orange & Gray Theme
+        # HEADER - Clean Professional Design
         # ===============================
-
         header_table_data = []
 
         # Load logo safely
@@ -163,25 +170,25 @@ def create_dpr_pdf(
         title_style = ParagraphStyle(
             'HeaderTitle',
             fontSize=14,
-            textColor=COLOR_ORANGE,
+            textColor=COLOR_ORANGE_PRIMARY,
             fontName='Helvetica-Bold',
-            leading=20,
+            leading=18,
             spaceAfter=2
         )
 
         subtitle_style = ParagraphStyle(
             'HeaderSubtitle',
-            fontSize=10,
-            textColor=COLOR_GRAY_MED,
+            fontSize=9,
+            textColor=COLOR_GRAY_600,
             fontName='Helvetica',
-            leading=14,
-            spaceAfter=3
+            leading=12,
+            spaceAfter=2
         )
 
         date_style = ParagraphStyle(
             'HeaderDate',
             fontSize=8,
-            textColor=COLOR_GRAY_DARK,
+            textColor=COLOR_GRAY_800,
             fontName='Helvetica-Bold',
             leading=12
         )
@@ -204,7 +211,7 @@ def create_dpr_pdf(
         )
 
         header_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), COLOR_GRAY_LIGHT),
+            ('BACKGROUND', (0, 0), (-1, -1), COLOR_WHITE),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('TOPPADDING', (0, 0), (-1, -1), 4),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
@@ -212,14 +219,15 @@ def create_dpr_pdf(
             ('RIGHTPADDING', (0, 0), (0, -1), 60),
             ('LEFTPADDING', (1, 0), (1, -1), 40),
             ('RIGHTPADDING', (1, 0), (1, -1), 10),
-            ('LINEBELOW', (0, -1), (-1, -1), 0.5, COLOR_GRAY_MED),
+            ('LINEBELOW', (0, -1), (-1, -1), 2, COLOR_ORANGE_PRIMARY),
+            ('BOX', (0, 0), (-1, -1), 0.5, COLOR_GRAY_300),
         ]))
 
         elements.append(header_table)
         elements.append(Spacer(1, 3*mm))
 
         # =====================================================
-        # MAIN KPI TABLE - UNIT-1, UNIT-2, STATION order
+        # MAIN KPI TABLE - Light Theme with Alternating Rows
         # =====================================================
         kpi_rows = [
             ("Generation", "generation", "MU", 3),
@@ -244,7 +252,6 @@ def create_dpr_pdf(
             ("Sp. DM Water Consumption", "specific_dm_percent", "%", 2),
         ]
         
-        # Updated table structure: UNIT-1 | UNIT-2 | STATION
         table_data = [
             ["Key Plant Parameters", "UNIT-1", "", "", "UNIT-2", "", "", "STATION", "", ""],
             ["", "Day", "Mth", "Yr", "Day", "Mth", "Yr", "Day", "Mth", "Yr"]
@@ -252,13 +259,13 @@ def create_dpr_pdf(
         
         for label, kpi_name, unit, decimals in kpi_rows:
             row = [f"{label} ({unit})"]
-            # Unit-1 first
+            # Unit-1
             for period in ["day", "month", "year"]:
                 row.append(format_value(kpi_data.get("Unit-1", {}).get(kpi_name, {}).get(period), decimals))
             # Unit-2
             for period in ["day", "month", "year"]:
                 row.append(format_value(kpi_data.get("Unit-2", {}).get(kpi_name, {}).get(period), decimals))
-            # Station last
+            # Station
             for period in ["day", "month", "year"]:
                 row.append(format_value(kpi_data.get("Station", {}).get(kpi_name, {}).get(period), decimals))
             table_data.append(row)
@@ -270,52 +277,67 @@ def create_dpr_pdf(
         
         table = Table(table_data, colWidths=col_widths, repeatRows=2)
         
-        table.setStyle(TableStyle([
+        # Build alternating row styles
+        table_styles = [
             # Header spans
             ('SPAN', (0, 0), (0, 1)),
             ('SPAN', (1, 0), (3, 0)),
             ('SPAN', (4, 0), (6, 0)),
             ('SPAN', (7, 0), (9, 0)),
 
-            # Header backgrounds - UNIT-1 | UNIT-2 | STATION (Orange theme)
-            ('BACKGROUND', (0, 0), (0, 1), COLOR_DARK),
-            ('BACKGROUND', (1, 0), (6, 0), COLOR_PRIMARY),  # Units in orange
-            ('BACKGROUND', (7, 0), (9, 0), COLOR_SECONDARY),  # Station in gray
-            ('BACKGROUND', (1, 1), (9, 1), COLOR_ACCENT),
+            # Header backgrounds - Orange and Gray gradient
+            ('BACKGROUND', (0, 0), (0, 1), COLOR_GRAY_700),
+            ('BACKGROUND', (1, 0), (6, 0), COLOR_ORANGE_PRIMARY),
+            ('BACKGROUND', (7, 0), (9, 0), COLOR_GRAY_600),
+            ('BACKGROUND', (1, 1), (9, 1), COLOR_GRAY_200),
 
-            ('TEXTCOLOR', (0, 0), (9, 1), COLOR_WHITE),
+            ('TEXTCOLOR', (0, 0), (0, 1), COLOR_WHITE),
+            ('TEXTCOLOR', (1, 0), (6, 0), COLOR_WHITE),
+            ('TEXTCOLOR', (7, 0), (9, 0), COLOR_WHITE),
+            ('TEXTCOLOR', (1, 1), (9, 1), COLOR_GRAY_800),
             ('FONTNAME', (0, 0), (9, 1), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (9, 1), 7),
             ('ALIGN', (1, 0), (9, 1), 'CENTER'),
             ('VALIGN', (0, 0), (9, 1), 'MIDDLE'),
 
             # Row labels
-            ('BACKGROUND', (0, 2), (0, -1), COLOR_LIGHT),
+            ('BACKGROUND', (0, 2), (0, -1), COLOR_GRAY_100),
             ('FONTNAME', (0, 2), (0, -1), 'Helvetica-Bold'),
+            ('TEXTCOLOR', (0, 2), (0, -1), COLOR_GRAY_800),
 
             # Data rows
             ('FONTSIZE', (0, 2), (-1, -1), 7),
             ('ALIGN', (1, 2), (-1, -1), 'CENTER'),
             ('ALIGN', (0, 2), (0, -1), 'LEFT'),
             ('VALIGN', (0, 2), (-1, -1), 'MIDDLE'),
+            ('TEXTCOLOR', (1, 2), (-1, -1), COLOR_GRAY_700),
 
             # Grid
-            ('GRID', (0, 0), (-1, -1), 0.4, COLOR_ACCENT),
-            ('LINEABOVE', (0, 0), (-1, 0), 1, COLOR_DARK),
-            ('LINEBELOW', (0, 1), (-1, 1), 0.6, COLOR_SECONDARY),
+            ('GRID', (0, 0), (-1, -1), 0.3, COLOR_GRAY_300),
+            ('LINEABOVE', (0, 0), (-1, 0), 1.5, COLOR_GRAY_700),
+            ('LINEBELOW', (0, 1), (-1, 1), 0.8, COLOR_GRAY_400),
 
             # Padding
             ('LEFTPADDING', (0, 0), (-1, -1), 2),
             ('RIGHTPADDING', (0, 0), (-1, -1), 2),
-            ('TOPPADDING', (0, 0), (-1, -1), 2),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
-        ]))
+            ('TOPPADDING', (0, 0), (-1, -1), 2.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
+        ]
+        
+        # Add alternating row colors (light theme)
+        for i in range(2, len(table_data)):
+            if i % 2 == 0:  # Even rows
+                table_styles.append(('BACKGROUND', (1, i), (-1, i), COLOR_GRAY_50))
+            else:  # Odd rows
+                table_styles.append(('BACKGROUND', (1, i), (-1, i), COLOR_WHITE))
+        
+        table.setStyle(TableStyle(table_styles))
 
         elements.append(table)
         elements.append(Spacer(1, 2*mm))
         
         # =====================================================
-        # THREE COLUMN LAYOUT: STATION | LDO | INCEPTION
+        # THREE COLUMN LAYOUT
         # =====================================================
         
         def station_val(kpi, period, decimals=2):
@@ -339,7 +361,6 @@ def create_dpr_pdf(
         station_section_width = (available_width - label_width) * (3/9)
         
         # ========== STATION PARAMETERS ==========
-        # ========== STATION PARAMETERS (Day/Month/Year) ==========
         station_data_main = [
             ["Parameter", "Day", "Month", "Year"],
             ["Stn. net Export (Ex-Bus), MU", station_val("stn_net_export_mu", "day", 3), station_val("stn_net_export_mu", "month", 3), station_val("stn_net_export_mu", "year", 3)],
@@ -354,39 +375,45 @@ def create_dpr_pdf(
         station_main_col_widths = [label_width, data_col_width, data_col_width, data_col_width]
 
         station_main_table = Table(station_data_main, colWidths=station_main_col_widths, repeatRows=1)
-        station_main_table.setStyle(TableStyle([
-            # Header row (Day/Month/Year)
-            ('BACKGROUND', (0, 0), (3, 0), COLOR_SECONDARY),
+        
+        # Build station table styles with alternating rows
+        station_main_styles = [
+            ('BACKGROUND', (0, 0), (3, 0), COLOR_GRAY_600),
             ('TEXTCOLOR', (0, 0), (3, 0), COLOR_WHITE),
             ('FONTNAME', (0, 0), (3, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (3, 0), 7),
             ('ALIGN', (0, 0), (3, 0), 'CENTER'),
             ('VALIGN', (0, 0), (3, 0), 'MIDDLE'),
             
-            # Data rows
             ('FONTSIZE', (0, 1), (3, -1), 7),
             ('ALIGN', (1, 1), (3, -1), 'CENTER'),
             ('ALIGN', (0, 1), (0, -1), 'LEFT'),
             
-            # Label column styling
-            ('BACKGROUND', (0, 1), (0, -1), COLOR_LIGHT),
+            ('BACKGROUND', (0, 1), (0, -1), COLOR_GRAY_100),
             ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
-            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_DARK),
+            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_GRAY_800),
             
-            # Data columns styling
             ('FONTNAME', (1, 1), (3, -1), 'Helvetica-Bold'),
-            ('TEXTCOLOR', (1, 1), (3, -1), COLOR_DARK),
+            ('TEXTCOLOR', (1, 1), (3, -1), COLOR_GRAY_700),
             
-            # Grid and padding
-            ('GRID', (0, 0), (3, -1), 0.3, COLOR_ACCENT),
+            ('GRID', (0, 0), (3, -1), 0.3, COLOR_GRAY_300),
             ('LEFTPADDING', (0, 0), (3, -1), 2),
             ('RIGHTPADDING', (0, 0), (3, -1), 2),
             ('TOPPADDING', (0, 0), (3, -1), 2),
             ('BOTTOMPADDING', (0, 0), (3, -1), 2),
-        ]))
-        # ========== DAY ONLY PARAMETERS (No Header) ==========
+        ]
+        
+        # Add alternating row colors for station main
+        for i in range(1, len(station_data_main)):
+            if i % 2 == 1:  # Odd rows (starting from row 1)
+                station_main_styles.append(('BACKGROUND', (1, i), (3, i), COLOR_GRAY_50))
+            else:
+                station_main_styles.append(('BACKGROUND', (1, i), (3, i), COLOR_WHITE))
+        
+        station_main_table.setStyle(TableStyle(station_main_styles))
+        
+        # ========== DAY ONLY PARAMETERS ==========
         station_data_day = [
-            
             ["Indonesian Coal %", station_val("coal_indonesian_percent", "day", 2)],
             ["South African Coal %", station_val("coal_southafrica_percent", "day", 2)],
             ["Domestic Coal %", station_val("coal_domestic_percent", "day", 2)],
@@ -398,36 +425,39 @@ def create_dpr_pdf(
         station_day_col_widths = [label_width, day_col_width]
 
         station_day_table = Table(station_data_day, colWidths=station_day_col_widths)
-        station_day_table.setStyle(TableStyle([
-            # All rows styling
+        
+        # Build day table styles with alternating rows
+        station_day_styles = [
             ('FONTSIZE', (0, 0), (1, -1), 7),
             ('ALIGN', (1, 0), (1, -1), 'CENTER'),
             ('ALIGN', (0, 0), (0, -1), 'LEFT'),
             
-            # Label column (left)
-            ('BACKGROUND', (0, 0), (0, -1), COLOR_LIGHT),
+            ('BACKGROUND', (0, 0), (0, -1), COLOR_GRAY_100),
             ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-            ('TEXTCOLOR', (0, 0), (0, -1), COLOR_DARK),
+            ('TEXTCOLOR', (0, 0), (0, -1), COLOR_GRAY_800),
             
-            # Data column (right)
             ('FONTNAME', (1, 0), (1, -1), 'Helvetica-Bold'),
-            ('TEXTCOLOR', (1, 0), (1, -1), COLOR_DARK),
+            ('TEXTCOLOR', (1, 0), (1, -1), COLOR_GRAY_700),
             
-            # Grid and padding
-            ('GRID', (0, 0), (1, -1), 0.3, COLOR_ACCENT),
+            ('GRID', (0, 0), (1, -1), 0.3, COLOR_GRAY_300),
             ('LEFTPADDING', (0, 0), (1, -1), 2),
             ('RIGHTPADDING', (0, 0), (1, -1), 2),
             ('TOPPADDING', (0, 0), (1, -1), 2),
             ('BOTTOMPADDING', (0, 0), (1, -1), 2),
-        ]))
-
-        # Stack both station tables vertically
+        ]
         
+        # Add alternating row colors for day table
+        for i in range(len(station_data_day)):
+            if i % 2 == 0:
+                station_day_styles.append(('BACKGROUND', (1, i), (1, i), COLOR_GRAY_50))
+            else:
+                station_day_styles.append(('BACKGROUND', (1, i), (1, i), COLOR_WHITE))
         
+        station_day_table.setStyle(TableStyle(station_day_styles))
 
+        # Stack both station tables
         station_container_data = [
             [station_main_table],
-            
             [station_day_table]
         ]
 
@@ -461,11 +491,14 @@ def create_dpr_pdf(
         ldo_col_widths = [ldo_label_width, ldo_data_width, ldo_data_width]
         
         ldo_table = Table(ldo_data, colWidths=ldo_col_widths)
-        ldo_table.setStyle(TableStyle([
+        
+        # Build LDO table styles with alternating rows
+        ldo_styles = [
             ('SPAN', (0, 0), (2, 0)),
-            ('BACKGROUND', (0, 0), (2, 0), COLOR_SECONDARY),
-            ('BACKGROUND', (0, 1), (2, 1), COLOR_ACCENT),
-            ('TEXTCOLOR', (0, 0), (2, 1), COLOR_WHITE),
+            ('BACKGROUND', (0, 0), (2, 0), COLOR_GRAY_600),
+            ('BACKGROUND', (0, 1), (2, 1), COLOR_GRAY_200),
+            ('TEXTCOLOR', (0, 0), (2, 0), COLOR_WHITE),
+            ('TEXTCOLOR', (0, 1), (2, 1), COLOR_GRAY_800),
             ('FONTNAME', (0, 0), (2, 1), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (2, 0), 8),
             ('FONTSIZE', (0, 1), (2, 1), 7),
@@ -473,23 +506,36 @@ def create_dpr_pdf(
             ('ALIGN', (0, 0), (2, 0), 'CENTER'),
             ('ALIGN', (1, 1), (2, -1), 'CENTER'),
             ('ALIGN', (0, 2), (0, -1), 'LEFT'),
-            ('BACKGROUND', (0, 2), (0, -1), COLOR_LIGHT),
+            ('BACKGROUND', (0, 2), (0, -1), COLOR_GRAY_100),
             ('FONTNAME', (0, 2), (0, -1), 'Helvetica-Bold'),
-            ('GRID', (0, 0), (2, -1), 0.3, COLOR_ACCENT),
+            ('TEXTCOLOR', (0, 2), (0, -1), COLOR_GRAY_800),
+            ('TEXTCOLOR', (1, 2), (2, -1), COLOR_GRAY_700),
+            ('FONTNAME', (1, 2), (2, -1), 'Helvetica-Bold'),
+            ('GRID', (0, 0), (2, -1), 0.3, COLOR_GRAY_300),
             ('LEFTPADDING', (0, 0), (2, -1), 2),
             ('RIGHTPADDING', (0, 0), (2, -1), 2),
             ('TOPPADDING', (0, 0), (2, -1), 2),
             ('BOTTOMPADDING', (0, 0), (2, -1), 2),
-        ]))
+        ]
         
-        # ========== UNIT STATUS SINCE INCEPTION (Card-based design) ==========
+        # Add alternating row colors for LDO
+        for i in range(2, len(ldo_data)):
+            if i % 2 == 0:
+                ldo_styles.append(('BACKGROUND', (1, i), (2, i), COLOR_GRAY_50))
+            else:
+                ldo_styles.append(('BACKGROUND', (1, i), (2, i), COLOR_WHITE))
         
-        # Calculate column widths for inception cards
+        # Highlight closing stock row
+        ldo_styles.append(('BACKGROUND', (1, -1), (2, -1), COLOR_GREEN_LIGHT))
+        ldo_styles.append(('TEXTCOLOR', (1, -1), (2, -1), COLOR_GREEN_TEXT))
+        
+        ldo_table.setStyle(TableStyle(ldo_styles))
+        
+        # ========== UNIT STATUS SINCE INCEPTION ==========
         inception_card_label = unit_section_width * 0.45
         inception_card_data = unit_section_width * 0.55
         
-        # Unit-1 Card (Update the data array)
-        # Unit-1 Card - FIXED to show datetime
+        # Unit-1 Card
         unit1_inception = kpi_data.get("Unit-1", {}).get("inception", {})
         unit1_status = unit1_inception.get("running_since_status", "—")
         unit1_time = unit1_inception.get("running_since_datetime", "")
@@ -501,7 +547,6 @@ def create_dpr_pdf(
             ["Current Status:", unit1_status],
         ]
 
-        # Add "Since" row if datetime exists
         if unit1_time:
             try:
                 from datetime import datetime
@@ -512,63 +557,55 @@ def create_dpr_pdf(
 
         unit1_table = Table(unit1_data, colWidths=[inception_card_label, inception_card_data])
 
-        # Determine status color
-        status_bg_u1 = colors.HexColor('#dcfce7') if unit1_status == "RUNNING" else colors.HexColor('#fed7aa')
-        status_text_u1 = colors.HexColor('#166534') if unit1_status == "RUNNING" else colors.HexColor('#c2410c')
+        status_bg_u1 = COLOR_GREEN_LIGHT if unit1_status == "RUNNING" else COLOR_ORANGE_LIGHT
+        status_text_u1 = COLOR_GREEN_TEXT if unit1_status == "RUNNING" else COLOR_ORANGE_DARK
 
-        # Dynamic styling based on number of rows
         has_since_u1 = len(unit1_data) > 4
 
         unit1_styles = [
-            # Header
             ('SPAN', (0, 0), (1, 0)),
-            ('BACKGROUND', (0, 0), (1, 0), COLOR_PRIMARY),
+            ('BACKGROUND', (0, 0), (1, 0), COLOR_ORANGE_PRIMARY),
             ('TEXTCOLOR', (0, 0), (1, 0), COLOR_WHITE),
             ('FONTNAME', (0, 0), (1, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (1, 0), 8),
             ('ALIGN', (0, 0), (1, 0), 'CENTER'),
             
-            # Data rows
             ('FONTSIZE', (0, 1), (1, -1), 7),
             ('ALIGN', (0, 1), (0, -1), 'LEFT'),
             ('ALIGN', (1, 1), (1, 2), 'RIGHT'),
             ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
-            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_SECONDARY),
-            ('TEXTCOLOR', (1, 1), (1, 2), COLOR_DARK),
+            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_GRAY_600),
+            ('TEXTCOLOR', (1, 1), (1, 2), COLOR_GRAY_800),
             ('FONTNAME', (1, 1), (1, 2), 'Helvetica-Bold'),
             
-            # Status row
             ('BACKGROUND', (1, 3), (1, 3), status_bg_u1),
             ('TEXTCOLOR', (1, 3), (1, 3), status_text_u1),
             ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
             ('ALIGN', (1, 3), (1, 3), 'CENTER'),
             
-            # Borders
-            ('BOX', (0, 0), (1, -1), 0.3, COLOR_ACCENT),
-            ('LINEBELOW', (0, 0), (1, 0), 0.5, COLOR_PRIMARY),
-            ('LINEBELOW', (0, 2), (1, 2), 0.3, COLOR_ACCENT),
+            ('BOX', (0, 0), (1, -1), 0.5, COLOR_GRAY_300),
+            ('LINEBELOW', (0, 0), (1, 0), 1, COLOR_ORANGE_PRIMARY),
+            ('LINEBELOW', (0, 2), (1, 2), 0.3, COLOR_GRAY_300),
             
-            # Padding
             ('LEFTPADDING', (0, 0), (1, -1), 3),
             ('RIGHTPADDING', (0, 0), (1, -1), 3),
             ('TOPPADDING', (0, 0), (1, -1), 2),
             ('BOTTOMPADDING', (0, 0), (1, -1), 2),
         ]
 
-        # Add "Since" row styling if it exists
         if has_since_u1:
             unit1_styles.extend([
                 ('FONTSIZE', (0, 4), (1, 4), 6),
-                ('TEXTCOLOR', (0, 4), (0, 4), COLOR_SECONDARY),
-                ('TEXTCOLOR', (1, 4), (1, 4), COLOR_DARK),
+                ('TEXTCOLOR', (0, 4), (0, 4), COLOR_GRAY_600),
+                ('TEXTCOLOR', (1, 4), (1, 4), COLOR_GRAY_700),
                 ('FONTNAME', (1, 4), (1, 4), 'Helvetica'),
                 ('ALIGN', (1, 4), (1, 4), 'RIGHT'),
-                ('BACKGROUND', (0, 4), (1, 4), colors.HexColor('#f9fafb')),
+                ('BACKGROUND', (0, 4), (1, 4), COLOR_GRAY_50),
             ])
 
         unit1_table.setStyle(TableStyle(unit1_styles))
 
-        # Unit-2 Card - FIXED to show datetime
+        # Unit-2 Card
         unit2_inception = kpi_data.get("Unit-2", {}).get("inception", {})
         unit2_status = unit2_inception.get("running_since_status", "—")
         unit2_time = unit2_inception.get("running_since_datetime", "")
@@ -580,7 +617,6 @@ def create_dpr_pdf(
             ["Current Status:", unit2_status],
         ]
 
-        # Add "Since" row if datetime exists
         if unit2_time:
             try:
                 from datetime import datetime
@@ -591,67 +627,59 @@ def create_dpr_pdf(
 
         unit2_table = Table(unit2_data, colWidths=[inception_card_label, inception_card_data])
 
-        # Determine status color
-        status_bg_u2 = colors.HexColor('#dcfce7') if unit2_status == "RUNNING" else colors.HexColor('#fed7aa')
-        status_text_u2 = colors.HexColor('#166534') if unit2_status == "RUNNING" else colors.HexColor('#c2410c')
+        status_bg_u2 = COLOR_GREEN_LIGHT if unit2_status == "RUNNING" else COLOR_ORANGE_LIGHT
+        status_text_u2 = COLOR_GREEN_TEXT if unit2_status == "RUNNING" else COLOR_ORANGE_DARK
 
-        # Dynamic styling based on number of rows
         has_since_u2 = len(unit2_data) > 4
 
         unit2_styles = [
-            # Header
             ('SPAN', (0, 0), (1, 0)),
-            ('BACKGROUND', (0, 0), (1, 0), COLOR_PRIMARY),
+            ('BACKGROUND', (0, 0), (1, 0), COLOR_ORANGE_PRIMARY),
             ('TEXTCOLOR', (0, 0), (1, 0), COLOR_WHITE),
             ('FONTNAME', (0, 0), (1, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (1, 0), 8),
             ('ALIGN', (0, 0), (1, 0), 'CENTER'),
             
-            # Data rows
             ('FONTSIZE', (0, 1), (1, -1), 7),
             ('ALIGN', (0, 1), (0, -1), 'LEFT'),
             ('ALIGN', (1, 1), (1, 2), 'RIGHT'),
             ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
-            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_SECONDARY),
-            ('TEXTCOLOR', (1, 1), (1, 2), COLOR_DARK),
+            ('TEXTCOLOR', (0, 1), (0, -1), COLOR_GRAY_600),
+            ('TEXTCOLOR', (1, 1), (1, 2), COLOR_GRAY_800),
             ('FONTNAME', (1, 1), (1, 2), 'Helvetica-Bold'),
             
-            # Status row
             ('BACKGROUND', (1, 3), (1, 3), status_bg_u2),
             ('TEXTCOLOR', (1, 3), (1, 3), status_text_u2),
             ('FONTNAME', (1, 3), (1, 3), 'Helvetica-Bold'),
             ('ALIGN', (1, 3), (1, 3), 'CENTER'),
             
-            # Borders
-            ('BOX', (0, 0), (1, -1), 0.3, COLOR_ACCENT),
-            ('LINEBELOW', (0, 0), (1, 0), 0.5, COLOR_PRIMARY),
-            ('LINEBELOW', (0, 2), (1, 2), 0.3, COLOR_ACCENT),
+            ('BOX', (0, 0), (1, -1), 0.5, COLOR_GRAY_300),
+            ('LINEBELOW', (0, 0), (1, 0), 1, COLOR_ORANGE_PRIMARY),
+            ('LINEBELOW', (0, 2), (1, 2), 0.3, COLOR_GRAY_300),
             
-            # Padding
             ('LEFTPADDING', (0, 0), (1, -1), 3),
             ('RIGHTPADDING', (0, 0), (1, -1), 3),
             ('TOPPADDING', (0, 0), (1, -1), 2),
             ('BOTTOMPADDING', (0, 0), (1, -1), 2),
         ]
 
-        # Add "Since" row styling if it exists
         if has_since_u2:
             unit2_styles.extend([
                 ('FONTSIZE', (0, 4), (1, 4), 6),
-                ('TEXTCOLOR', (0, 4), (0, 4), COLOR_SECONDARY),
-                ('TEXTCOLOR', (1, 4), (1, 4), COLOR_DARK),
+                ('TEXTCOLOR', (0, 4), (0, 4), COLOR_GRAY_600),
+                ('TEXTCOLOR', (1, 4), (1, 4), COLOR_GRAY_700),
                 ('FONTNAME', (1, 4), (1, 4), 'Helvetica'),
                 ('ALIGN', (1, 4), (1, 4), 'RIGHT'),
-                ('BACKGROUND', (0, 4), (1, 4), colors.HexColor('#f9fafb')),
+                ('BACKGROUND', (0, 4), (1, 4), COLOR_GRAY_50),
             ])
 
         unit2_table.setStyle(TableStyle(unit2_styles))
         
-        # Combine Unit-1 and Unit-2 cards vertically with header
-        inception_header_data = [["UNIT STATUS "]]
+        # Inception header
+        inception_header_data = [["UNIT STATUS SINCE INCEPTION"]]
         inception_header_table = Table(inception_header_data, colWidths=[unit_section_width])
         inception_header_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (0, 0), COLOR_DARK),
+            ('BACKGROUND', (0, 0), (0, 0), COLOR_GRAY_700),
             ('TEXTCOLOR', (0, 0), (0, 0), COLOR_WHITE),
             ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (0, 0), 8),
@@ -662,7 +690,6 @@ def create_dpr_pdf(
             ('BOTTOMPADDING', (0, 0), (0, 0), 2),
         ]))
         
-        # Create a spacer between cards
         card_spacer = Table([[""]], colWidths=[unit_section_width], rowHeights=[2*mm])
         card_spacer.setStyle(TableStyle([
             ('LEFTPADDING', (0, 0), (0, 0), 0),
@@ -671,7 +698,6 @@ def create_dpr_pdf(
             ('BOTTOMPADDING', (0, 0), (0, 0), 0),
         ]))
         
-        # Stack header and cards vertically
         inception_container_data = [
             [inception_header_table],
             [unit1_table],
@@ -688,7 +714,7 @@ def create_dpr_pdf(
             ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
         ]))
         
-        # Combine three tables side by side
+        # Combine three columns
         three_col_data = [[station_container, ldo_table, inception_container]]
         three_col_table = Table(three_col_data, colWidths=[label_width + station_section_width, unit_section_width, unit_section_width])
         three_col_table.setStyle(TableStyle([
@@ -701,91 +727,130 @@ def create_dpr_pdf(
         elements.append(Spacer(1, 2*mm))
         
         # =====================================================
-        # SHUTDOWN DETAILS TABLE
+        # SHUTDOWN DETAILS TABLE - Always show, handle empty case
         # =====================================================
+        shutdown_table_data = [
+            ["SHUT DOWN OR SYNCHRONISATION DETAILS", "", "", "", "", "", ""],
+            ["UNIT", "Type", "Shutdown Date", "Shutdown Time", "Reason", "Sync Date", "Sync Time"]
+        ]
+        
         if shutdown_details and len(shutdown_details) > 0:
-            shutdown_table_data = [
-                ["SHUT DOWN OR SYNCHRONISATION DETAILS", "", "", "", "", "", ""],
-                ["UNIT", "Type", "Date", "Time", "Reason", "Sync Date", "Time"]
-            ]
-            
             for sd in shutdown_details[:3]:
                 shutdown_table_data.append([
                     sd.get('unit', ''),
                     (sd.get('outage_type', '') or '')[:12],
                     sd.get('shutdown_date', ''),
                     sd.get('shutdown_time', ''),
-                    (sd.get('reason', '') or '')[:35],
+                    (sd.get('reason', '') or '')[:40],
                     sd.get('synchronization_date', ''),
                     sd.get('synchronization_time', '')
                 ])
-            
-            sd_col_widths = [
-                available_width * 0.12,
-                available_width * 0.14,
-                available_width * 0.13,
-                available_width * 0.10,
-                available_width * 0.32,
-                available_width * 0.13,
-                available_width * 0.06
-            ]
-            
-            shutdown_table = Table(shutdown_table_data, colWidths=sd_col_widths)
-            shutdown_table.setStyle(TableStyle([
-                ('SPAN', (0, 0), (6, 0)),
-                ('BACKGROUND', (0, 0), (6, 0), COLOR_PRIMARY),
-                ('BACKGROUND', (0, 1), (6, 1), COLOR_SECONDARY),
-                ('TEXTCOLOR', (0, 0), (6, 1), COLOR_WHITE),
-                ('FONTNAME', (0, 0), (6, 1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (6, 0), 7),
-                ('FONTSIZE', (0, 1), (6, 1), 6),
-                ('FONTSIZE', (0, 2), (-1, -1), 5.5),
-                ('ALIGN', (0, 0), (6, 1), 'CENTER'),
-                ('ALIGN', (0, 2), (-1, -1), 'CENTER'),
-                ('GRID', (0, 0), (-1, -1), 0.3, COLOR_ACCENT),
-                ('LEFTPADDING', (0, 0), (-1, -1), 2),
-                ('RIGHTPADDING', (0, 0), (-1, -1), 2),
-                ('TOPPADDING', (0, 0), (-1, -1), 2),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
-            ]))
-            
-            elements.append(shutdown_table)
-            elements.append(Spacer(1, 2*mm))
+        else:
+            # Add empty row with message
+            shutdown_table_data.append([
+                "", "", "", "No shutdown or synchronisation events recorded", "", "", ""
+            ])
+        
+        sd_col_widths = [
+            available_width * 0.12,
+            available_width * 0.14,
+            available_width * 0.13,
+            available_width * 0.10,
+            available_width * 0.32,
+            available_width * 0.13,
+            available_width * 0.06
+        ]
+        
+        shutdown_table = Table(shutdown_table_data, colWidths=sd_col_widths)
+        
+        shutdown_styles = [
+            ('SPAN', (0, 0), (6, 0)),
+            ('BACKGROUND', (0, 0), (6, 0), COLOR_ORANGE_PRIMARY),
+            ('BACKGROUND', (0, 1), (6, 1), COLOR_GRAY_200),
+            ('TEXTCOLOR', (0, 0), (6, 0), COLOR_WHITE),
+            ('TEXTCOLOR', (0, 1), (6, 1), COLOR_GRAY_800),
+            ('FONTNAME', (0, 0), (6, 1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (6, 0), 7),
+            ('FONTSIZE', (0, 1), (6, 1), 6),
+            ('FONTSIZE', (0, 2), (-1, -1), 6),
+            ('ALIGN', (0, 0), (6, 1), 'CENTER'),
+            ('ALIGN', (0, 2), (-1, -1), 'CENTER'),
+            ('GRID', (0, 0), (-1, -1), 0.3, COLOR_GRAY_300),
+            ('LEFTPADDING', (0, 0), (-1, -1), 2),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ]
+        
+        # Add alternating row colors for shutdown table
+        if shutdown_details and len(shutdown_details) > 0:
+            for i in range(2, len(shutdown_table_data)):
+                if i % 2 == 0:
+                    shutdown_styles.append(('BACKGROUND', (0, i), (6, i), COLOR_GRAY_50))
+                else:
+                    shutdown_styles.append(('BACKGROUND', (0, i), (6, i), COLOR_WHITE))
+        else:
+            # Style the "no data" row
+            shutdown_styles.append(('SPAN', (0, 2), (6, 2)))
+            shutdown_styles.append(('BACKGROUND', (0, 2), (6, 2), COLOR_BLUE_LIGHT))
+            shutdown_styles.append(('TEXTCOLOR', (0, 2), (6, 2), COLOR_GRAY_600))
+            shutdown_styles.append(('FONTNAME', (0, 2), (6, 2), 'Helvetica-Oblique'))
+        
+        shutdown_table.setStyle(TableStyle(shutdown_styles))
+        
+        elements.append(shutdown_table)
+        elements.append(Spacer(1, 2*mm))
         
         # =====================================================
-        # REMARKS
+        # REMARKS - Always show, handle empty case
         # =====================================================
-        if remarks:
-            remarks_data = [
-                ["REMARKS"],
-                [remarks[:200]]
-            ]
-            
-            remarks_table = Table(remarks_data, colWidths=[available_width])
-            remarks_table.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (0, 0), COLOR_SECONDARY),
-                ('TEXTCOLOR', (0, 0), (0, 0), COLOR_WHITE),
-                ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (0, 0), 7),
-                ('FONTSIZE', (0, 1), (0, 1), 6),
-                ('ALIGN', (0, 0), (0, 0), 'CENTER'),
-                ('ALIGN', (0, 1), (0, 1), 'LEFT'),
-                ('GRID', (0, 0), (0, -1), 0.3, COLOR_ACCENT),
-                ('LEFTPADDING', (0, 0), (0, -1), 4),
-                ('RIGHTPADDING', (0, 0), (0, -1), 4),
-                ('TOPPADDING', (0, 0), (0, -1), 2),
-                ('BOTTOMPADDING', (0, 0), (0, -1), 2),
-            ]))
-            
-            elements.append(remarks_table)
-            elements.append(Spacer(1, 2*mm))
+        if remarks and remarks.strip():
+            remarks_content = remarks[:250]
+        else:
+            remarks_content = "No remarks recorded for this date"
+        
+        remarks_data = [
+            ["OPERATIONAL REMARKS"],
+            [remarks_content]
+        ]
+        
+        remarks_table = Table(remarks_data, colWidths=[available_width])
+        
+        remarks_styles = [
+            ('BACKGROUND', (0, 0), (0, 0), COLOR_GRAY_600),
+            ('TEXTCOLOR', (0, 0), (0, 0), COLOR_WHITE),
+            ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (0, 0), 7),
+            ('FONTSIZE', (0, 1), (0, 1), 6),
+            ('ALIGN', (0, 0), (0, 0), 'CENTER'),
+            ('ALIGN', (0, 1), (0, 1), 'LEFT'),
+            ('VALIGN', (0, 1), (0, 1), 'TOP'),
+            ('GRID', (0, 0), (0, -1), 0.3, COLOR_GRAY_300),
+            ('LEFTPADDING', (0, 0), (0, -1), 4),
+            ('RIGHTPADDING', (0, 0), (0, -1), 4),
+            ('TOPPADDING', (0, 0), (0, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (0, -1), 2),
+        ]
+        
+        if not remarks or not remarks.strip():
+            remarks_styles.append(('BACKGROUND', (0, 1), (0, 1), COLOR_BLUE_LIGHT))
+            remarks_styles.append(('TEXTCOLOR', (0, 1), (0, 1), COLOR_GRAY_600))
+            remarks_styles.append(('FONTNAME', (0, 1), (0, 1), 'Helvetica-Oblique'))
+        else:
+            remarks_styles.append(('BACKGROUND', (0, 1), (0, 1), COLOR_GRAY_50))
+            remarks_styles.append(('TEXTCOLOR', (0, 1), (0, 1), COLOR_GRAY_700))
+        
+        remarks_table.setStyle(TableStyle(remarks_styles))
+        
+        elements.append(remarks_table)
+        elements.append(Spacer(1, 2*mm))
         
         # Footer for page 1
         footer_style = ParagraphStyle(
             'Footer',
             parent=styles['Normal'],
             fontSize=5,
-            textColor=COLOR_ACCENT,
+            textColor=COLOR_GRAY_500,
             alignment=TA_CENTER,
             fontName='Helvetica',
             leading=6
@@ -793,7 +858,7 @@ def create_dpr_pdf(
         
         elements.append(Spacer(1, 1*mm))
         elements.append(Paragraph(
-            f"Generated: {datetime.now().strftime('%d/%m/%Y %H:%M')} | JSLO/MIS/CPP-OP/01 | Page 1 of 2",
+            f"Generated: {datetime.now().strftime('%d/%m/%Y %H:%M')} IST | JSLO/MIS/CPP-OP/01 | Page 1 of 2",
             footer_style
         ))
         
@@ -820,7 +885,7 @@ def create_dpr_pdf(
             )
 
             header_table_p2.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, -1), COLOR_GRAY_LIGHT),
+                ('BACKGROUND', (0, 0), (-1, -1), COLOR_WHITE),
                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                 ('TOPPADDING', (0, 0), (-1, -1), 4),
                 ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
@@ -828,19 +893,19 @@ def create_dpr_pdf(
                 ('RIGHTPADDING', (0, 0), (0, -1), 60),
                 ('LEFTPADDING', (1, 0), (1, -1), 40),
                 ('RIGHTPADDING', (1, 0), (1, -1), 10),
-                ('LINEBELOW', (0, -1), (-1, -1), 0.5, COLOR_GRAY_MED),
+                ('LINEBELOW', (0, -1), (-1, -1), 2, COLOR_ORANGE_PRIMARY),
+                ('BOX', (0, 0), (-1, -1), 0.5, COLOR_GRAY_300),
             ]))
 
             elements.append(header_table_p2)
             elements.append(Spacer(1, 3*mm))
             
-            # Monthly summary table - UNIT-1 | UNIT-2 | STATION order
+            # Monthly summary table
             monthly_data = [
                 ["Date", "UNIT-1", "", "", "", "", "UNIT-2", "", "", "", "", "STATION", "", "", "", ""],
                 ["", "PAF%", "PLF%", "APC%", "SCC", "Hrs", "PAF%", "PLF%", "APC%", "SCC", "Hrs", "PAF%", "PLF%", "APC%", "SCC", "Hrs"]
             ]
             
-            # Add daily data
             for day in monthly_summary['daily_data']:
                 date_obj = datetime.fromisoformat(day['date'])
                 row = [date_obj.strftime('%d-%b')]
@@ -873,21 +938,18 @@ def create_dpr_pdf(
                 avg = monthly_summary['monthly_average']
                 row = ["Mth Avg"]
                 
-                # Unit-1
                 row.append(format_value(avg['Unit-1'].get('paf_percent'), 2))
                 row.append(format_value(avg['Unit-1'].get('plf_percent'), 2))
                 row.append(format_value(avg['Unit-1'].get('apc_percent'), 2))
                 row.append(format_value(avg['Unit-1'].get('scc'), 3))
                 row.append(format_value(avg['Unit-1'].get('run_hrs'), 2))
                 
-                # Unit-2
                 row.append(format_value(avg['Unit-2'].get('paf_percent'), 2))
                 row.append(format_value(avg['Unit-2'].get('plf_percent'), 2))
                 row.append(format_value(avg['Unit-2'].get('apc_percent'), 2))
                 row.append(format_value(avg['Unit-2'].get('scc'), 3))
                 row.append(format_value(avg['Unit-2'].get('run_hrs'), 2))
                 
-                # Station
                 row.append(format_value(avg['Station'].get('paf_percent'), 2))
                 row.append(format_value(avg['Station'].get('plf_percent'), 2))
                 row.append(format_value(avg['Station'].get('apc_percent'), 2))
@@ -896,61 +958,69 @@ def create_dpr_pdf(
                 
                 monthly_data.append(row)
             
-            # Column widths for monthly table
+            # Column widths
             date_col = available_width * 0.08
             data_col = (available_width - date_col) / 15
             monthly_col_widths = [date_col] + [data_col] * 15
             
             monthly_table = Table(monthly_data, colWidths=monthly_col_widths, repeatRows=2)
             
-            monthly_table.setStyle(TableStyle([
-                # Header spans
+            monthly_styles = [
                 ('SPAN', (0, 0), (0, 1)),
                 ('SPAN', (1, 0), (5, 0)),
                 ('SPAN', (6, 0), (10, 0)),
                 ('SPAN', (11, 0), (15, 0)),
                 
-                # Header backgrounds - UNIT-1 | UNIT-2 | STATION
-                ('BACKGROUND', (0, 0), (0, 1), COLOR_DARK),
-                ('BACKGROUND', (1, 0), (10, 0), COLOR_PRIMARY),  # Units in orange
-                ('BACKGROUND', (11, 0), (15, 0), COLOR_SECONDARY),  # Station in gray
-                ('BACKGROUND', (1, 1), (15, 1), COLOR_ACCENT),
+                ('BACKGROUND', (0, 0), (0, 1), COLOR_GRAY_700),
+                ('BACKGROUND', (1, 0), (10, 0), COLOR_ORANGE_PRIMARY),
+                ('BACKGROUND', (11, 0), (15, 0), COLOR_GRAY_600),
+                ('BACKGROUND', (1, 1), (15, 1), COLOR_GRAY_200),
                 
-                ('TEXTCOLOR', (0, 0), (15, 1), COLOR_WHITE),
+                ('TEXTCOLOR', (0, 0), (0, 1), COLOR_WHITE),
+                ('TEXTCOLOR', (1, 0), (10, 0), COLOR_WHITE),
+                ('TEXTCOLOR', (11, 0), (15, 0), COLOR_WHITE),
+                ('TEXTCOLOR', (1, 1), (15, 1), COLOR_GRAY_800),
                 ('FONTNAME', (0, 0), (15, 1), 'Helvetica-Bold'),
                 ('FONTSIZE', (0, 0), (15, 1), 5.5),
                 ('ALIGN', (0, 0), (15, 1), 'CENTER'),
                 ('VALIGN', (0, 0), (15, 1), 'MIDDLE'),
                 
-                # Data rows
                 ('FONTSIZE', (0, 2), (-1, -1), 5.5),
                 ('ALIGN', (0, 2), (-1, -1), 'CENTER'),
                 ('VALIGN', (0, 2), (-1, -1), 'MIDDLE'),
                 
-                # Date column
-                ('BACKGROUND', (0, 2), (0, -2), COLOR_LIGHT),
+                ('BACKGROUND', (0, 2), (0, -2), COLOR_GRAY_100),
                 ('FONTNAME', (0, 2), (0, -1), 'Helvetica-Bold'),
+                ('TEXTCOLOR', (0, 2), (0, -1), COLOR_GRAY_800),
+                ('TEXTCOLOR', (1, 2), (-1, -2), COLOR_GRAY_700),
                 
-                # Monthly average row
-                ('BACKGROUND', (0, -1), (15, -1), colors.HexColor('#fef3c7')),
+                ('BACKGROUND', (0, -1), (15, -1), COLOR_ORANGE_LIGHT),
                 ('FONTNAME', (0, -1), (15, -1), 'Helvetica-Bold'),
+                ('TEXTCOLOR', (0, -1), (15, -1), COLOR_ORANGE_DARK),
                 
-                # Grid
-                ('GRID', (0, 0), (-1, -1), 0.3, COLOR_ACCENT),
+                ('GRID', (0, 0), (-1, -1), 0.3, COLOR_GRAY_300),
                 
-                # Padding
                 ('LEFTPADDING', (0, 0), (-1, -1), 1),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 1),
                 ('TOPPADDING', (0, 0), (-1, -1), 2),
                 ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
-            ]))
+            ]
+            
+            # Add alternating row colors for monthly data
+            for i in range(2, len(monthly_data) - 1):
+                if i % 2 == 0:
+                    monthly_styles.append(('BACKGROUND', (1, i), (15, i), COLOR_GRAY_50))
+                else:
+                    monthly_styles.append(('BACKGROUND', (1, i), (15, i), COLOR_WHITE))
+            
+            monthly_table.setStyle(TableStyle(monthly_styles))
             
             elements.append(monthly_table)
             elements.append(Spacer(1, 2*mm))
             
             # Footer for page 2
             elements.append(Paragraph(
-                f"Generated: {datetime.now().strftime('%d/%m/%Y %H:%M')} | JSLO/MIS/CPP-OP/01 | Page 2 of 2",
+                f"Generated: {datetime.now().strftime('%d/%m/%Y %H:%M')} IST | JSLO/MIS/CPP-OP/01 | Page 2 of 2",
                 footer_style
             ))
         
