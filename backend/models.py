@@ -447,3 +447,64 @@ class YearlyKPIDB(Base):
         Index("idx_yearly_period", "financial_year", "plant_name"),
     )
 
+class KPITargetDB(Base):
+    """KPI Targets table for monthly and quarterly target tracking"""
+    __tablename__ = "kpi_targets"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    kpi_name = Column(String, nullable=False)  # PLF, Plant Availability, GCV, etc.
+    month = Column(Integer, nullable=False)  # 1-12
+    year = Column(Integer, nullable=False)
+    quarter = Column(Integer, nullable=False)  # 1-4 (April-based: Q1=Apr-Jun, Q2=Jul-Sep, Q3=Oct-Dec, Q4=Jan-Mar)
+    target_value = Column(Float, nullable=False)
+    unit = Column(String, nullable=False)  # %, kcal/kg, kcal/kWh, ml/kWh, l/kWh
+    created_at = Column(DateTime, default=datetime.utcnow)
+    created_by = Column(String)
+    updated_at = Column(DateTime, onupdate=datetime.utcnow)
+    updated_by = Column(String)
+    
+    __table_args__ = (
+        Index('idx_kpi_month_year', 'kpi_name', 'month', 'year', unique=True),
+        Index('idx_quarter_year', 'quarter', 'year'),
+        Index('idx_kpi_name', 'kpi_name'),
+    )
+
+
+# Add this to your database.py file
+
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text
+from datetime import datetime
+
+class IslandingLogDB(Base):
+    """Plant Islanding Log - tracks islanding events and unit recovery"""
+    __tablename__ = "islanding_logs"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    
+    # Event Details
+    islanding_date = Column(DateTime, nullable=False, index=True)
+    islanding_time = Column(String, nullable=False)  # HH:MM format
+    reason = Column(Text, nullable=False)
+    
+    # Unit-1 Details
+    unit1_load_before = Column(Float)  # MW
+    unit1_load_after = Column(Float)   # MW
+    unit1_sustained = Column(Boolean, default=False)
+    unit1_lightup_datetime = Column(DateTime)  # If not sustained
+    unit1_sync_datetime = Column(DateTime)     # Sync with grid time
+    
+    # Unit-2 Details
+    unit2_load_before = Column(Float)  # MW
+    unit2_load_after = Column(Float)   # MW
+    unit2_sustained = Column(Boolean, default=False)
+    unit2_lightup_datetime = Column(DateTime)  # If not sustained
+    unit2_sync_datetime = Column(DateTime)     # Sync with grid time
+    
+    # Additional Info
+    remarks = Column(Text)
+    
+    # Audit Trail
+    created_by = Column(String)
+    created_at = Column(DateTime, default=now_ist)
+    updated_by = Column(String)
+    updated_at = Column(DateTime, onupdate=now_ist)

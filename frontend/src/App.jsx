@@ -24,6 +24,7 @@ import {
   UserCog,
   ChevronDown,
   BarChart3,
+  FileSpreadsheet,
   Mail,
 } from "lucide-react";
 
@@ -47,6 +48,9 @@ import KPIOffsetManagementPage from "./pages/KPIOffsetManagementPage";
 import InceptionOffsetManager from "./pages/InceptionOffsetManager";
 import DMWaterPage from './pages/DMWaterPage';
 import DMPlantReport from './pages/DMPlantReport';
+import KPITargetsPage from './pages/kpitargets';
+import KPIRawPage from './pages/kpirawdata';
+import IslandPage from './pages/Island';
 
 /* ================= JWT ================= */
 function decodeJWT(token) {
@@ -172,6 +176,9 @@ function Layout({ authHeader, onLogout }) {
                 { to: "/fuel-unloading", label: "Fuel Unloading", Icon: Truck },
                 { to: "/shutdowns", label: "Shutdown Log", Icon: Wrench },
                 { to: "/reports", label: "Report/Trend", Icon: LineChart },
+                { to: "/kpi-targets", label: "KPI Targets", Icon: LineChart },
+                { to: "/KPIRawPage", label: "KPI Raw Data", Icon: FileSpreadsheet },
+                { to: "/islanding-log", label: "Islanding Log", Icon: Zap },
               ]}
             />
 
@@ -227,6 +234,9 @@ function Layout({ authHeader, onLogout }) {
           <Route path="/admin" element={<AdminPanel auth={authHeader} />} />
           <Route path="/dm-water" element={<DMWaterPage auth={authHeader} />} />
           <Route path="/dm-report" element={<DMPlantReport auth={authHeader} />} />
+          <Route path="/kpi-targets" element={<KPITargetsPage auth={authHeader} />} />
+          <Route path="/KPIRawPage" element={<KPIRawPage auth={authHeader} />} />
+          <Route path="/islanding-log" element={<IslandPage auth={authHeader} />} />
         </Routes>
       </main>
 

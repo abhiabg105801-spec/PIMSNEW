@@ -184,6 +184,8 @@ export default function UniversalPIMSPage({ auth }) {
   // Previous Day KPIs states
   const [previousDayKPIs, setPreviousDayKPIs] = useState(null);
   const [loadingPrevKPIs, setLoadingPrevKPIs] = useState(false);
+  const [showHeatRate, setShowHeatRate] = useState(true);
+  const [heatRateDate, setHeatRateDate] = useState("");
 
   /* ================= API ================= */
   const api = useMemo(
@@ -255,21 +257,35 @@ export default function UniversalPIMSPage({ auth }) {
 
   /* ================= FETCH PREVIOUS DAY KPIs ================= */
   const fetchPreviousDayKPIs = async (currentDate) => {
-    if (module !== "proximate") return;
-    
-    setLoadingPrevKPIs(true);
-    try {
-      const res = await api.get("/previous-day-kpis", {
-        params: { current_date: currentDate }
-      });
-      setPreviousDayKPIs(res.data);
-    } catch (err) {
-      console.error("Failed to fetch previous day KPIs:", err);
-      setPreviousDayKPIs(null);
-    } finally {
-      setLoadingPrevKPIs(false);
-    }
-  };
+  if (module !== "proximate") return;
+  
+  setLoadingPrevKPIs(true);
+  try {
+    const res = await api.get("/previous-day-kpis", {
+      params: { current_date: heatRateDate || currentDate }
+    });
+    setPreviousDayKPIs(res.data);
+  } catch (err) {
+    console.error("Failed to fetch KPIs:", err);
+    setPreviousDayKPIs(null);
+  } finally {
+    setLoadingPrevKPIs(false);
+  }
+};
+// Initialize heat rate date to yesterday
+useEffect(() => {
+  if (module === "proximate" && !heatRateDate) {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    setHeatRateDate(yesterday.toISOString().slice(0, 10));
+  }
+}, [module]);
+
+useEffect(() => {
+  if (module === "proximate" && heatRateDate) {
+    fetchPreviousDayKPIs(heatRateDate);
+  }
+}, [heatRateDate, module]);
 
   // Watch for date changes in proximate_analysis
   useEffect(() => {
@@ -707,88 +723,127 @@ export default function UniversalPIMSPage({ auth }) {
           </div>
 
           {/* PREVIOUS DAY PERFORMANCE - Only for Proximate Analysis */}
-          {module === "proximate" && previousDayKPIs && (
-            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-300 rounded-lg shadow-md overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 border-b-2 border-blue-700">
-                <div className="flex items-center gap-2">
-                  <Zap size={16} className="text-white" strokeWidth={2.5} />
-                  <h3 className="text-xs font-bold text-white uppercase">
-                    Previous Day Performance ({previousDayKPIs.date})
-                  </h3>
+          {/* HEAT RATE CALCULATOR - Compact Collapsible - Only for Proximate */}
+{module === "proximate" && (
+  <div className="bg-white border border-gray-300 rounded shadow-sm overflow-hidden">
+    <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-gray-600 to-gray-700 border-b border-gray-700">
+      <div className="flex items-center gap-2">
+        <Zap size={14} className="text-white" strokeWidth={2.5} />
+        <h3 className="text-xs font-bold text-white uppercase">Heat Rate Calculator</h3>
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          type="date"
+          value={heatRateDate}
+          onChange={(e) => setHeatRateDate(e.target.value)}
+          className="text-xs border border-gray-400 rounded px-2 py-1 bg-white focus:ring-1 focus:ring-orange-400"
+        />
+        <button
+          onClick={() => fetchPreviousDayKPIs(heatRateDate)}
+          className="px-2 py-1 bg-orange-500 text-white text-xs font-bold rounded hover:bg-orange-600 flex items-center gap-1"
+        >
+          <RefreshCw size={12} /> Calculate
+        </button>
+        <button
+          onClick={() => setShowHeatRate(!showHeatRate)}
+          className="p-1 bg-white/20 text-white rounded hover:bg-white/30"
+        >
+          {showHeatRate ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+        </button>
+      </div>
+    </div>
+
+    {showHeatRate && (
+      <div className="p-3">
+        {loadingPrevKPIs ? (
+          <div className="flex items-center justify-center py-8">
+            <div className="w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+            <span className="ml-2 text-xs text-gray-600">Loading...</span>
+          </div>
+        ) : previousDayKPIs ? (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              
+              {/* Unit-1 Card */}
+              <div className="border border-gray-300 rounded overflow-hidden">
+                <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-2 py-1.5">
+                  <h4 className="text-xs font-bold text-white">UNIT - 1</h4>
                 </div>
-                {loadingPrevKPIs && (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                )}
+                <div className="p-2 space-y-1.5 bg-gray-50">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-600 font-semibold">Generation</span>
+                    <span className="font-bold text-gray-800">
+                      {previousDayKPIs.unit1.generation_mu?.toFixed(3) || "N/A"} 
+                      <span className="text-[9px] text-gray-500 ml-0.5">MU</span>
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-600 font-semibold">Coal</span>
+                    <span className="font-bold text-gray-800">
+                      {previousDayKPIs.unit1.coal_consumption_mt?.toFixed(2) || "N/A"} 
+                      <span className="text-[9px] text-gray-500 ml-0.5">MT</span>
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-600 font-semibold">GCV</span>
+                    <span className="font-bold text-gray-800">
+                      {previousDayKPIs.unit1.gcv_kcal_per_kg?.toFixed(0) || "N/A"} 
+                      <span className="text-[9px] text-gray-500 ml-0.5">kcal/kg</span>
+                    </span>
+                  </div>
+                  <div className="pt-1.5 border-t border-gray-300">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-bold text-gray-700">Heat Rate</span>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded ${
+                        previousDayKPIs.unit1.heat_rate_kcal_per_kwh 
+                          ? previousDayKPIs.unit1.heat_rate_kcal_per_kwh <= 2400 
+                            ? "bg-green-100 text-green-800" 
+                            : previousDayKPIs.unit1.heat_rate_kcal_per_kwh <= 2600
+                              ? "bg-yellow-100 text-yellow-800"
+                              : "bg-red-100 text-red-800"
+                          : "bg-gray-100 text-gray-800"
+                      }`}>
+                        {previousDayKPIs.unit1.heat_rate_kcal_per_kwh?.toFixed(0) || "N/A"}
+                        {previousDayKPIs.unit1.heat_rate_kcal_per_kwh && (
+                          <span className="text-[9px] ml-0.5">kcal/kWh</span>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className="p-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  
-                  {/* Unit-1 Card */}
-                  <div className="bg-white border border-gray-300 rounded-lg shadow-sm overflow-hidden">
-                    <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-3 py-2">
-                      <h4 className="text-xs font-bold text-white">UNIT - 1</h4>
-                    </div>
-                    <div className="p-3 space-y-2">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-semibold text-gray-600">Generation</span>
-                        <span className="text-xs font-bold text-gray-800">
-                          {previousDayKPIs.unit1.generation_mu?.toFixed(3) || "—"} 
-                          <span className="text-[9px] text-gray-500 ml-1">MU</span>
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-semibold text-gray-600">Coal Consumption</span>
-                        <span className="text-xs font-bold text-gray-800">
-                          {previousDayKPIs.unit1.coal_consumption_mt?.toFixed(2) || "—"} 
-                          <span className="text-[9px] text-gray-500 ml-1">MT</span>
-                        </span>
-                      </div>
-                      <div className="pt-2 border-t border-gray-200">
-                        <div className="flex justify-between items-center">
-                          <span className="text-[10px] font-semibold text-gray-600">Heat Rate</span>
-                          <span className={`text-sm font-bold px-2 py-1 rounded ${
-                            previousDayKPIs.unit1.heat_rate_kcal_per_kwh 
-                              ? previousDayKPIs.unit1.heat_rate_kcal_per_kwh <= 2400 
-                                ? "bg-green-100 text-green-800" 
-                                : previousDayKPIs.unit1.heat_rate_kcal_per_kwh <= 2600
-                                  ? "bg-yellow-100 text-yellow-800"
-                                  : "bg-red-100 text-red-800"
-                              : "bg-gray-100 text-gray-800"
-                          }`}>
-                            {previousDayKPIs.unit1.heat_rate_kcal_per_kwh?.toFixed(0) || "—"}
-                            {previousDayKPIs.unit1.heat_rate_kcal_per_kwh &&(
-<span className="text-[9px] ml-1">kcal/kWh</span>
-)}
-</span>
-</div>
-</div>
-</div>
-</div>
               {/* Unit-2 Card */}
-              <div className="bg-white border border-gray-300 rounded-lg shadow-sm overflow-hidden">
-                <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-3 py-2">
+              <div className="border border-gray-300 rounded overflow-hidden">
+                <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-2 py-1.5">
                   <h4 className="text-xs font-bold text-white">UNIT - 2</h4>
                 </div>
-                <div className="p-3 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-semibold text-gray-600">Generation</span>
-                    <span className="text-xs font-bold text-gray-800">
-                      {previousDayKPIs.unit2.generation_mu?.toFixed(3) || "—"} 
-                      <span className="text-[9px] text-gray-500 ml-1">MU</span>
+                <div className="p-2 space-y-1.5 bg-gray-50">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-600 font-semibold">Generation</span>
+                    <span className="font-bold text-gray-800">
+                      {previousDayKPIs.unit2.generation_mu?.toFixed(3) || "N/A"} 
+                      <span className="text-[9px] text-gray-500 ml-0.5">MU</span>
                     </span>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-semibold text-gray-600">Coal Consumption</span>
-                    <span className="text-xs font-bold text-gray-800">
-                      {previousDayKPIs.unit2.coal_consumption_mt?.toFixed(2) || "—"} 
-                      <span className="text-[9px] text-gray-500 ml-1">MT</span>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-600 font-semibold">Coal</span>
+                    <span className="font-bold text-gray-800">
+                      {previousDayKPIs.unit2.coal_consumption_mt?.toFixed(2) || "N/A"} 
+                      <span className="text-[9px] text-gray-500 ml-0.5">MT</span>
                     </span>
                   </div>
-                  <div className="pt-2 border-t border-gray-200">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-600 font-semibold">GCV</span>
+                    <span className="font-bold text-gray-800">
+                      {previousDayKPIs.unit2.gcv_kcal_per_kg?.toFixed(0) || "N/A"} 
+                      <span className="text-[9px] text-gray-500 ml-0.5">kcal/kg</span>
+                    </span>
+                  </div>
+                  <div className="pt-1.5 border-t border-gray-300">
                     <div className="flex justify-between items-center">
-                      <span className="text-[10px] font-semibold text-gray-600">Heat Rate</span>
-                      <span className={`text-sm font-bold px-2 py-1 rounded ${
+                      <span className="text-[10px] font-bold text-gray-700">Heat Rate</span>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded ${
                         previousDayKPIs.unit2.heat_rate_kcal_per_kwh 
                           ? previousDayKPIs.unit2.heat_rate_kcal_per_kwh <= 2400 
                             ? "bg-green-100 text-green-800" 
@@ -797,9 +852,9 @@ export default function UniversalPIMSPage({ auth }) {
                               : "bg-red-100 text-red-800"
                           : "bg-gray-100 text-gray-800"
                       }`}>
-                        {previousDayKPIs.unit2.heat_rate_kcal_per_kwh?.toFixed(0) || "—"}
+                        {previousDayKPIs.unit2.heat_rate_kcal_per_kwh?.toFixed(0) || "N/A"}
                         {previousDayKPIs.unit2.heat_rate_kcal_per_kwh && (
-                          <span className="text-[9px] ml-1">kcal/kWh</span>
+                          <span className="text-[9px] ml-0.5">kcal/kWh</span>
                         )}
                       </span>
                     </div>
@@ -807,47 +862,57 @@ export default function UniversalPIMSPage({ auth }) {
                 </div>
               </div>
 
-              {/* Average GCV Card */}
-              <div className="bg-white border border-gray-300 rounded-lg shadow-sm overflow-hidden">
-                <div className="bg-gradient-to-r from-indigo-500 to-indigo-600 px-3 py-2">
-                  <h4 className="text-xs font-bold text-white">COAL QUALITY</h4>
+              {/* Average GCV Summary */}
+              <div className="border border-gray-300 rounded overflow-hidden">
+                <div className="bg-gradient-to-r from-gray-600 to-gray-700 px-2 py-1.5">
+                  <h4 className="text-xs font-bold text-white">SUMMARY</h4>
                 </div>
-                <div className="p-3 flex flex-col justify-center h-[calc(100%-36px)]">
-                  <div className="text-center">
-                    <div className="text-[10px] font-semibold text-gray-600 mb-2">
-                      Average GCV (As Received)
-                    </div>
-                    <div className={`text-2xl font-bold px-3 py-2 rounded inline-block ${
-                      previousDayKPIs.avg_gcv_kcal_per_kg 
-                        ? previousDayKPIs.avg_gcv_kcal_per_kg >= 4000 
-                          ? "bg-green-100 text-green-800" 
-                          : previousDayKPIs.avg_gcv_kcal_per_kg >= 3500
-                            ? "bg-yellow-100 text-yellow-800"
-                            : "bg-red-100 text-red-800"
-                        : "bg-gray-100 text-gray-800"
-                    }`}>
-                      {previousDayKPIs.avg_gcv_kcal_per_kg?.toFixed(0) || "—"}
-                    </div>
-                    {previousDayKPIs.avg_gcv_kcal_per_kg && (
-                      <div className="text-[9px] text-gray-500 mt-1 font-semibold">
-                        kcal/kg
+                <div className="p-2 bg-gray-50 flex flex-col justify-center h-[calc(100%-28px)]">
+                  <div className="text-center space-y-2">
+                    <div>
+                      <div className="text-[9px] text-gray-600 font-semibold mb-1">
+                        Average GCV
                       </div>
-                    )}
+                      <div className={`text-lg font-bold px-2 py-1 rounded inline-block ${
+                        previousDayKPIs.avg_gcv_kcal_per_kg 
+                          ? previousDayKPIs.avg_gcv_kcal_per_kg >= 4000 
+                            ? "bg-green-100 text-green-800" 
+                            : previousDayKPIs.avg_gcv_kcal_per_kg >= 3500
+                              ? "bg-yellow-100 text-yellow-800"
+                              : "bg-red-100 text-red-800"
+                          : "bg-gray-100 text-gray-800"
+                      }`}>
+                        {previousDayKPIs.avg_gcv_kcal_per_kg?.toFixed(0) || "N/A"}
+                      </div>
+                      {previousDayKPIs.avg_gcv_kcal_per_kg && (
+                        <div className="text-[9px] text-gray-500 mt-0.5 font-semibold">
+                          kcal/kg
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Info Note */}
-            <div className="mt-3 p-2 bg-blue-50 border border-blue-200 rounded text-[10px] text-blue-800">
-              <strong>Note:</strong> Heat rates are calculated using previous day's generation, coal consumption, and average GCV from lab samples.
-              Color coding: <span className="font-bold text-green-700">Green (≤2400)</span>, 
+            <div className="mt-2 p-1.5 bg-gray-50 border border-gray-300 rounded text-[9px] text-gray-700">
+              <strong>Note:</strong> Heat Rate = (Coal × GCV × 1000) / (Generation × 1,000,000). 
+              <span className="font-bold text-green-700"> Green (≤2400)</span>, 
               <span className="font-bold text-yellow-700"> Yellow (2400-2600)</span>, 
               <span className="font-bold text-red-700"> Red (2600)</span> kcal/kWh
             </div>
+          </>
+        ) : (
+          <div className="text-center py-6 text-xs text-gray-500">
+            <p className="font-semibold">No data available for {heatRateDate}</p>
+            <p className="text-[10px] mt-1">Please select a date with saved DPR data</p>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+    )}
+  </div>
+)}
 
       {/* PARAMETER PANELS */}
       {config.parameterPanels?.map((p, i) => (

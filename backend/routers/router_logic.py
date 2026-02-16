@@ -188,34 +188,34 @@ def save_diagram(diagram: Diagram):
         conn.commit()
         conn.close()
         return {"status": "saved", "name": diagram.name, "id": diagram_id}
-    clean_data = sanitize_diagram(diagram.data)
-    conn = sqlite3.connect(DB)
-    cur = conn.cursor()
+        clean_data = sanitize_diagram(diagram.data)
+        conn = sqlite3.connect(DB)
+        cur = conn.cursor()
 
-    # Check if diagram exists
-    cur.execute(
-        "SELECT id FROM diagrams WHERE name=? AND folder_id=?", 
-        (diagram.name, diagram.folderId)
-    )
-    existing = cur.fetchone()
-    
-    if existing:
-        # Update
-        cur.execute("""
-            UPDATE diagrams 
-            SET data=?, updated_at=CURRENT_TIMESTAMP 
-            WHERE id=?
-        """, (json.dumps(clean_data), existing[0]))
-    else:
-        # Insert
-        cur.execute("""
-            INSERT INTO diagrams(name, folder_id, data)
-            VALUES(?, ?, ?)
-        """, (diagram.name, diagram.folderId, json.dumps(clean_data)))
+        # Check if diagram exists
+        cur.execute(
+            "SELECT id FROM diagrams WHERE name=? AND folder_id=?", 
+            (diagram.name, diagram.folderId)
+        )
+        existing = cur.fetchone()
+        
+        if existing:
+            # Update
+            cur.execute("""
+                UPDATE diagrams 
+                SET data=?, updated_at=CURRENT_TIMESTAMP 
+                WHERE id=?
+            """, (json.dumps(clean_data), existing[0]))
+        else:
+            # Insert
+            cur.execute("""
+                INSERT INTO diagrams(name, folder_id, data)
+                VALUES(?, ?, ?)
+            """, (diagram.name, diagram.folderId, json.dumps(clean_data)))
 
-    conn.commit()
-    conn.close()
-    return {"status": "saved", "name": diagram.name}
+        conn.commit()
+        conn.close()
+        return {"status": "saved", "name": diagram.name}
 
 
 # Load Diagram

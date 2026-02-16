@@ -117,18 +117,16 @@ async def dm_last(module: str, db: AsyncSession = Depends(get_db)):
 async def get_previous_day_kpis(
     current_date: str = Query(..., description="Current date in YYYY-MM-DD format"),
     db: AsyncSession = Depends(get_db)
-    
 ):
-    """Get previous day's generation, coal consumption, and GCV for heat rate calculation"""
+    """Get specific day's generation, coal consumption, and GCV for heat rate calculation"""
     try:
-        # Parse current date and get previous day
-        current = date.fromisoformat(current_date)
-        previous_day = current - timedelta(days=1)
+        # Parse the date
+        target_date = date.fromisoformat(current_date)
         
         # Fetch Unit-1 Generation
         stmt_u1_gen = select(KPIRecordDB.kpi_value).where(
             and_(
-                KPIRecordDB.report_date == previous_day,
+                KPIRecordDB.report_date == target_date,
                 KPIRecordDB.plant_name == "Unit-1",
                 KPIRecordDB.kpi_name == "generation",
                 KPIRecordDB.kpi_type == "dpr_saved"
@@ -140,7 +138,7 @@ async def get_previous_day_kpis(
         # Fetch Unit-2 Generation
         stmt_u2_gen = select(KPIRecordDB.kpi_value).where(
             and_(
-                KPIRecordDB.report_date == previous_day,
+                KPIRecordDB.report_date == target_date,
                 KPIRecordDB.plant_name == "Unit-2",
                 KPIRecordDB.kpi_name == "generation",
                 KPIRecordDB.kpi_type == "dpr_saved"
@@ -152,7 +150,7 @@ async def get_previous_day_kpis(
         # Fetch Unit-1 Coal Consumption
         stmt_u1_coal = select(KPIRecordDB.kpi_value).where(
             and_(
-                KPIRecordDB.report_date == previous_day,
+                KPIRecordDB.report_date == target_date,
                 KPIRecordDB.plant_name == "Unit-1",
                 KPIRecordDB.kpi_name == "coal_consumption",
                 KPIRecordDB.kpi_type == "dpr_saved"
@@ -164,7 +162,7 @@ async def get_previous_day_kpis(
         # Fetch Unit-2 Coal Consumption
         stmt_u2_coal = select(KPIRecordDB.kpi_value).where(
             and_(
-                KPIRecordDB.report_date == previous_day,
+                KPIRecordDB.report_date == target_date,
                 KPIRecordDB.plant_name == "Unit-2",
                 KPIRecordDB.kpi_name == "coal_consumption",
                 KPIRecordDB.kpi_type == "dpr_saved"
@@ -173,49 +171,65 @@ async def get_previous_day_kpis(
         result = await db.execute(stmt_u2_coal)
         unit2_coal = result.scalar()
         
-        # Fetch Average GCV from dm_entries (proximate_analysis module)
-        stmt_gcv = select(func.avg(DMEntryDB.value)).where(
+        # Fetch Unit-1 GCV from dm_entries (proximate module)
+        stmt_u1_gcv = select(func.avg(DMEntryDB.value)).where(
             and_(
-                func.date(DMEntryDB.date) == previous_day,
+                func.date(DMEntryDB.date) == target_date,
                 DMEntryDB.module == "proximate",
-                DMEntryDB.parameter == "gcv"
+                DMEntryDB.parameter == "gcv",
+                DMEntryDB.broad_area == "Unit-1"
             )
         )
-        result = await db.execute(stmt_gcv)
-        avg_gcv = result.scalar()
+        result = await db.execute(stmt_u1_gcv)
+        unit1_gcv = result.scalar()
+        
+        # Fetch Unit-2 GCV from dm_entries (proximate module)
+        stmt_u2_gcv = select(func.avg(DMEntryDB.value)).where(
+            and_(
+                func.date(DMEntryDB.date) == target_date,
+                DMEntryDB.module == "proximate",
+                DMEntryDB.parameter == "gcv",
+                DMEntryDB.broad_area == "Unit-2"
+            )
+        )
+        result = await db.execute(stmt_u2_gcv)
+        unit2_gcv = result.scalar()
+        
+        # Calculate average GCV
+        gcv_values = [g for g in [unit1_gcv, unit2_gcv] if g is not None]
+        avg_gcv = sum(gcv_values) / len(gcv_values) if gcv_values else None
         
         # Calculate heat rates
-        # Heat Rate (kcal/kWh) = (Coal Consumption in MT × GCV × 1000) / (Generation in MU × 1000)
-        # Simplified: Heat Rate = (Coal in MT × GCV) / Generation in MU
+        # Heat Rate (kcal/kWh) = (Coal_MT × 1000 kg/MT × GCV) / (Generation_MU × 1,000,000 kWh)
         
         unit1_heat_rate = None
         unit2_heat_rate = None
         
-        if unit1_generation and unit1_coal and avg_gcv and float(unit1_generation) > 0:
-            # Convert: Coal (MT), GCV (kcal/kg), Generation (MU = million kWh)
-            # Heat Rate = (Coal_MT × 1000 kg/MT × GCV) / (Generation_MU × 1,000,000 kWh)
-            unit1_heat_rate = (float(unit1_coal) * 1000 * float(avg_gcv)) / (float(unit1_generation) * 1_000_000)
+        if unit1_generation and unit1_coal and unit1_gcv and float(unit1_generation) > 0:
+            unit1_heat_rate = (float(unit1_coal) * 1000 * float(unit1_gcv)) / (float(unit1_generation) * 1_000_000)
         
-        if unit2_generation and unit2_coal and avg_gcv and float(unit2_generation) > 0:
-            unit2_heat_rate = (float(unit2_coal) * 1000 * float(avg_gcv)) / (float(unit2_generation) * 1_000_000)
+        if unit2_generation and unit2_coal and unit2_gcv and float(unit2_generation) > 0:
+            unit2_heat_rate = (float(unit2_coal) * 1000 * float(unit2_gcv)) / (float(unit2_generation) * 1_000_000)
         
         return {
-            "date": previous_day.isoformat(),
+            "date": target_date.isoformat(),
             "unit1": {
                 "generation_mu": float(unit1_generation) if unit1_generation else None,
                 "coal_consumption_mt": float(unit1_coal) if unit1_coal else None,
+                "gcv_kcal_per_kg": round(float(unit1_gcv), 2) if unit1_gcv else None,
                 "heat_rate_kcal_per_kwh": round(unit1_heat_rate, 2) if unit1_heat_rate else None
             },
             "unit2": {
                 "generation_mu": float(unit2_generation) if unit2_generation else None,
                 "coal_consumption_mt": float(unit2_coal) if unit2_coal else None,
+                "gcv_kcal_per_kg": round(float(unit2_gcv), 2) if unit2_gcv else None,
                 "heat_rate_kcal_per_kwh": round(unit2_heat_rate, 2) if unit2_heat_rate else None
             },
             "avg_gcv_kcal_per_kg": round(float(avg_gcv), 2) if avg_gcv else None
         }
         
     except Exception as e:
-        logger.error(f"Error fetching previous day KPIs: {e}")
+        logger.error(f"Error fetching KPIs: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 # ---------------------------------------------------

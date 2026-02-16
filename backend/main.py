@@ -123,6 +123,13 @@ app.include_router(dm_report_router)
 from dm.chemical_routes import router as chemical_router
 app.include_router(chemical_router)
 
+from routers.kpi_targets_router import router as kpi_targets_router
+app.include_router(kpi_targets_router)
+
+from routers.kpi_analysis_router import router as kpi_analysis_router
+app.include_router(kpi_analysis_router)
+from routers.islanding_router import router as islanding_router
+app.include_router(islanding_router)
 
 
 

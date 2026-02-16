@@ -1,0 +1,26 @@
+# Python venv
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Databases
+*.db
+*.sqlite
+
+# Upload folders
+uploads/
+
+# Images (optional)
+*.jpg
+*.jpeg
+*.png
+*.gif
+
+# Environment files
+.env
+
+# Log files
+*.log
