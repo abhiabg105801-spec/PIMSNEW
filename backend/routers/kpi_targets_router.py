@@ -1,502 +1,357 @@
-from fastapi import APIRouter, Depends, HTTPException
+# routers/kpi_targets_router.py
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, extract
+from sqlalchemy import func, extract
 from pydantic import BaseModel
-from typing import List, Optional
-from datetime import datetime, date
+from typing import Optional, List
+from datetime import datetime
 from database import get_db
-from models import KPIRecordDB, KPITargetDB
+from models import KPIRecordDB, KpiTargetDB
 from auth import get_current_user
 
 router = APIRouter(prefix="/api/kpi-targets", tags=["KPI Targets"])
 
-# ==================== MODELS ====================
-class KPITarget(BaseModel):
-    id: Optional[int] = None
-    kpi_name: str
-    month: int  # 1-12
-    year: int
-    quarter: int  # 1-4
-    target_value: float
-    unit: str
-    created_at: Optional[datetime] = None
-    created_by: Optional[str] = None
-    updated_at: Optional[datetime] = None
-    updated_by: Optional[str] = None
+# ── Roles allowed to edit targets ────────────────────────────────────────────
+EDIT_ROLES = {4}   # role_id 4 = HOD
 
-class KPITargetCreate(BaseModel):
-    kpi_name: str
-    month: int
-    year: int
-    target_value: float
-    unit: str
-
-class KPITargetUpdate(BaseModel):
-    target_value: float
-
-class KPIAchievement(BaseModel):
-    kpi_name: str
-    month: int
-    year: int
-    quarter: int
-    target: Optional[float] = None
-    achieved: Optional[float] = None
-    variance: Optional[float] = None
-    variance_percentage: Optional[float] = None
-    unit: str
-
-class QuarterlyKPI(BaseModel):
-    kpi_name: str
-    quarter: int
-    year: int
-    target: Optional[float] = None
-    achieved: Optional[float] = None
-    variance: Optional[float] = None
-    variance_percentage: Optional[float] = None
-    unit: str
-
-# ==================== DATABASE SCHEMA ====================
-# Add this to your models.py or database.py
-
-"""
-from sqlalchemy import Column, Integer, String, Float, DateTime, Index
-
-class KPITargetDB(Base):
-    __tablename__ = "kpi_targets"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    kpi_name = Column(String, nullable=False)
-    month = Column(Integer, nullable=False)  # 1-12
-    year = Column(Integer, nullable=False)
-    quarter = Column(Integer, nullable=False)  # 1-4 (calculated)
-    target_value = Column(Float, nullable=False)
-    unit = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    created_by = Column(String)
-    updated_at = Column(DateTime, onupdate=datetime.utcnow)
-    updated_by = Column(String)
-    
-    __table_args__ = (
-        Index('idx_kpi_month_year', 'kpi_name', 'month', 'year', unique=True),
-        Index('idx_quarter_year', 'quarter', 'year'),
-    )
-"""
-
-# ==================== HELPER FUNCTIONS ====================
-def get_quarter(month: int) -> int:
-    """Convert month to quarter (April-based financial year)"""
-    # Q1: Apr, May, Jun (4,5,6)
-    # Q2: Jul, Aug, Sep (7,8,9)
-    # Q3: Oct, Nov, Dec (10,11,12)
-    # Q4: Jan, Feb, Mar (1,2,3)
-    if month in [4, 5, 6]:
-        return 1
-    elif month in [7, 8, 9]:
-        return 2
-    elif month in [10, 11, 12]:
-        return 3
-    else:  # 1, 2, 3
-        return 4
-
-def get_financial_year(month: int, year: int) -> int:
-    """Get financial year (starts from April)"""
-    if month >= 4:
-        return year
-    else:
-        return year - 1
-
-# KPI Name mapping for database lookup
-KPI_MAPPING = {
-    "PLF": "plf",
-    "Plant Availability": "plant_availability",
-    "GCV": "gcv_kcal_kg",
-    "Heat Rate": "heat_rate",
-    "Aux Power Consumption": "aux_consumption",
-    "Specific Oil": "spec_oil_consumption",
-    "Specific DM Water": "spec_dm_water"
+# ── KPIs to track on this page ────────────────────────────────────────────────
+KPI_KEYS = [
+    "plf_percent", "plant_availability_percent", "aux_power_percent",
+    "heat_rate", "specific_coal", "gcv", "stack_emission",
+    "specific_oil", "sp_raw_water_l_per_kwh",
+]
+KPI_DEFAULTS = {
+    "plf_percent": 85.0,
+    "plant_availability_percent": 90.0,
+    "aux_power_percent": 8.5,
+    "heat_rate": 2450.0,
+    "specific_coal": 0.72,
+    "gcv": 3500.0,
+    "stack_emission": 100.0,
+    "specific_oil": 2.5,
+    "sp_raw_water_l_per_kwh": 3.2,
+}
+KPI_LABELS = {
+    "plf_percent": "PLF",
+    "plant_availability_percent": "Plant Availability",
+    "aux_power_percent": "Aux Power",
+    "heat_rate": "Heat Rate",
+    "specific_coal": "Specific Coal",
+    "gcv": "GCV",
+    "stack_emission": "Stack Emission",
+    "specific_oil": "Specific Oil",
+    "sp_raw_water_l_per_kwh": "Sp. Raw Water",
+}
+KPI_UNITS = {
+    "plf_percent": "%",
+    "plant_availability_percent": "%",
+    "aux_power_percent": "%",
+    "heat_rate": "kcal/kWh",
+    "specific_coal": "kg/kWh",
+    "gcv": "kcal/kg",
+    "stack_emission": "mg/Nm³",
+    "specific_oil": "ml/kWh",
+    "sp_raw_water_l_per_kwh": "L/kWh",
+}
+KPI_LOWER_BETTER = {
+    "plf_percent": False, "plant_availability_percent": False,
+    "aux_power_percent": True, "heat_rate": True,
+    "specific_coal": True, "gcv": False, "stack_emission": True,
+    "specific_oil": True, "sp_raw_water_l_per_kwh": True,
 }
 
-# ==================== ENDPOINTS ====================
+PLANTS = ["Unit-1", "Unit-2", "Station"]
+QUARTERS = {
+    1: [4, 5, 6],
+    2: [7, 8, 9],
+    3: [10, 11, 12],
+    4: [1, 2, 3],
+}
 
-@router.post("/target", response_model=dict)
-async def create_target(
-    data: KPITargetCreate,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """Create or update KPI target for a specific month"""
-    try:
-        from database import KPITargetDB
-        
-        quarter = get_quarter(data.month)
-        
-        # Check if target already exists
-        existing = db.query(KPITargetDB).filter(
-            KPITargetDB.kpi_name == data.kpi_name,
-            KPITargetDB.month == data.month,
-            KPITargetDB.year == data.year
-        ).first()
-        
-        if existing:
-            # Update existing target
-            existing.target_value = data.target_value
-            existing.unit = data.unit
-            existing.quarter = quarter
-            existing.updated_at = datetime.utcnow()
-            existing.updated_by = current_user.get("username", "unknown")
-            db.commit()
-            return {"message": "Target updated successfully", "id": existing.id}
-        else:
-            # Create new target
-            new_target = KPITargetDB(
-                kpi_name=data.kpi_name,
-                month=data.month,
-                year=data.year,
-                quarter=quarter,
-                target_value=data.target_value,
-                unit=data.unit,
-                created_at=datetime.utcnow(),
-                created_by=current_user.get("username", "unknown")
-            )
-            db.add(new_target)
-            db.commit()
-            db.refresh(new_target)
-            return {"message": "Target created successfully", "id": new_target.id}
-            
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/targets", response_model=List[KPITarget])
-async def get_targets(
-    month: Optional[int] = None,
-    year: Optional[int] = None,
-    quarter: Optional[int] = None,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """Get all KPI targets with optional filtering"""
-    try:
-        from database import KPITargetDB
-        
-        query = db.query(KPITargetDB)
-        
-        if month:
-            query = query.filter(KPITargetDB.month == month)
-        if year:
-            query = query.filter(KPITargetDB.year == year)
-        if quarter:
-            query = query.filter(KPITargetDB.quarter == quarter)
-            
-        targets = query.order_by(KPITargetDB.year.desc(), KPITargetDB.month.desc()).all()
-        
-        return [
-            KPITarget(
-                id=t.id,
-                kpi_name=t.kpi_name,
-                month=t.month,
-                year=t.year,
-                quarter=t.quarter,
-                target_value=t.target_value,
-                unit=t.unit,
-                created_at=t.created_at,
-                created_by=t.created_by,
-                updated_at=t.updated_at,
-                updated_by=t.updated_by
-            )
-            for t in targets
-        ]
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+def get_quarter(month: int) -> int:
+    if month in [4, 5, 6]: return 1
+    if month in [7, 8, 9]: return 2
+    if month in [10, 11, 12]: return 3
+    return 4
 
-@router.get("/achievement/monthly", response_model=List[KPIAchievement])
-async def get_monthly_achievement(
-    month: int,
-    year: int,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """Get KPI targets vs achievements for a specific month"""
-    try:
-        from models import KPITargetDB
-        
-        quarter = get_quarter(month)
-        results = []
-        
-        # Get all targets for the month
-        targets = db.query(KPITargetDB).filter(
-            KPITargetDB.month == month,
-            KPITargetDB.year == year
-        ).all()
-        
-        for target in targets:
-            # Get achieved value from kpi_record table
-            kpi_field = KPI_MAPPING.get(target.kpi_name)
-            
-            if kpi_field and hasattr(KPIRecordDB, kpi_field):
-                # Calculate average for the month
-                achieved_value = db.query(
-                    func.avg(getattr(KPIRecordDB, kpi_field))
-                ).filter(
-                    extract('month', KPIRecordDB.date) == month,
-                    extract('year', KPIRecordDB.date) == year
-                ).scalar()
-                
-                achieved = float(achieved_value) if achieved_value else None
-            else:
-                achieved = None
-            
-            # Calculate variance
-            variance = None
-            variance_pct = None
-            if achieved is not None and target.target_value:
-                variance = achieved - target.target_value
-                variance_pct = (variance / target.target_value) * 100
-            
-            results.append(KPIAchievement(
-                kpi_name=target.kpi_name,
-                month=month,
-                year=year,
-                quarter=quarter,
-                target=target.target_value,
-                achieved=achieved,
-                variance=variance,
-                variance_percentage=variance_pct,
-                unit=target.unit
-            ))
-        
-        return results
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/achievement/quarterly", response_model=List[QuarterlyKPI])
-async def get_quarterly_achievement(
-    quarter: int,
-    year: int,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+# ── Pydantic schemas ──────────────────────────────────────────────────────────
+class TargetUpsert(BaseModel):
+    plant_name: str
+    kpi_name:   str
+    month:      int
+    year:       int
+    target_value: float
+
+class BulkTargetUpsert(BaseModel):
+    plant_name: str
+    year:       int
+    quarter:    Optional[int] = None   # if set, applies to all months in quarter
+    month:      Optional[int] = None   # if set, applies to single month
+    targets:    dict  # {kpi_name: target_value}
+
+
+# ── Helper: get achieved avg from kpi_records ─────────────────────────────────
+def _achieved_monthly(db: Session, plant: str, kpi: str, month: int, year: int) -> Optional[float]:
+    rows = db.query(func.avg(KPIRecordDB.kpi_value)).filter(
+        KPIRecordDB.plant_name == plant,
+        KPIRecordDB.kpi_name   == kpi,
+        extract("month", KPIRecordDB.report_date) == month,
+        extract("year",  KPIRecordDB.report_date) == year,
+    ).scalar()
+    return float(rows) if rows is not None else None
+
+
+def _achieved_quarterly(db: Session, plant: str, kpi: str, quarter: int, year: int) -> Optional[float]:
+    months = QUARTERS[quarter]
+    vals = [_achieved_monthly(db, plant, kpi, m, year) for m in months]
+    vals = [v for v in vals if v is not None]
+    return sum(vals) / len(vals) if vals else None
+
+
+def _get_target(db: Session, plant: str, kpi: str, month: int, year: int) -> float:
+    row = db.query(KpiTargetDB).filter(
+        KpiTargetDB.plant_name == plant,
+        KpiTargetDB.kpi_name   == kpi,
+        KpiTargetDB.month      == month,
+        KpiTargetDB.year       == year,
+    ).first()
+    return float(row.target_value) if row else KPI_DEFAULTS.get(kpi, 0.0)
+
+
+# ── GET /api/kpi-targets/achievement/monthly ──────────────────────────────────
+@router.get("/achievement/monthly")
+def monthly_achievement(
+    month:      int = Query(...),
+    year:       int = Query(...),
+    plant_name: str = Query(...),
+    db:         Session       = Depends(get_db),
+    current_user              = Depends(get_current_user),
 ):
-    """Get KPI targets vs achievements for a specific quarter"""
-    try:
-        from database import KPITargetDB
-        
-        # Get months for the quarter
-        quarter_months = {
-            1: [4, 5, 6],
-            2: [7, 8, 9],
-            3: [10, 11, 12],
-            4: [1, 2, 3]
-        }
-        months = quarter_months.get(quarter, [])
-        
-        # Adjust year for Q4 (Jan, Feb, Mar of next calendar year)
-        target_years = [year] if quarter != 4 else [year, year + 1]
-        
-        results = []
-        
-        # Get unique KPIs from targets
-        kpi_names = db.query(KPITargetDB.kpi_name).filter(
-            KPITargetDB.quarter == quarter,
-            KPITargetDB.year.in_(target_years)
-        ).distinct().all()
-        
-        for (kpi_name,) in kpi_names:
-            # Get average target for the quarter
-            avg_target = db.query(
-                func.avg(KPITargetDB.target_value)
-            ).filter(
-                KPITargetDB.kpi_name == kpi_name,
-                KPITargetDB.quarter == quarter,
-                KPITargetDB.year.in_(target_years)
-            ).scalar()
-            
-            # Get unit
-            unit = db.query(KPITargetDB.unit).filter(
-                KPITargetDB.kpi_name == kpi_name
+    results = []
+    for kpi in KPI_KEYS:
+        target   = _get_target(db, plant_name, kpi, month, year)
+        achieved = _achieved_monthly(db, plant_name, kpi, month, year)
+        variance = (achieved - target) if achieved is not None else None
+        var_pct  = (variance / target * 100) if variance is not None and target else None
+        lower    = KPI_LOWER_BETTER.get(kpi, False)
+        is_good  = None
+        if achieved is not None:
+            is_good = achieved <= target if lower else achieved >= target
+
+        results.append({
+            "kpi_name":          kpi,
+            "label":             KPI_LABELS.get(kpi, kpi),
+            "unit":              KPI_UNITS.get(kpi, ""),
+            "lower_better":      lower,
+            "target":            round(target, 4),
+            "achieved":          round(achieved, 4) if achieved is not None else None,
+            "variance":          round(variance, 4) if variance is not None else None,
+            "variance_pct":      round(var_pct, 2)  if var_pct  is not None else None,
+            "is_good":           is_good,
+            "month": month, "year": year, "plant_name": plant_name,
+        })
+    return results
+
+
+# ── GET /api/kpi-targets/achievement/quarterly ───────────────────────────────
+@router.get("/achievement/quarterly")
+def quarterly_achievement(
+    quarter:    int = Query(...),
+    year:       int = Query(...),
+    plant_name: str = Query(...),
+    db:         Session       = Depends(get_db),
+    current_user              = Depends(get_current_user),
+):
+    results = []
+    months = QUARTERS[quarter]
+    for kpi in KPI_KEYS:
+        # Average target across months in quarter
+        targets = [_get_target(db, plant_name, kpi, m, year) for m in months]
+        avg_target = sum(targets) / len(targets)
+        achieved   = _achieved_quarterly(db, plant_name, kpi, quarter, year)
+        variance   = (achieved - avg_target) if achieved is not None else None
+        var_pct    = (variance / avg_target * 100) if variance is not None and avg_target else None
+        lower      = KPI_LOWER_BETTER.get(kpi, False)
+        is_good    = None
+        if achieved is not None:
+            is_good = achieved <= avg_target if lower else achieved >= avg_target
+
+        results.append({
+            "kpi_name":     kpi,
+            "label":        KPI_LABELS.get(kpi, kpi),
+            "unit":         KPI_UNITS.get(kpi, ""),
+            "lower_better": lower,
+            "target":       round(avg_target, 4),
+            "achieved":     round(achieved, 4) if achieved is not None else None,
+            "variance":     round(variance, 4) if variance is not None else None,
+            "variance_pct": round(var_pct, 2)  if var_pct  is not None else None,
+            "is_good":      is_good,
+            "quarter": quarter, "year": year, "plant_name": plant_name,
+        })
+    return results
+
+
+# ── GET /api/kpi-targets/trends ───────────────────────────────────────────────
+@router.get("/trends")
+def get_trends(
+    plant_name: str = Query(...),
+    kpi_name:   str = Query(...),
+    year:       int = Query(...),
+    mode:       str = Query("monthly"),   # "monthly" | "quarterly"
+    db:         Session       = Depends(get_db),
+    current_user              = Depends(get_current_user),
+):
+    result = []
+    if mode == "monthly":
+        months = ["Jan","Feb","Mar","Apr","May","Jun",
+                  "Jul","Aug","Sep","Oct","Nov","Dec"]
+        for i, label in enumerate(months):
+            m = i + 1
+            target   = _get_target(db, plant_name, kpi_name, m, year)
+            achieved = _achieved_monthly(db, plant_name, kpi_name, m, year)
+            result.append({"label": label, "target": round(target,4),
+                           "achieved": round(achieved,4) if achieved is not None else None})
+    else:
+        for q, months in QUARTERS.items():
+            targets  = [_get_target(db, plant_name, kpi_name, m, year) for m in months]
+            avg_tgt  = sum(targets)/len(targets)
+            achieved = _achieved_quarterly(db, plant_name, kpi_name, q, year)
+            result.append({"label": f"Q{q}", "target": round(avg_tgt,4),
+                           "achieved": round(achieved,4) if achieved is not None else None})
+    return {"plant_name": plant_name, "kpi_name": kpi_name, "year": year, "mode": mode, "data": result}
+
+
+# ── GET /api/kpi-targets/targets ─────────────────────────────────────────────
+@router.get("/targets")
+def list_targets(
+    plant_name: Optional[str] = None,
+    month:      Optional[int] = None,
+    year:       Optional[int] = None,
+    quarter:    Optional[int] = None,
+    db:         Session       = Depends(get_db),
+    current_user              = Depends(get_current_user),
+):
+    q = db.query(KpiTargetDB)
+    if plant_name: q = q.filter(KpiTargetDB.plant_name == plant_name)
+    if month:      q = q.filter(KpiTargetDB.month == month)
+    if year:       q = q.filter(KpiTargetDB.year  == year)
+    if quarter:    q = q.filter(KpiTargetDB.quarter == quarter)
+    return q.order_by(KpiTargetDB.year.desc(), KpiTargetDB.month.desc()).all()
+
+
+# ── POST /api/kpi-targets/target ─────────────────────────────────────────────
+@router.post("/target")
+def upsert_target(
+    data:         TargetUpsert,
+    db:           Session     = Depends(get_db),
+    current_user              = Depends(get_current_user),
+):
+    if current_user.role_id not in EDIT_ROLES:
+        raise HTTPException(403, "Only HOD (role 4) can edit targets")
+    if data.plant_name not in PLANTS:
+        raise HTTPException(400, f"Invalid plant: {data.plant_name}")
+    if data.kpi_name not in KPI_KEYS:
+        raise HTTPException(400, f"Invalid KPI: {data.kpi_name}")
+
+    now = datetime.utcnow()
+    existing = db.query(KpiTargetDB).filter(
+        KpiTargetDB.plant_name == data.plant_name,
+        KpiTargetDB.kpi_name   == data.kpi_name,
+        KpiTargetDB.month      == data.month,
+        KpiTargetDB.year       == data.year,
+    ).first()
+
+    if existing:
+        existing.target_value = data.target_value
+        existing.updated_at   = now
+        existing.updated_by   = current_user.username
+        db.commit()
+        return {"status": "updated", "id": existing.id}
+    else:
+        rec = KpiTargetDB(
+            plant_name   = data.plant_name,
+            kpi_name     = data.kpi_name,
+            month        = data.month,
+            year         = data.year,
+            quarter      = get_quarter(data.month),
+            target_value = data.target_value,
+            unit         = KPI_UNITS.get(data.kpi_name, ""),
+            created_at   = now,
+            created_by   = current_user.username,
+        )
+        db.add(rec)
+        db.commit()
+        db.refresh(rec)
+        return {"status": "created", "id": rec.id}
+
+
+# ── POST /api/kpi-targets/bulk-target ────────────────────────────────────────
+@router.post("/bulk-target")
+def upsert_bulk_targets(
+    data:         BulkTargetUpsert,
+    db:           Session     = Depends(get_db),
+    current_user              = Depends(get_current_user),
+):
+    if current_user.role_id not in EDIT_ROLES:
+        raise HTTPException(403, "Only HOD (role 4) can edit targets")
+
+    if data.quarter:
+        months = QUARTERS[data.quarter]
+    elif data.month:
+        months = [data.month]
+    else:
+        raise HTTPException(400, "Provide month or quarter")
+
+    now = datetime.utcnow()
+    created = updated = 0
+
+    for kpi_name, target_value in data.targets.items():
+        if kpi_name not in KPI_KEYS:
+            continue
+        for m in months:
+            existing = db.query(KpiTargetDB).filter(
+                KpiTargetDB.plant_name == data.plant_name,
+                KpiTargetDB.kpi_name   == kpi_name,
+                KpiTargetDB.month      == m,
+                KpiTargetDB.year       == data.year,
             ).first()
-            unit = unit[0] if unit else ""
-            
-            # Get achieved value
-            kpi_field = KPI_MAPPING.get(kpi_name)
-            achieved = None
-            
-            if kpi_field and hasattr(KPIRecordDB, kpi_field):
-                # Calculate average for the quarter
-                achieved_value = db.query(
-                    func.avg(getattr(KPIRecordDB, kpi_field))
-                ).filter(
-                    extract('month', KPIRecordDB.date).in_(months),
-                    extract('year', KPIRecordDB.date).in_(target_years)
-                ).scalar()
-                
-                achieved = float(achieved_value) if achieved_value else None
-            
-            # Calculate variance
-            target = float(avg_target) if avg_target else None
-            variance = None
-            variance_pct = None
-            if achieved is not None and target:
-                variance = achieved - target
-                variance_pct = (variance / target) * 100
-            
-            results.append(QuarterlyKPI(
-                kpi_name=kpi_name,
-                quarter=quarter,
-                year=year,
-                target=target,
-                achieved=achieved,
-                variance=variance,
-                variance_percentage=variance_pct,
-                unit=unit
-            ))
-        
-        return results
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+            if existing:
+                existing.target_value = target_value
+                existing.updated_at   = now
+                existing.updated_by   = current_user.username
+                updated += 1
+            else:
+                db.add(KpiTargetDB(
+                    plant_name   = data.plant_name,
+                    kpi_name     = kpi_name,
+                    month        = m,
+                    year         = data.year,
+                    quarter      = get_quarter(m),
+                    target_value = target_value,
+                    unit         = KPI_UNITS.get(kpi_name, ""),
+                    created_at   = now,
+                    created_by   = current_user.username,
+                ))
+                created += 1
 
-@router.get("/trends/{kpi_name}")
-async def get_kpi_trends(
-    kpi_name: str,
-    year: int,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """Get monthly trends for a specific KPI"""
-    try:
-        from database import KPITargetDB
-        
-        trends = []
-        
-        for month in range(1, 13):
-            # Get target
-            target = db.query(KPITargetDB.target_value).filter(
-                KPITargetDB.kpi_name == kpi_name,
-                KPITargetDB.month == month,
-                KPITargetDB.year == year
-            ).scalar()
-            
-            # Get achieved
-            kpi_field = KPI_MAPPING.get(kpi_name)
-            achieved = None
-            
-            if kpi_field and hasattr(KPIRecordDB, kpi_field):
-                achieved_value = db.query(
-                    func.avg(getattr(KPIRecordDB, kpi_field))
-                ).filter(
-                    extract('month', KPIRecordDB.date) == month,
-                    extract('year', KPIRecordDB.date) == year
-                ).scalar()
-                
-                achieved = float(achieved_value) if achieved_value else None
-            
-            trends.append({
-                "month": month,
-                "target": float(target) if target else None,
-                "achieved": achieved
-            })
-        
-        return {"kpi_name": kpi_name, "year": year, "trends": trends}
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    db.commit()
+    return {"status": "ok", "created": created, "updated": updated}
 
+
+# ── DELETE /api/kpi-targets/target/{id} ──────────────────────────────────────
 @router.delete("/target/{target_id}")
-async def delete_target(
-    target_id: int,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+def delete_target(
+    target_id:    int,
+    db:           Session     = Depends(get_db),
+    current_user              = Depends(get_current_user),
 ):
-    """Delete a KPI target"""
-    try:
-        from database import KPITargetDB
-        
-        target = db.query(KPITargetDB).filter(KPITargetDB.id == target_id).first()
-        
-        if not target:
-            raise HTTPException(status_code=404, detail="Target not found")
-        
-        db.delete(target)
-        db.commit()
-        
-        return {"message": "Target deleted successfully"}
-        
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
-
-@router.post("/bulk-targets")
-async def create_bulk_targets(
-    year: int,
-    quarter: int,
-    targets: dict,  # {kpi_name: target_value}
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """Create targets for all KPIs in a quarter at once"""
-    try:
-        from database import KPITargetDB
-        
-        quarter_months = {
-            1: [4, 5, 6],
-            2: [7, 8, 9],
-            3: [10, 11, 12],
-            4: [1, 2, 3]
-        }
-        months = quarter_months.get(quarter, [])
-        
-        created_count = 0
-        updated_count = 0
-        
-        for kpi_name, target_value in targets.items():
-            for month in months:
-                # Determine unit based on KPI
-                unit_map = {
-                    "PLF": "%",
-                    "Plant Availability": "%",
-                    "GCV": "kcal/kg",
-                    "Heat Rate": "kcal/kWh",
-                    "Aux Power Consumption": "%",
-                    "Specific Oil": "ml/kWh",
-                    "Specific DM Water": "l/kWh"
-                }
-                unit = unit_map.get(kpi_name, "")
-                
-                existing = db.query(KPITargetDB).filter(
-                    KPITargetDB.kpi_name == kpi_name,
-                    KPITargetDB.month == month,
-                    KPITargetDB.year == year
-                ).first()
-                
-                if existing:
-                    existing.target_value = target_value
-                    existing.updated_at = datetime.utcnow()
-                    existing.updated_by = current_user.get("username", "unknown")
-                    updated_count += 1
-                else:
-                    new_target = KPITargetDB(
-                        kpi_name=kpi_name,
-                        month=month,
-                        year=year,
-                        quarter=quarter,
-                        target_value=target_value,
-                        unit=unit,
-                        created_at=datetime.utcnow(),
-                        created_by=current_user.get("username", "unknown")
-                    )
-                    db.add(new_target)
-                    created_count += 1
-        
-        db.commit()
-        
-        return {
-            "message": "Bulk targets processed successfully",
-            "created": created_count,
-            "updated": updated_count
-        }
-        
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+    if current_user.role_id not in EDIT_ROLES:
+        raise HTTPException(403, "Only HOD (role 4) can delete targets")
+    row = db.query(KpiTargetDB).filter(KpiTargetDB.id == target_id).first()
+    if not row:
+        raise HTTPException(404, "Target not found")
+    db.delete(row)
+    db.commit()
+    return {"status": "deleted"}

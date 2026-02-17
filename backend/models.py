@@ -447,26 +447,28 @@ class YearlyKPIDB(Base):
         Index("idx_yearly_period", "financial_year", "plant_name"),
     )
 
-class KPITargetDB(Base):
-    """KPI Targets table for monthly and quarterly target tracking"""
+class KpiTargetDB(Base):
+    """Stores monthly KPI targets per plant, set by HOD (role_id=4)."""
     __tablename__ = "kpi_targets"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    kpi_name = Column(String, nullable=False)  # PLF, Plant Availability, GCV, etc.
-    month = Column(Integer, nullable=False)  # 1-12
-    year = Column(Integer, nullable=False)
-    quarter = Column(Integer, nullable=False)  # 1-4 (April-based: Q1=Apr-Jun, Q2=Jul-Sep, Q3=Oct-Dec, Q4=Jan-Mar)
-    target_value = Column(Float, nullable=False)
-    unit = Column(String, nullable=False)  # %, kcal/kg, kcal/kWh, ml/kWh, l/kWh
-    created_at = Column(DateTime, default=datetime.utcnow)
-    created_by = Column(String)
-    updated_at = Column(DateTime, onupdate=datetime.utcnow)
-    updated_by = Column(String)
-    
+
+    id           = Column(Integer, primary_key=True, index=True)
+    plant_name   = Column(String,  nullable=False)           # Unit-1 | Unit-2 | Station
+    kpi_name     = Column(String,  nullable=False)           # plf_percent, heat_rate ...
+    month        = Column(Integer, nullable=False)           # 1–12
+    year         = Column(Integer, nullable=False)
+    quarter      = Column(Integer, nullable=False)           # 1–4 (April FY)
+    target_value = Column(Float,   nullable=False)
+    unit         = Column(String,  nullable=True)
+    created_at   = Column(DateTime, default=datetime.utcnow)
+    created_by   = Column(String,  nullable=True)
+    updated_at   = Column(DateTime, onupdate=datetime.utcnow)
+    updated_by   = Column(String,  nullable=True)
+
     __table_args__ = (
-        Index('idx_kpi_month_year', 'kpi_name', 'month', 'year', unique=True),
-        Index('idx_quarter_year', 'quarter', 'year'),
-        Index('idx_kpi_name', 'kpi_name'),
+        UniqueConstraint("plant_name", "kpi_name", "month", "year",
+                         name="uq_kpi_target_plant_month"),
+        Index("idx_kpi_target_plant_year", "plant_name", "year"),
+        Index("idx_kpi_target_quarter",    "plant_name", "quarter", "year"),
     )
 
 

@@ -173,7 +173,7 @@ async def create_islanding_log(
             unit2_sync_datetime=data.unit2.sync_datetime,
             
             remarks=data.remarks,
-            created_by=current_user.get("username", "unknown"),
+            created_by=current_user.username,
             created_at=datetime.utcnow()
         )
         
@@ -188,6 +188,7 @@ async def create_islanding_log(
         }
         
     except Exception as e:
+        print(f"CREATE ERROR: {e}")
         await db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -236,7 +237,7 @@ async def update_islanding_log(
         if data.remarks is not None:
             log.remarks = data.remarks
         
-        log.updated_by = current_user.get("username", "unknown")
+        log.updated_by = current_user.username
         log.updated_at = datetime.utcnow()
         
         await db.commit()
